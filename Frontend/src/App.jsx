@@ -20635,6 +20635,14 @@ try {
   const [attendanceRecords, setAttendanceRecords] = useState([]);
   const [selectedAttendanceId, setSelectedAttendanceId] = useState(null);
   const [attendanceMode, setAttendanceMode] = useState("add");
+  const [meetingNumber, setMeetingNumber] = useState("");
+const [venue, setVenue] = useState("");
+const [startTime, setStartTime] = useState("");
+const [endTime, setEndTime] = useState("");
+const [agenda, setAgenda] = useState("");
+const [discussion, setDiscussion] = useState("");
+const [decisions, setDecisions] = useState("");
+const [nextMeetingDate, setNextMeetingDate] = useState("");
 
   // Attendance members come only from Member Master records.
   // No sample/hard-coded member names are used here.
@@ -20668,6 +20676,8 @@ const attendanceMembers = Array.from(
     setAttendanceNotConducted(false);
     setAttendanceSpecialMeeting(false);
     setAttendedMembers([]);
+    setMeetingNumber(""); setVenue(""); setStartTime(""); setEndTime("");
+    setAgenda(""); setDiscussion(""); setDecisions(""); setNextMeetingDate("");
     setSelectedAttendanceId(null);
     setAttendanceMode("add");
   };
@@ -20677,6 +20687,14 @@ const attendanceMembers = Array.from(
       alert("Please select Meeting Date.");
       return;
     }
+    if (startTime && endTime && endTime < startTime) {
+  alert("End Time cannot be earlier than Start Time.");
+  return;
+}
+if (nextMeetingDate && attendanceDate && nextMeetingDate <= attendanceDate) {
+  alert("Next Meeting Date must be after the Meeting Date.");
+  return;
+}
 
     try {
       const payload = {
@@ -20723,6 +20741,14 @@ const attendanceMembers = Array.from(
     setAttendanceNotConducted(!!record.notConducted);
     setAttendanceSpecialMeeting(!!record.specialMeeting);
     setAttendedMembers(record.attendedMembers ? record.attendedMembers.split(",").filter(Boolean) : []);
+    setMeetingNumber(record.meetingNumber || "");
+    setVenue(record.venue || "");
+    setStartTime(record.startTime || "");
+    setEndTime(record.endTime || "");
+    setAgenda(record.agenda || "");
+    setDiscussion(record.discussion || "");
+    setDecisions(record.decisions || "");
+    setNextMeetingDate(record.nextMeetingDate || "");
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -38945,7 +38971,7 @@ window.open(reportUrl.toString(), "_blank");
                       />
                   </div>
                     <div className="attendance-row">
-                      <lable>R.V. Col. Date</lable>
+                      <label>R.V. Col. Date</label>
                       <input
                         type="date"
                         value={rvColDate}
@@ -38982,6 +39008,38 @@ window.open(reportUrl.toString(), "_blank");
                       disabled={attendanceNotConducted}
                     />
                   </div>
+                  <div className="attendance-row">
+  <label>Meeting Number</label>
+  <input type="text" value={meetingNumber} onChange={(e) => setMeetingNumber(e.target.value)} disabled={attendanceNotConducted} />
+</div>
+<div className="attendance-row">
+  <label>Venue</label>
+  <input type="text" value={venue} onChange={(e) => setVenue(e.target.value)} disabled={attendanceNotConducted} />
+</div>
+<div className="attendance-row">
+  <label>Start Time</label>
+  <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} disabled={attendanceNotConducted} />
+</div>
+<div className="attendance-row">
+  <label>End Time</label>
+  <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} disabled={attendanceNotConducted} />
+</div>
+<div className="attendance-row">
+  <label>Agenda</label>
+  <textarea rows={2} value={agenda} onChange={(e) => setAgenda(e.target.value)} disabled={attendanceNotConducted} />
+</div>
+<div className="attendance-row">
+  <label>Discussion</label>
+  <textarea rows={2} value={discussion} onChange={(e) => setDiscussion(e.target.value)} disabled={attendanceNotConducted} />
+</div>
+<div className="attendance-row">
+  <label>Decisions</label>
+  <textarea rows={2} value={decisions} onChange={(e) => setDecisions(e.target.value)} disabled={attendanceNotConducted} />
+</div>
+<div className="attendance-row">
+  <label>Next Meeting Date</label>
+  <input type="date" value={nextMeetingDate} onChange={(e) => setNextMeetingDate(e.target.value)} disabled={attendanceNotConducted} />
+</div>
 
                 </div>
 
@@ -39095,6 +39153,7 @@ window.open(reportUrl.toString(), "_blank");
                         <th>Meeting Date</th>
                         <th>R.V. Col. Date</th>
                         <th>Reason</th>
+                        <th>No.</th><th>Venue</th><th>Time</th><th>Decisions</th><th>Next Meeting</th>
                         <th>Attended Members</th>
                         <th>Action</th>
                       </tr>
@@ -39105,6 +39164,11 @@ window.open(reportUrl.toString(), "_blank");
                           <td>{record.meetingDate || "-"}</td>
                           <td>{record.rvColDate || "-"}</td>
                           <td>{record.reason || "-"}</td>
+                          <td>{record.meetingNumber || "-"}</td>
+                          <td>{record.venue || "-"}</td>
+                          <td>{record.startTime || record.endTime ? `${record.startTime || ""} - ${record.endTime || ""}` : "-"}</td>
+                          <td>{record.decisions || "-"}</td>
+                          <td>{record.nextMeetingDate || "-"}</td>
                           <td>{record.attendedMembers ? record.attendedMembers.split(",").join(", ") : "None"}</td>
                           <td>
                             <button onClick={() => handleAttendanceEdit(record)}>Edit</button>{" "}
