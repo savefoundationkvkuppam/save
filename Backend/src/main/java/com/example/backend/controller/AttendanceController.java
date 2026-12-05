@@ -38,6 +38,14 @@ public class AttendanceController {
                     existing.setNotConducted(details.isNotConducted());
                     existing.setSpecialMeeting(details.isSpecialMeeting());
                     existing.setAttendedMembers(details.getAttendedMembers());
+                    existing.setMeetingNumber(details.getMeetingNumber());
+                    existing.setVenue(details.getVenue());
+                    existing.setStartTime(details.getStartTime());
+                    existing.setEndTime(details.getEndTime());
+                    existing.setNextMeetingDate(details.getNextMeetingDate());
+                    existing.setAgenda(details.getAgenda());
+                    existing.setDiscussion(details.getDiscussion());
+                    existing.setDecisions(details.getDecisions());
                     return ResponseEntity.ok(repository.save(existing));
                 })
                 .orElseGet(() -> ResponseEntity.notFound().build());
