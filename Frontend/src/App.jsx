@@ -42,15 +42,26 @@ const API_BASE_URL =
     ? "https://save-backend-2.onrender.com/api"
     : "https://save-backend-1.onrender.com/api";
 
+const authHeaders = () => {
+  const token = sessionStorage.getItem("saveToken");
+  return token ? { Authorization: `Bearer ${token}` } : {};
+};
+
 const apiRequest = async (endpoint, options = {}) => {
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    ...options,
     headers: {
       "Content-Type": "application/json",
-      "X-User-Id": encodeURIComponent(sessionStorage.getItem("saveUserId") || ""),
+      ...authHeaders(),
       ...(options.headers || {}),
     },
-    ...options,
   });
+
+  if (response.status === 401 && sessionStorage.getItem("saveToken")) {
+    sessionStorage.removeItem("saveToken");
+    alert("Your session has expired. Please log in again.");
+    window.location.reload();
+  }
 
   if (!response.ok) {
     const text = await response.text();
@@ -3864,7 +3875,7 @@ const MeetingReportsPanel = () => {
     setBusy(label);
     setMessage("");
     try {
-      const response = await fetch(`${API_BASE_URL}/reports/${path}`);
+      const response = await fetch(`${API_BASE_URL}/reports/${path}`, { headers: authHeaders() });
       if (!response.ok) throw new Error((await response.text()) || `Request failed: ${response.status}`);
       const blob = await response.blob();
       const url = URL.createObjectURL(blob);
@@ -4003,7 +4014,7 @@ const AuditBackupPanel = () => {
     setBusy(true);
     setMessage("");
     try {
-      const response = await fetch(`${API_BASE_URL}/backup/export`, { headers: { "X-Backup-Key": backupKey } });
+      const response = await fetch(`${API_BASE_URL}/backup/export`, { headers: { ...authHeaders(), "X-Backup-Key": backupKey } });
       if (!response.ok) throw new Error((await response.text()) || `Request failed: ${response.status}`);
       const blob = await response.blob();
       const url = URL.createObjectURL(blob);
@@ -15684,6 +15695,15 @@ function App() {
 
     setPageState(nextPage);
   };
+  // Clear the login token whenever the Login page is shown
+  // (Log out buttons, expired session, browser Back button).
+  useEffect(() => {
+    if (page === "login") {
+      sessionStorage.removeItem("saveToken");
+      sessionStorage.removeItem("saveRole");
+      sessionStorage.removeItem("saveUserId");
+    }
+  }, [page]);
   useEffect(() => {
     // Mark the current browser entry as an app page.
     window.history.replaceState(
@@ -20632,6 +20652,7 @@ try {
 
         const response = await fetch(`${API_BASE_URL}/upload-images`, {
           method: "POST",
+          headers: authHeaders(),
           body: formData,
         });
 
@@ -23204,8 +23225,14 @@ const handleAuditorAdd = () => {
       );
 
       const data = await response.text();
-
       if (response.ok) {
+        try {
+          const result = JSON.parse(data);
+          sessionStorage.setItem("saveToken", result.token || "");
+          sessionStorage.setItem("saveRole", (result.user && result.user.role) || "");
+        } catch (parseError) {
+          console.error("Login response was not JSON", parseError);
+        }
         sessionStorage.setItem("saveUserId", userId);
         alert("Login successful!");
         setPage("attention");
