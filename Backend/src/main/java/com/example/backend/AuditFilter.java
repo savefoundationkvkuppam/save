@@ -6,14 +6,14 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
 
 @Component
+@Order(2)
 public class AuditFilter extends OncePerRequestFilter {
     private final AuditLogRepository repository;
 
@@ -36,8 +36,9 @@ public class AuditFilter extends OncePerRequestFilter {
             chain.doFilter(request, response);
         } finally {
             try {
-                String user = request.getHeader("X-User-Id");
-                user = (user == null || user.isBlank()) ? "unknown" : URLDecoder.decode(user, StandardCharsets.UTF_8);
+                Object fromToken = request.getAttribute("authUser");
+                String user = fromToken != null ? fromToken.toString() : request.getHeader("X-User-Id");
+                user = (user == null || user.isBlank()) ? "unknown" : user;
                 String ip = request.getHeader("X-Forwarded-For");
                 ip = (ip == null || ip.isBlank()) ? request.getRemoteAddr() : ip.split(",")[0].trim();
                 repository.save(AuditLog.of(user, request.getMethod(), request.getRequestURI(), response.getStatus(), ip));
