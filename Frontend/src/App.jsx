@@ -62,7 +62,12 @@ const apiRequest = async (endpoint, options = {}) => {
     alert("Your session has expired. Please log in again.");
     window.location.reload();
   }
-
+    if (response.status === 400) {
+    const text = await response.text();
+    if (text) alert(text);
+    throw new Error(text || "Bad request");
+  }
+  
   if (!response.ok) {
     const text = await response.text();
     throw new Error(text || `Request failed: ${response.status}`);
