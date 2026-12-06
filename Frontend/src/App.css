@@ -4018,7 +4018,7 @@ border-right: 0;
 }
 
 .attendance-member-row {
-background: #d9d7ed;
+background: #e7efeb;
 }
 
 .attendance-member-row input {
@@ -11420,7 +11420,7 @@ cursor: pointer;
 .mark-dissolved-row {
   min-height: 38px;
   border-bottom: 1px solid #888;
-  background: #d8d7e9;
+  background: #e7efeb;
 }
 
 .mark-dissolved-row.marked {
