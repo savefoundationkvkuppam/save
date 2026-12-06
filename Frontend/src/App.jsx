@@ -46,6 +46,7 @@ const apiRequest = async (endpoint, options = {}) => {
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
     headers: {
       "Content-Type": "application/json",
+      "X-User-Id": encodeURIComponent(sessionStorage.getItem("saveUserId") || ""),
       ...(options.headers || {}),
     },
     ...options,
@@ -3979,6 +3980,78 @@ const LoanOverduePanel = () => {
     </>
   );
 };
+
+const AuditBackupPanel = () => {
+  const [rows, setRows] = useState([]);
+  const [backupKey, setBackupKey] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const loadAudit = async () => {
+    setMessage("");
+    try {
+      const data = await apiRequest("/audit-logs?limit=300");
+      setRows(Array.isArray(data) ? data : []);
+      if (!data || data.length === 0) setMessage("No changes recorded yet.");
+    } catch (error) {
+      setMessage(`Could not load the audit log: ${error.message}`);
+    }
+  };
+
+  const downloadBackup = async () => {
+    if (!backupKey) { setMessage("Enter the backup key first."); return; }
+    setBusy(true);
+    setMessage("");
+    try {
+      const response = await fetch(`${API_BASE_URL}/backup/export`, { headers: { "X-Backup-Key": backupKey } });
+      if (!response.ok) throw new Error((await response.text()) || `Request failed: ${response.status}`);
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `save_backup_${new Date().toISOString().slice(0, 10)}.zip`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setMessage("Backup downloaded. Keep it somewhere safe; it contains personal and financial data.");
+    } catch (error) {
+      setMessage(`Backup failed: ${error.message}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <div className="legacy-report-section-label">Backup (CSV files in one zip)</div>
+      <div className="legacy-report-row">
+        <strong>Backup key</strong>
+        <input type="password" value={backupKey} onChange={(e) => setBackupKey(e.target.value)} />
+        <button disabled={busy} onClick={downloadBackup}>{busy ? "Preparing..." : "Download backup"}</button>
+      </div>
+      <div className="legacy-report-section-label" style={{ marginTop: "16px" }}>Audit log (latest 300 changes)</div>
+      <div className="legacy-report-actions"><button onClick={loadAudit}>Show audit log</button></div>
+      {message && <div style={{ marginTop: "10px", fontWeight: "bold" }}>{message}</div>}
+      {rows.length > 0 && (
+        <div style={{ overflowX: "auto", marginTop: "10px" }}>
+          <table className="saved-attendance-table">
+            <thead><tr><th>Time (server)</th><th>User</th><th>Action</th><th>Where</th><th>Result</th><th>IP</th></tr></thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id}>
+                  <td>{(r.createdAt || "").replace("T", " ").slice(0, 19)}</td><td>{r.userId}</td><td>{r.method}</td>
+                  <td>{r.path}</td><td>{r.status}</td><td>{r.ip}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+};
+
 const ReportsMenu = ({ reportItems, setPage, openUploadImages }) => {
   const [menuScrollRef, saveMenuScroll] =
     usePersistentMenuScroll("reports");
@@ -14656,6 +14729,8 @@ setFinancialReportResults([]);
       body = <div className="legacy-report-card"><div className="legacy-report-title">Meeting Reports</div><MeetingReportsPanel /></div>;  
     } else if (item === "Loan Overdue") {
       body = <div className="legacy-report-card"><div className="legacy-report-title">Loan Overdue and Interest</div><LoanOverduePanel /></div>;
+    } else if (item === "Audit & Backup") {
+      body = <div className="legacy-report-card"><div className="legacy-report-title">Audit Log and Backup</div><AuditBackupPanel /></div>;
     } else {
       body = legacyCard(<><ListBox options={base.options} size={10}/><div className="legacy-report-actions"><Button /></div></>);
     }
@@ -19901,6 +19976,7 @@ try {
     "Block",
     "Meeting Reports",
     "Loan Overdue",
+    "Audit & Backup",
   ];
 
   // =========================================================
@@ -23130,6 +23206,7 @@ const handleAuditorAdd = () => {
       const data = await response.text();
 
       if (response.ok) {
+        sessionStorage.setItem("saveUserId", userId);
         alert("Login successful!");
         setPage("attention");
       } else {
