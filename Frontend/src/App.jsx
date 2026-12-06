@@ -3905,7 +3905,80 @@ const MeetingReportsPanel = () => {
     </>
   );
 };
+const LoanOverduePanel = () => {
+  const [asOn, setAsOn] = useState(new Date().toISOString().slice(0, 10));
+  const [overdueOnly, setOverdueOnly] = useState(true);
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState("");
 
+  const money = (v) => Number(v || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  const load = async () => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(asOn)) { setMessage("Choose a valid date."); return; }
+    setLoading(true);
+    setMessage("");
+    try {
+      const data = await apiRequest(`/loans/overview?asOn=${asOn}&overdueOnly=${overdueOnly}`);
+      setRows(Array.isArray(data) ? data : []);
+      if (!data || data.length === 0) setMessage(overdueOnly ? "No overdue loans on this date." : "No loans found.");
+    } catch (error) {
+      console.error("Loan overview error:", error);
+      setMessage(`Could not load loans: ${error.message}`);
+      setRows([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const sum = (key) => rows.reduce((t, r) => t + (Number(r[key]) || 0), 0);
+
+  return (
+    <>
+      <div className="legacy-report-row">
+        <strong>As on date</strong>
+        <input type="date" value={asOn} onChange={(e) => setAsOn(e.target.value)} />
+        <label className="inline-check">
+          <input type="checkbox" checked={overdueOnly} onChange={(e) => setOverdueOnly(e.target.checked)} /> Overdue loans only
+        </label>
+      </div>
+      <div className="legacy-report-actions">
+        <button disabled={loading} onClick={load}>{loading ? "Loading..." : "Show"}</button>
+      </div>
+      {message && <div style={{ marginTop: "10px", fontWeight: "bold" }}>{message}</div>}
+      {rows.length > 0 && (
+        <div style={{ overflowX: "auto", marginTop: "10px" }}>
+          <table className="saved-attendance-table">
+            <thead>
+              <tr>
+                <th>Member</th><th>Loan type</th><th>Rate % p.a.</th><th>Loan given</th><th>Principal repaid</th>
+                <th>Outstanding</th><th>Interest accrued</th><th>Interest received</th><th>Interest due</th>
+                <th>Overdue</th><th>Overdue days</th><th>Next instalment</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={`${r.memberCode}-${r.loanType}`}>
+                  <td>{r.memberCode} {r.memberName}</td><td>{r.loanType}</td><td>{r.interestRate}</td>
+                  <td>{money(r.issued)}</td><td>{money(r.principalRepaid)}</td><td>{money(r.outstanding)}</td>
+                  <td>{money(r.interestAccrued)}</td><td>{money(r.interestPaid)}</td><td>{money(r.interestDue)}</td>
+                  <td style={{ fontWeight: r.overdueAmount > 0 ? "bold" : "normal" }}>{money(r.overdueAmount)}</td>
+                  <td>{r.overdueDays}</td><td>{r.nextDue || "-"}</td>
+                </tr>
+              ))}
+              <tr style={{ fontWeight: "bold" }}>
+                <td colSpan={3}>TOTAL</td>
+                <td>{money(sum("issued"))}</td><td>{money(sum("principalRepaid"))}</td><td>{money(sum("outstanding"))}</td>
+                <td>{money(sum("interestAccrued"))}</td><td>{money(sum("interestPaid"))}</td><td>{money(sum("interestDue"))}</td>
+                <td>{money(sum("overdueAmount"))}</td><td colSpan={2}></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+};
 const ReportsMenu = ({ reportItems, setPage, openUploadImages }) => {
   const [menuScrollRef, saveMenuScroll] =
     usePersistentMenuScroll("reports");
@@ -14581,6 +14654,8 @@ setFinancialReportResults([]);
       body = legacyCard(<><ListBox options={base.options} size={14}/><div className="legacy-report-row"><strong>No. of Members: From</strong><span className="inline-inputs"><input/><strong>To</strong><input/></span></div><div className="legacy-report-two-col"><div><div className="legacy-report-section-label">MONTH</div><MonthBox size={5}/></div><div><div className="legacy-report-section-label">Scheme</div><select><option></option></select></div></div><div className="legacy-report-actions"><Button /></div></>);
     } else if (item === "Meeting Reports") {
       body = <div className="legacy-report-card"><div className="legacy-report-title">Meeting Reports</div><MeetingReportsPanel /></div>;  
+    } else if (item === "Loan Overdue") {
+      body = <div className="legacy-report-card"><div className="legacy-report-title">Loan Overdue and Interest</div><LoanOverduePanel /></div>;
     } else {
       body = legacyCard(<><ListBox options={base.options} size={10}/><div className="legacy-report-actions"><Button /></div></>);
     }
@@ -19825,6 +19900,7 @@ try {
     "Cluster",
     "Block",
     "Meeting Reports",
+    "Loan Overdue",
   ];
 
   // =========================================================
