@@ -1,5 +1,6 @@
 package com.example.backend.controller;
 
+import com.example.backend.TokenService;
 import com.example.backend.entity.AuditLog;
 import com.example.backend.entity.LoginDetails;
 import com.example.backend.repository.AuditLogRepository;
@@ -27,9 +28,11 @@ public class LoginDetailsController {
     private final AuditLogRepository auditRepository;
     private final Map<String, long[]> fails = new ConcurrentHashMap<>(); // {failCount, lockedUntilMillis}
 
-    public LoginDetailsController(LoginDetailsRepository repository, AuditLogRepository auditRepository) {
+    private final TokenService tokens;
+    public LoginDetailsController(LoginDetailsRepository repository, AuditLogRepository auditRepository,TokenService tokens) {
         this.repository = repository;
         this.auditRepository = auditRepository;
+        this.token = tokens;
     }
 
     private static boolean isBcrypt(String s) {
@@ -75,7 +78,11 @@ public class LoginDetailsController {
 
         fails.remove(id);
         audit("LOGIN", id, 200);
-        return ResponseEntity.ok(found.get());
+        LoginDetails user = found.get();
+        Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("token", tokens.issue(user.getUserId(), user.getRole()));
+        body.put("user", user);
+        return ResponseEntity.ok(body);
     }
 
     private boolean passwordMatches(LoginDetails user, String raw) {
