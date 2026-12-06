@@ -38,6 +38,7 @@ public final class AuthPolicy {
         boolean write = !(method.equals("GET") || method.equals("HEAD"));
         if (under(path, ADMIN_READ)) return ADMIN_ROLES.contains(r);
         if (!write) return true;
+        if (path.equals("/api/login-details/change-password")) return true;
         if (under(path, ADMIN_WRITE)) return ADMIN_ROLES.contains(r);
         if (under(path, WORKFLOW)) return true;
         return EDIT_ROLES.contains(r);
