@@ -2757,7 +2757,7 @@ text-align:center;
 .panchayat-union-form, .panchayat-form, .master-form {
 border:1px solid #cfdad4 !important;
 border-radius:12px !important;
-background: linear-gradient(180deg,#e5e5f2 0%,#d7d7e9 100%) !important;
+background: linear-gradient(180deg,#eaf4e5 0%,#d7d7e9 100%) !important;
 box-shadow: var(--sf-shadow);
 overflow:hidden;
 }
