@@ -4147,6 +4147,145 @@ const PasswordPanel = () => {
   );
 };
 
+const RECON_TYPES = [
+  { key: "depositNotCredited", label: "Deposit not yet credited by bank", side: "Passbook side (+)" },
+  { key: "chequeNotPresented", label: "Cheque issued, not yet presented", side: "Passbook side (-)" },
+  { key: "creditNotInBooks", label: "Credit in passbook, not in books", side: "Book side (+)" },
+  { key: "debitNotInBooks", label: "Debit in passbook, not in books", side: "Book side (-)" },
+];
+
+const reconNumber = (v) => {
+  const n = parseFloat(String(v ?? "").replace(/,/g, ""));
+  return Number.isFinite(n) ? n : 0;
+};
+
+const reconcileBalances = (book, passbook, items) => {
+  const sum = (type) => items.filter((i) => i.type === type).reduce((t, i) => t + reconNumber(i.amount), 0);
+  const adjustedBank = reconNumber(passbook) + sum("depositNotCredited") - sum("chequeNotPresented");
+  const adjustedBook = reconNumber(book) + sum("creditNotInBooks") - sum("debitNotInBooks");
+  const difference = Math.round((adjustedBank - adjustedBook) * 100) / 100;
+  return { adjustedBank, adjustedBook, difference, reconciled: Math.abs(difference) < 0.005 };
+};
+
+const BankReconciliationPanel = () => {
+  const [bankAccount, setBankAccount] = useState("");
+  const [asOnDate, setAsOnDate] = useState(new Date().toISOString().slice(0, 10));
+  const [bookBalance, setBookBalance] = useState("");
+  const [passbookBalance, setPassbookBalance] = useState("");
+  const [items, setItems] = useState([]);
+  const [saved, setSaved] = useState([]);
+  const [message, setMessage] = useState("");
+
+  const money = (v) => Number(v || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const result = reconcileBalances(bookBalance, passbookBalance, items);
+
+  const loadSaved = async () => {
+    try {
+      const data = await apiRequest("/bank-reconciliations");
+      setSaved(Array.isArray(data) ? data : []);
+    } catch (error) {
+      setMessage(`Could not load saved statements: ${error.message}`);
+    }
+  };
+
+  useEffect(() => { loadSaved(); }, []);
+
+  const addItem = () => setItems([...items, { type: "depositNotCredited", description: "", amount: "" }]);
+  const updateItem = (index, field, value) =>
+    setItems(items.map((item, i) => (i === index ? { ...item, [field]: value } : item)));
+  const removeItem = (index) => setItems(items.filter((_, i) => i !== index));
+
+  const save = async () => {
+    if (!bankAccount.trim()) { setMessage("Enter the bank name or account number."); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(asOnDate)) { setMessage("Choose a valid as-on date."); return; }
+    if (items.some((i) => reconNumber(i.amount) < 0)) { setMessage("Amounts must not be negative."); return; }
+    if (!result.reconciled && !window.confirm(`The statement is not reconciled (difference ${money(result.difference)}). Save anyway?`)) return;
+    try {
+      await apiRequest("/bank-reconciliations", {
+        method: "POST",
+        body: JSON.stringify({
+          bankAccount: bankAccount.trim(),
+          asOnDate,
+          bookBalance: String(reconNumber(bookBalance)),
+          passbookBalance: String(reconNumber(passbookBalance)),
+          adjustedBalance: String(result.adjustedBank),
+          status: result.reconciled ? "Reconciled" : "Difference " + money(result.difference),
+          itemsJson: JSON.stringify(items),
+        }),
+      });
+      setMessage("Statement saved.");
+      setItems([]); setBookBalance(""); setPassbookBalance("");
+      loadSaved();
+    } catch (error) {
+      setMessage(error.message);
+    }
+  };
+
+  const remove = async (id) => {
+    if (!window.confirm("Delete this saved statement?")) return;
+    try {
+      await apiRequest(`/bank-reconciliations/${id}`, { method: "DELETE" });
+      loadSaved();
+    } catch (error) {
+      setMessage(error.message);
+    }
+  };
+
+  return (
+    <>
+      <div className="legacy-report-row"><strong>Bank / Account No.</strong>
+        <input value={bankAccount} onChange={(e) => setBankAccount(e.target.value)} /></div>
+      <div className="legacy-report-row"><strong>As on date</strong>
+        <input type="date" value={asOnDate} onChange={(e) => setAsOnDate(e.target.value)} /></div>
+      <div className="legacy-report-row"><strong>Balance as per Bank Book (from the report)</strong>
+        <input value={bookBalance} onChange={(e) => setBookBalance(e.target.value)} /></div>
+      <div className="legacy-report-row"><strong>Balance as per bank passbook / statement</strong>
+        <input value={passbookBalance} onChange={(e) => setPassbookBalance(e.target.value)} /></div>
+
+      <div className="legacy-report-section-label" style={{ marginTop: "12px" }}>Differences</div>
+      <div className="legacy-report-actions"><button onClick={addItem}>Add difference</button></div>
+      {items.map((item, index) => (
+        <div className="legacy-report-row" key={index}>
+          <select value={item.type} onChange={(e) => updateItem(index, "type", e.target.value)}>
+            {RECON_TYPES.map((t) => (<option key={t.key} value={t.key}>{t.label}</option>))}
+          </select>
+          <input placeholder="Cheque no. / details" value={item.description}
+            onChange={(e) => updateItem(index, "description", e.target.value)} />
+          <input placeholder="Amount" value={item.amount} onChange={(e) => updateItem(index, "amount", e.target.value)} />
+          <button onClick={() => removeItem(index)}>Remove</button>
+        </div>
+      ))}
+
+      <div style={{ marginTop: "12px", fontWeight: "bold" }}>
+        <div>Adjusted passbook balance: {money(result.adjustedBank)}</div>
+        <div>Adjusted book balance: {money(result.adjustedBook)}</div>
+        <div style={{ color: result.reconciled ? "green" : "crimson" }}>
+          {result.reconciled ? "Reconciled" : `Not reconciled: difference ${money(result.difference)}`}
+        </div>
+      </div>
+      <div className="legacy-report-actions"><button onClick={save}>Save statement</button></div>
+      {message && <div style={{ marginTop: "10px", fontWeight: "bold" }}>{message}</div>}
+
+      {saved.length > 0 && (
+        <div style={{ overflowX: "auto", marginTop: "14px" }}>
+          <table className="saved-attendance-table">
+            <thead><tr><th>As on</th><th>Bank / Account</th><th>Book balance</th><th>Passbook balance</th><th>Status</th><th>By</th><th></th></tr></thead>
+            <tbody>
+              {saved.map((r) => (
+                <tr key={r.id}>
+                  <td>{r.asOnDate}</td><td>{r.bankAccount}</td><td>{money(r.bookBalance)}</td>
+                  <td>{money(r.passbookBalance)}</td><td>{r.status}</td><td>{r.preparedBy}</td>
+                  <td><button onClick={() => remove(r.id)}>Delete</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+};
+
 const ReportsMenu = ({ reportItems, setPage, openUploadImages }) => {
   const [menuScrollRef, saveMenuScroll] =
     usePersistentMenuScroll("reports");
@@ -14828,6 +14967,8 @@ setFinancialReportResults([]);
       body = <div className="legacy-report-card"><div className="legacy-report-title">Audit Log and Backup</div><AuditBackupPanel /></div>;
     } else if (item === "Passwords") {
       body = <div className="legacy-report-card"><div className="legacy-report-title">Passwords</div><PasswordPanel /></div>;
+    } else if (item === "Bank Reconciliation") {
+      body = <div className="legacy-report-card"><div className="legacy-report-title">Bank Reconciliation</div><BankReconciliationPanel /></div>;
     } else {
       body = legacyCard(<><ListBox options={base.options} size={10}/><div className="legacy-report-actions"><Button /></div></>);
     }
@@ -20084,6 +20225,7 @@ try {
     "Loan Overdue",
     "Audit & Backup",
     "Passwords",
+    "Bank Reconciliation",
   ];
 
   // =========================================================
