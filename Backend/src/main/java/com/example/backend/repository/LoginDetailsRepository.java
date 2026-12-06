@@ -7,4 +7,5 @@ import java.util.Optional;
 public interface LoginDetailsRepository extends JpaRepository<LoginDetails, Long> {
 
     Optional<LoginDetails> findByUserIdAndPassword(String userId, String password);
+    Optional<LoginDetails> findFirstByUserId(String userId);
 }
