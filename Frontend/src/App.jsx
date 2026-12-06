@@ -29985,7 +29985,7 @@ const bankOutstanding = dashboardDebtRecords.reduce(
                 width: "360px",
                 margin: "10px auto 0",
                 border: "1px solid #777",
-                background: "#aaa8dc",
+                background: "#dcebd7",
                 fontFamily: '"Times New Roman", Times, serif',
                 color: "#111",
               }}
@@ -30062,7 +30062,7 @@ const bankOutstanding = dashboardDebtRecords.reduce(
                 width: "360px",
                 margin: "10px auto 0",
                 border: "1px solid #777",
-                background: "#aaa8dc",
+                background: "#dcebd7",
                 fontFamily: '"Times New Roman", Times, serif',
                 color: "#111",
               }}
@@ -30472,7 +30472,7 @@ const bankOutstanding = dashboardDebtRecords.reduce(
             width: 100%;
             padding: 28px 34px 50px;
             box-sizing: border-box;
-            background: linear-gradient(135deg, #f4fbf8 0%, #ffffff 52%, #f5f1ff 100%);
+            background: linear-gradient(135deg, #f4fbf8 0%, #ffffff 52%, #f4fbf8 100%);
             font-family: "Segoe UI", Arial, sans-serif;
           }
 
@@ -30836,7 +30836,7 @@ const bankOutstanding = dashboardDebtRecords.reduce(
             width: 100%;
             padding: 28px 34px 50px;
             box-sizing: border-box;
-            background: linear-gradient(135deg, #f4fbf8 0%, #ffffff 52%, #f5f1ff 100%);
+            background: linear-gradient(135deg, #f4fbf8 0%, #ffffff 52%, #f4fbf8 100%);
             font-family: "Segoe UI", Arial, sans-serif;
           }
 
@@ -34417,7 +34417,7 @@ const [selectedInterestRateId, setSelectedInterestRateId] = useState(null);
               width: 100%;
               padding: 28px 34px 50px;
               box-sizing: border-box;
-              background: linear-gradient(135deg, #f4fbf8 0%, #ffffff 52%, #f5f1ff 100%);
+              background: linear-gradient(135deg, #f4fbf8 0%, #ffffff 52%, #f4fbf8 100%);
               font-family: "Segoe UI", Arial, sans-serif;
             }
 
@@ -35005,7 +35005,7 @@ if (item === "DIG Impact") {
         width: "100%",
         boxSizing: "border-box",
         padding: "28px 34px 50px",
-        background: "linear-gradient(135deg, #f4fbf8 0%, #ffffff 52%, #f5f1ff 100%)",
+        background: "linear-gradient(135deg, #f4fbf8 0%, #ffffff 52%, #f4fbf8 100%)",
         fontFamily: "Segoe UI, Arial, sans-serif",
       }}
     >
@@ -35186,7 +35186,7 @@ if (item === "DIG RC Approval") {
         width: "100%",
         boxSizing: "border-box",
         padding: "28px 34px 50px",
-        background: "linear-gradient(135deg, #f4fbf8 0%, #ffffff 52%, #f5f1ff 100%)",
+        background: "linear-gradient(135deg, #f4fbf8 0%, #ffffff 52%, #f4fbf8 100%)",
         fontFamily: "Segoe UI, Arial, sans-serif",
       }}
     >
