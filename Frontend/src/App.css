@@ -471,7 +471,7 @@ margin: 0 auto;
 
 padding: 0;
 
-background: #aaa8d1;
+background: #dcebd7;
 
 border: 1px solid #777;
 }
@@ -578,7 +578,7 @@ text-align: center;
 }
 
 .cluster-list th {
-background: #aaa8d1;
+background: #dcebd7;
 
 font-weight: bold;
 }
@@ -610,7 +610,7 @@ margin: 0 auto;
 
 padding: 0;
 
-background: #aaa8d1;
+background: #dcebd7;
 
 border: 1px solid #777;
 
@@ -790,7 +790,7 @@ text-align: center;
 }
 
 .vazhvathram-list th {
-background: #aaa8d1;
+background: #dcebd7;
 
 font-weight: bold;
 }
@@ -823,7 +823,7 @@ margin: 0 auto;
 
 padding: 0;
 
-background: #aaa8d1;
+background: #dcebd7;
 
 border: 1px solid #777;
 
@@ -1433,7 +1433,7 @@ text-align: center;
 }
 
 .member-list th {
-background: #aaa8d1;
+background: #dcebd7;
 
 font-weight: bold;
 }
@@ -1973,7 +1973,7 @@ margin: 20px auto 0;
 
 padding: 0;
 
-background: #aaa8d1;
+background: #dcebd7;
 
 border: 1px solid #777;
 
@@ -2122,7 +2122,7 @@ text-align: center;
 }
 
 .taluk-list th {
-background: #aaa8d1;
+background: #dcebd7;
 
 font-weight: bold;
 }
@@ -2203,7 +2203,7 @@ PANCHAYAT UNION PAGE
 width: 590px;
 margin: 18px auto 0;
 padding: 0;
-background: #aaa8d1;
+background: #dcebd7;
 border: 1px solid #777;
 font-family: "Times New Roman", serif;
 color: #000;
@@ -2309,7 +2309,7 @@ text-align: center;
 }
 
 .panchayat-union-list th {
-background: #aaa8d1;
+background: #dcebd7;
 font-weight: bold;
 }
 
@@ -2335,7 +2335,7 @@ PANCHAYAT / WARD PAGE
 width: 590px;
 margin: 18px auto 0;
 padding: 0;
-background: #aaa8d1;
+background: #dcebd7;
 border: 1px solid #777;
 font-family: "Times New Roman", serif;
 color: #000;
@@ -2441,7 +2441,7 @@ text-align: center;
 }
 
 .panchayat-list th {
-background: #aaa8d1;
+background: #dcebd7;
 font-weight: bold;
 }
 
@@ -2469,7 +2469,7 @@ ADDITIONAL MASTER PAGES - SCREENSHOT MATCHING
 .master-form {
 margin: 20px auto 0;
 padding: 0;
-background: #aaa8d1;
+background: #dcebd7;
 border: 1px solid #777;
 font-family: "Times New Roman", serif;
 color: #000;
@@ -2619,7 +2619,7 @@ the application a cleaner, more attractive professional UI.
 --sf-border: #d9e1dc;
 --sf-text: #1d2b25;
 --sf-muted: #6d7a73;
---sf-purple: #aaa8d1;
+--sf-purple: #dcebd7;
 --sf-shadow: 0 10px 28px rgba(26, 48, 38, .10);
 }
 
@@ -3875,7 +3875,7 @@ border-bottom: 1px solid #777;
   min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
-  background: #aaa8d1;
+  background: #dcebd7;
 }
 
 .attendance-row {
@@ -3889,7 +3889,7 @@ border-bottom: 1px solid #777;
   display: flex;
   align-items: center;
   padding: 3px 6px;
-  background: #aaa8d1;
+  background: #dcebd7;
   font-size: 16px;
   font-weight: bold;
 }
@@ -3915,7 +3915,7 @@ border-bottom: 1px solid #777;
   box-sizing: border-box;
   padding: 7px 9px;
   min-height: 100px;
-  background: #aaa8d1;
+  background: #dcebd7;
   color: #000;
   font-size: 14px;
   line-height: 1.25;
@@ -3952,7 +3952,7 @@ margin: 0;
 .attendance-notice {
 padding: 7px 9px;
 min-height: 100px;
-background: #aaa8d1;
+background: #dcebd7;
 font-size: 14px;
 line-height: 1.25;
 text-align: left;
@@ -3961,7 +3961,7 @@ text-align: left;
 .attendance-table-header {
 display: grid;
 grid-template-columns: minmax(0, 1fr) 150px;
-background: #aaa8d1;
+background: #dcebd7;
 border-bottom: 1px solid #777;
 font-size: 16px;
 font-weight: bold;
@@ -3995,7 +3995,7 @@ width: 100%;
 display: grid;
 grid-template-columns: minmax(0, 1fr) 150px;
 min-height: 27px;
-background: #aaa8d1;
+background: #dcebd7;
 border-bottom: 1px solid #999;
 font-size: 14px;
 }
@@ -4040,7 +4040,7 @@ overflow-x: hidden !important;
 .transactions-panel {
 width: min(700px, 94%);
 margin: 0 auto;
-background: #aaa8d1;
+background: #dcebd7;
 border: 1px solid #777;
 font-family: "Times New Roman", serif;
 color: #000;
@@ -4158,7 +4158,7 @@ font-family: "Times New Roman", serif;
 .legacy-transaction-form {
 width: min(1020px, 96%);
 margin: 0 auto;
-background: #aaa8d1;
+background: #dcebd7;
 border: 1px solid #777;
 color: #000;
 box-sizing: border-box;
@@ -4378,7 +4378,7 @@ text-align: center !important;
   width: 700px;
   max-width: calc(100% - 20px);
   margin: 0 auto;
-  background: #aaa8d1;
+  background: #dcebd7;
   border: 1px solid #777;
   box-sizing: border-box;
   color: #000;
@@ -4675,7 +4675,7 @@ font-size: 14px;
 .transaction-page .legacy-transaction-form {
 border-radius: 0 !important;
 box-shadow: none !important;
-background: #aaa8d1 !important;
+background: #dcebd7 !important;
 }
 
 .transaction-page .legacy-title,
@@ -5479,7 +5479,7 @@ white-space: nowrap;
 .upload-original-card {
 width: 520px;
 margin: 0 auto;
-background: #aaa8d1;
+background: #dcebd7;
 border: 1px solid #777;
 color: #000;
 text-align: left;
@@ -5797,7 +5797,7 @@ background: #fff;
 
 .mutual-form {
 margin: 0 auto;
-background: #aaa8d1;
+background: #dcebd7;
 border: 1px solid #777;
 color: #000;
 font-family: "Times New Roman", serif;
@@ -6626,7 +6626,7 @@ max-height: none !important;
 OTHERS - ORIGINAL SAVE STYLE PAGES
 ========================================================= */
 .others-page .others-detail-content{padding:8px 20px 30px!important;text-align:center!important;font-family:"Times New Roman",serif!important}
-.others-page .others-legacy-card,.others-page .others-small-card,.others-page .others-send-sms-card{margin:0 auto;background:#aaa8d1;border:1px solid #777;color:#000;font-family:"Times New Roman",serif;font-size:16px;box-sizing:border-box}
+.others-page .others-legacy-card,.others-page .others-small-card,.others-page .others-send-sms-card{margin:0 auto;background:#dcebd7;border:1px solid #777;color:#000;font-family:"Times New Roman",serif;font-size:16px;box-sizing:border-box}
 .others-page .others-legacy-card{width:100%;min-width:350px;max-width:100%;overflow:hidden}
 .others-page .others-title{min-height:25px;padding:2px 5px;display:flex;align-items:center;justify-content:center;border-bottom:1px solid #777;font-size:17px;font-weight:700;line-height:20px;box-sizing:border-box}
 .others-page .others-subtitle{min-height:23px;padding:1px 4px;border-bottom:1px solid #777;font-size:16px;font-weight:700;box-sizing:border-box}
@@ -6645,9 +6645,9 @@ OTHERS - ORIGINAL SAVE STYLE PAGES
 .others-page .report-not-entered-card select{width: calc(100% - 8px);height:290px;margin:4px;padding:2px;border:2px solid #777;background:#fff;font-family:"Times New Roman",serif;font-size:15px;box-sizing:border-box}
 .others-page .others-big-title{margin:3px 0 14px;font-size:25px;font-weight:700}
 .others-page .sms-report-card{width:360px;background: transparent;border:0}
-.others-page .sms-report-grid{width:330px;margin:0 auto;background:#aaa8d1;border:1px solid #777;display:grid;grid-template-columns:105px 1fr;box-sizing:border-box}
+.others-page .sms-report-grid{width:330px;margin:0 auto;background:#dcebd7;border:1px solid #777;display:grid;grid-template-columns:105px 1fr;box-sizing:border-box}
 .others-page .sms-meeting-label{height:215px;display:flex;align-items:center;padding-left:4px;border-right:1px solid #777;border-bottom:1px solid #777;font-weight:700;text-align:center}
-.others-page .sms-report-grid>select{width:100%;height:215px;border:0;border-bottom:1px solid #777;background:#aaa8d1;font-family:"Times New Roman",serif;font-size:15px}
+.others-page .sms-report-grid>select{width:100%;height:215px;border:0;border-bottom:1px solid #777;background:#dcebd7;font-family:"Times New Roman",serif;font-size:15px}
 .others-page .sms-row{min-height:31px;display:grid;grid-template-columns:105px 1fr;grid-column:1/-1;align-items:center;border-bottom:1px solid #777}
 .others-page .sms-row label{padding:4px;border-right:1px solid #777;font-weight:700}
 .others-page .sms-row input,.others-page .sms-row select{width:110px;height:26px;margin:2px auto;border:1px solid #aaa;background:#fff;font-family:"Times New Roman",serif;font-size:15px}
@@ -6658,7 +6658,7 @@ OTHERS - ORIGINAL SAVE STYLE PAGES
 .others-page .designation-card{min-width:375px}.others-page .designation-date-row{min-height:30px;display:grid;grid-template-columns:65px 125px 65px;justify-content:center;align-items:center;gap:4px;border-bottom:1px solid #777}.others-page .designation-date-row input{width:125px;height:27px;border:1px solid #777;background:#fff;font-family:"Times New Roman",serif;font-size:14px}
 .others-page .designation-head,.others-page .designation-row{display:grid;grid-template-columns:175px 195px 65px;align-items:center;min-height:28px;border-bottom:1px solid #777;text-align:center}.others-page .designation-head strong{padding:4px;text-align:center;border-right:1px solid #777}.others-page .designation-head>span{display:flex;justify-content:center}.others-page .designation-row span{padding:3px;border-right:1px solid #777;white-space:nowrap;overflow:hidden;font-size:15px}.others-page .designation-row select{width: calc(100% - 4px);height:27px;margin:1px 2px;border:1px solid #777;background:#fff;font-family:"Times New Roman",serif;font-size:15px}
 .others-page .sb-status-card{width:585px}.others-page .sb-head,.others-page .sb-row{display:grid;grid-template-columns:390px 155px 65px;align-items:center;min-height:30px;border-bottom:1px solid #777;text-align:center}.others-page .sb-head strong{padding:4px;border-right:1px solid #777;text-align:center}.others-page .sb-head>span{display:flex;justify-content:center}.others-page .sb-row span{padding:4px;border-right:1px solid #777;white-space:nowrap;overflow:hidden;font-size:15px}.others-page .sb-row select{width: calc(100% - 4px);height:27px;margin:1px 2px;border:1px solid #777;background:#fff;font-family:"Times New Roman",serif;font-size:15px}
-.others-page .others-detail-card{width:520px;margin:10px auto;padding:15px;background:#aaa8d1;border:1px solid #777;font-family:"Times New Roman",serif;box-sizing:border-box}.others-page .others-detail-kicker{font-weight:700;font-size:14px;margin-bottom:5px}.others-page .others-detail-card h1{margin:4px 0 10px;font-size:19px}.others-page .others-detail-card p{margin:5px 0;font-size:15px}.others-page .generic-others-form{margin-top:12px;display:grid;grid-template-columns:130px 1fr;align-items:center;gap:5px;text-align:left}.others-page .generic-others-form input{height:27px;border:1px solid #777;background:#fff}.others-page .generic-others-form .others-bottom-actions{grid-column:1/-1}
+.others-page .others-detail-card{width:520px;margin:10px auto;padding:15px;background:#dcebd7;border:1px solid #777;font-family:"Times New Roman",serif;box-sizing:border-box}.others-page .others-detail-kicker{font-weight:700;font-size:14px;margin-bottom:5px}.others-page .others-detail-card h1{margin:4px 0 10px;font-size:19px}.others-page .others-detail-card p{margin:5px 0;font-size:15px}.others-page .generic-others-form{margin-top:12px;display:grid;grid-template-columns:130px 1fr;align-items:center;gap:5px;text-align:left}.others-page .generic-others-form input{height:27px;border:1px solid #777;background:#fff}.others-page .generic-others-form .others-bottom-actions{grid-column:1/-1}
 @media (max-width:700px){.others-page .others-legacy-card,.others-page .others-small-card,.others-page .others-send-sms-card,.others-page .others-detail-card,.others-page .sb-status-card{max-width:100%}.others-page .others-legacy-card{overflow-x:auto}.others-page .others-table-head,.others-page .others-data-row{min-width:410px}.others-page .others-table-head.has-spouse,.others-page .others-data-row.has-spouse{min-width:455px}}
 
 /* =========================================================
@@ -6668,7 +6668,7 @@ OTHERS - EXACT LEGACY PAGES FROM SUPPLIED SCREENSHOTS
 .others-radio-page {
 width: 805px;
 margin: 58px auto 20px;
-background: #aaa8d1;
+background: #dcebd7;
 border: 1px solid #777;
 color: #000;
 text-align: center;
@@ -6774,7 +6774,7 @@ font-size: 16px;
 .family-category-card {
 width: 505px;
 margin: 8px auto 20px;
-background: #aaa8d1;
+background: #dcebd7;
 border: 1px solid #777;
 color: #000;
 text-align: center;
@@ -6842,7 +6842,7 @@ background: #fff;
 .house-ownership-card {
 width: 730px;
 margin: 0 auto 20px;
-background: #aaa8d1;
+background: #dcebd7;
 border: 1px solid #777;
 color: #000;
 text-align: center;
@@ -6901,7 +6901,7 @@ overflow: hidden;
 .dedicated-others-form {
 width: 650px;
 margin: 20px auto;
-background: #aaa8d1;
+background: #dcebd7;
 border: 1px solid #777;
 padding-bottom: 8px;
 }
@@ -6963,7 +6963,7 @@ color: #000;
 }
 
 .others-page .legacy-others-card {
-background: #aaa8d1;
+background: #dcebd7;
 border: 1px solid #777;
 box-sizing: border-box;
 color: #000;
@@ -7227,7 +7227,7 @@ DIG IMPACT - LEGACY SCREEN REPLICA
 width: calc(100% - 22px);
 min-width: 1120px;
 margin: 8px auto 18px;
-background: #aaa8d1;
+background: #dcebd7;
 border: 1px solid #777;
 box-sizing: border-box;
 color: #000;
@@ -7408,7 +7408,7 @@ color: #000;
 }
 
 .others-page .legacy-small-card {
-background: #aaa8d1;
+background: #dcebd7;
 border: 1px solid #777;
 box-sizing: border-box;
 color: #000;
@@ -7593,7 +7593,7 @@ DIG MEETING - EXACT LEGACY SCREEN REPLICA
   width: 570px;
   max-width: 100%;
   margin: 0 auto;
-  background: #aaa8d1;
+  background: #dcebd7;
   border: 1px solid #777;
   box-sizing: border-box;
   color: #000;
@@ -7755,7 +7755,7 @@ DIG RC APPROVAL - EXACT LEGACY SCREEN REPLICA
   padding: 0;
   border: 1px solid #777;
   border-radius: 0;
-  background: #aaa8d1;
+  background: #dcebd7;
   color: #000;
   font-family: "Times New Roman", serif;
   font-size: 15px;
@@ -7982,7 +7982,7 @@ cursor: pointer;
   width: 100%;
   margin: 0 auto;
   max-width: 1200px;
-  background: #aaa8d1;
+  background: #dcebd7;
   border: 1px solid #777;
   color: #000;
   font-family: "Times New Roman", serif;
@@ -8235,7 +8235,7 @@ cursor: pointer;
   display: grid;
   grid-template-columns: 1fr 38px;
   align-items: center;
-  background: #aaa8d1;
+  background: #dcebd7;
   border: 1px solid #777;
 }
 
@@ -8442,7 +8442,7 @@ cursor: pointer;
 .lock-panel {
   width: 410px;
   margin: 0 auto;
-  background: #aaa8d1;
+  background: #dcebd7;
   border: 1px solid #777;
   font-family: "Times New Roman", serif;
   color: #000;
@@ -8663,7 +8663,7 @@ cursor: pointer;
   height: 58px;
   margin: 0;
   padding: 0;
-  background: #aaa8d1;
+  background: #dcebd7;
   border: 1px solid #777;
   box-sizing: border-box;
   font-family: "Times New Roman", serif;
@@ -8741,7 +8741,7 @@ cursor: pointer;
   height: 58px;
   margin: 0 0 0 2px;
   padding: 0;
-  background: #aaa8d1;
+  background: #dcebd7;
   border: 1px solid #777;
   box-sizing: border-box;
   font-family: "Times New Roman", serif;
@@ -8831,7 +8831,7 @@ cursor: pointer;
 
 .unlock-members-card {
   width: 135px;
-  background: #aaa8d1;
+  background: #dcebd7;
   border: 1px solid #777;
   box-sizing: border-box;
   color: #000;
@@ -8917,7 +8917,7 @@ cursor: pointer;
 
 .kdfs-equity-card {
   width: 276px;
-  background: #aaa8d1;
+  background: #dcebd7;
   border: 1px solid #777;
   box-sizing: border-box;
   color: #000;
@@ -8994,7 +8994,7 @@ cursor: pointer;
 
 .dig-meeting-status-card {
   width: 570px;
-  background: #aaa8d1;
+  background: #dcebd7;
   border: 1px solid #777;
   box-sizing: border-box;
 }
@@ -9143,7 +9143,7 @@ cursor: pointer;
 .map-dig-card {
   width: 1215px;
   margin: 0 auto;
-  background: #aaa8d1;
+  background: #dcebd7;
   border: 1px solid #777;
   box-sizing: border-box;
 }
@@ -9329,7 +9329,7 @@ cursor: pointer;
   width: 570px;
   max-width: 100%;
   margin: 0 auto;
-  background: #aaa8d1;
+  background: #dcebd7;
   border: 1px solid #777;
   box-sizing: border-box;
 }
@@ -9495,7 +9495,7 @@ cursor: pointer;
   width: 1010px;
   max-width: 100%;
   margin: 0 auto;
-  background: #aaa8d1 !important;
+  background: #dcebd7 !important;
   border: 1px solid #777;
   box-sizing: border-box;
   color: #000;
@@ -9511,7 +9511,7 @@ cursor: pointer;
   align-items: center;
   justify-content: center;
 
-  background: #aaa8d1 !important;
+  background: #dcebd7 !important;
   border-bottom: 1px solid #777;
 
   box-sizing: border-box;
@@ -9531,7 +9531,7 @@ cursor: pointer;
   align-items: center;
   justify-content: center;
 
-  background: #aaa8d1 !important;
+  background: #dcebd7 !important;
   border-bottom: 1px solid #777;
 
   box-sizing: border-box;
@@ -9573,7 +9573,7 @@ cursor: pointer;
 
   min-height: 64px;
 
-  background: #aaa8d1 !important;
+  background: #dcebd7 !important;
   border-bottom: 1px solid #777;
 
   box-sizing: border-box;
@@ -9588,7 +9588,7 @@ cursor: pointer;
 
   text-align: center;
 
-  background: #aaa8d1 !important;
+  background: #dcebd7 !important;
   border-right: 1px solid #777;
 
   box-sizing: border-box;
@@ -9611,7 +9611,7 @@ cursor: pointer;
 
 .dig-impact-dynamic-rows {
   width: 100%;
-  background: #aaa8d1 !important;
+  background: #dcebd7 !important;
   box-sizing: border-box;
 }
 
@@ -9631,7 +9631,7 @@ cursor: pointer;
 
   min-height: 55px;
 
-  background: #aaa8d1 !important;
+  background: #dcebd7 !important;
   border-bottom: 1px solid #777;
 
   box-sizing: border-box;
@@ -9644,7 +9644,7 @@ cursor: pointer;
   align-items: center;
   justify-content: center;
 
-  background: #aaa8d1 !important;
+  background: #dcebd7 !important;
   border-right: 1px solid #777;
 
   box-sizing: border-box;
@@ -9703,7 +9703,7 @@ cursor: pointer;
   height: 347px;
   margin: 0 auto;
 
-  background: #aaa8d1 !important;
+  background: #dcebd7 !important;
   border: 1px solid #777;
 
   box-sizing: border-box;
@@ -9719,7 +9719,7 @@ cursor: pointer;
   align-items: center;
   justify-content: center;
 
-  background: #aaa8d1 !important;
+  background: #dcebd7 !important;
   border-bottom: 1px solid #777;
 
   box-sizing: border-box;
@@ -9739,7 +9739,7 @@ cursor: pointer;
   padding: 2px;
   box-sizing: border-box;
 
-  background: #aaa8d1 !important;
+  background: #dcebd7 !important;
   border-bottom: 1px solid #777;
 }
 
@@ -9751,7 +9751,7 @@ cursor: pointer;
 
   display: block;
 
-  background: #aaa8d1 !important;
+  background: #dcebd7 !important;
   border: 1px solid #777;
 
   box-sizing: border-box;
@@ -9773,7 +9773,7 @@ cursor: pointer;
   align-items: center;
   justify-content: center;
 
-  background: #aaa8d1 !important;
+  background: #dcebd7 !important;
   box-sizing: border-box;
 }
 
@@ -9822,7 +9822,7 @@ cursor: pointer;
 
   margin: 0 auto;
 
-  background: #aaa8d1 !important;
+  background: #dcebd7 !important;
 
   border: 1px solid #777;
 
@@ -9840,7 +9840,7 @@ cursor: pointer;
   display: grid;
   grid-template-columns: 1fr 70px;
 
-  background: #aaa8d1 !important;
+  background: #dcebd7 !important;
 
   border-bottom: 1px solid #777;
 
@@ -9854,7 +9854,7 @@ cursor: pointer;
 
   padding: 0 4px;
 
-  background: #aaa8d1 !important;
+  background: #dcebd7 !important;
 
   border-right: 1px solid #777;
 
@@ -9899,7 +9899,7 @@ cursor: pointer;
     20%
     40%;
 
-  background: #aaa8d1 !important;
+  background: #dcebd7 !important;
 
   border-bottom: 1px solid #777;
 
@@ -9913,7 +9913,7 @@ cursor: pointer;
   align-items: center;
   justify-content: center;
 
-  background: #aaa8d1 !important;
+  background: #dcebd7 !important;
 
   border-right: 1px solid #777;
 
@@ -9935,7 +9935,7 @@ cursor: pointer;
 .bank-loan-database-rows {
   width: 100%;
 
-  background: #aaa8d1 !important;
+  background: #dcebd7 !important;
 
   box-sizing: border-box;
 }
@@ -9953,7 +9953,7 @@ cursor: pointer;
     20%
     40%;
 
-  background: #aaa8d1 !important;
+  background: #dcebd7 !important;
 
   border-bottom: 1px solid #777;
 
@@ -9968,7 +9968,7 @@ cursor: pointer;
   display: flex;
   align-items: center;
 
-  background: #aaa8d1 !important;
+  background: #dcebd7 !important;
 
   border-right: 1px solid #777;
 
@@ -10064,7 +10064,7 @@ cursor: pointer;
 
   margin: 0 auto;
 
-  background: #aaa8d1 !important;
+  background: #dcebd7 !important;
 
   border: 1px solid #777;
 
@@ -10083,7 +10083,7 @@ cursor: pointer;
   align-items: center;
   justify-content: center;
 
-  background: #aaa8d1 !important;
+  background: #dcebd7 !important;
 
   border-bottom: 1px solid #777;
 
@@ -10102,7 +10102,7 @@ cursor: pointer;
   display: grid;
   grid-template-columns: 28px 290px 1fr;
 
-  background: #aaa8d1 !important;
+  background: #dcebd7 !important;
 
   border-bottom: 1px solid #777;
 
@@ -10199,7 +10199,7 @@ cursor: pointer;
 
   padding: 2px 3px;
 
-  background: #aaa8d1 !important;
+  background: #dcebd7 !important;
 
   box-sizing: border-box;
 }
@@ -10256,7 +10256,7 @@ cursor: pointer;
 .request-meeting-change-card {
   width: 605px;
 
-  background: #aaa8d1 !important;
+  background: #dcebd7 !important;
 
   border: 1px solid #777;
 
@@ -10275,7 +10275,7 @@ cursor: pointer;
   align-items: center;
   justify-content: center;
 
-  background: #aaa8d1 !important;
+  background: #dcebd7 !important;
 
   border-bottom: 1px solid #777;
 
@@ -10296,7 +10296,7 @@ cursor: pointer;
 
   gap: 5px;
 
-  background: #aaa8d1 !important;
+  background: #dcebd7 !important;
 
   border-bottom: 1px solid #777;
 
@@ -10341,7 +10341,7 @@ cursor: pointer;
   display: grid;
   grid-template-columns: 275px 200px 65px;
 
-  background: #aaa8d1 !important;
+  background: #dcebd7 !important;
 
   border-bottom: 1px solid #777;
 
@@ -10379,7 +10379,7 @@ cursor: pointer;
 .request-meeting-change-rows {
   min-height: 0;
 
-  background: #aaa8d1 !important;
+  background: #dcebd7 !important;
 
   box-sizing: border-box;
 }
@@ -10392,7 +10392,7 @@ cursor: pointer;
   display: grid;
   grid-template-columns: 275px 200px;
 
-  background: #aaa8d1 !important;
+  background: #dcebd7 !important;
 
   border-bottom: 1px solid #777;
 
@@ -10436,7 +10436,7 @@ cursor: pointer;
 
   gap: 5px;
 
-  background: #aaa8d1 !important;
+  background: #dcebd7 !important;
 
   border-top: 1px solid #777;
 
@@ -10477,7 +10477,7 @@ cursor: pointer;
 .req-data-entry-extension-card {
   width: 600px;
   margin-top: 0;
-  background: #aaa8d1;
+  background: #dcebd7;
   border: 1px solid #777;
   box-sizing: border-box;
   font-family: "Times New Roman", serif;
@@ -10682,7 +10682,7 @@ cursor: pointer;
   gap: 5px;
   border-top: 1px solid #777;
   box-sizing: border-box;
-  background: #aaa8d1;
+  background: #dcebd7;
 }
 
 .req-data-entry-extension-bottom button {
@@ -10714,7 +10714,7 @@ cursor: pointer;
 .req-edit-transactions-card {
   width: 602px;
   margin-top: 8px;
-  background: #aaa8d1;
+  background: #dcebd7;
   border: 1px solid #777;
   box-sizing: border-box;
   font-family: "Times New Roman", serif;
@@ -10873,7 +10873,7 @@ cursor: pointer;
   width: 602px;
   margin: 0;
   padding: 0;
-  background: #aaa8d1;
+  background: #dcebd7;
   border: 1px solid #777;
   box-sizing: border-box;
   font-family: "Times New Roman", serif;
@@ -11055,7 +11055,7 @@ cursor: pointer;
 .mark-dissolved-box {
   width: 725px;
   max-width: calc(100% - 20px);
-  background: #aaa8d1;
+  background: #dcebd7;
   border: 1px solid #777;
   box-sizing: border-box;
   font-family: "Times New Roman", serif;
@@ -11171,7 +11171,7 @@ cursor: pointer;
   justify-content: center;
   padding: 4px 0;
   box-sizing: border-box;
-  background: #aaa8d1;
+  background: #dcebd7;
 }
 
 /* Exact legacy-style Save button */
@@ -11215,7 +11215,7 @@ cursor: pointer;
   min-height: 132px;
   margin: 0 auto;
   padding: 0;
-  background: #aaa8d1;
+  background: #dcebd7;
   border: 1px solid #777;
   box-sizing: border-box;
   font-family: "Times New Roman", serif;
@@ -11364,7 +11364,7 @@ cursor: pointer;
 .mark-dissolved-box {
   width: min(900px, 100%);
   margin: 0 auto;
-  background: #aaa8d1;
+  background: #dcebd7;
   border: 1px solid #666;
   color: #000;
   box-sizing: border-box;
@@ -11539,7 +11539,7 @@ cursor: pointer;
 .change-meeting-date-card {
   width: 695px;
   max-width: 100%;
-  background: #aaa8d1;
+  background: #dcebd7;
   border: 1px solid #666;
   color: #000;
   box-sizing: border-box;
