@@ -4063,6 +4063,90 @@ const AuditBackupPanel = () => {
   );
 };
 
+const PasswordPanel = () => {
+  const myUserId = sessionStorage.getItem("saveUserId") || "";
+  const adminRoles = ["ict team", "ceo login", "cfo login"];
+  const isAdmin = adminRoles.includes((sessionStorage.getItem("saveRole") || "").trim().toLowerCase());
+
+  const [oldPassword, setOldPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [users, setUsers] = useState([]);
+  const [targetId, setTargetId] = useState("");
+  const [resetPassword, setResetPassword] = useState("");
+  const [message, setMessage] = useState("");
+
+  const changeMine = async () => {
+    if (!myUserId) { setMessage("Please log in again."); return; }
+    if (newPassword.length < 8) { setMessage("New password must be at least 8 characters."); return; }
+    if (newPassword !== confirmPassword) { setMessage("The two new passwords do not match."); return; }
+    try {
+      const text = await apiRequest("/login-details/change-password", {
+        method: "POST",
+        body: JSON.stringify({ userId: myUserId, oldPassword, newPassword }),
+      });
+      setMessage(typeof text === "string" ? text : "Password changed.");
+      setOldPassword(""); setNewPassword(""); setConfirmPassword("");
+    } catch (error) {
+      setMessage(error.message);
+    }
+  };
+
+  const loadUsers = async () => {
+    try {
+      const data = await apiRequest("/login-details");
+      setUsers(Array.isArray(data) ? data : []);
+      if (!data || data.length === 0) setMessage("No users found.");
+    } catch (error) {
+      setMessage(error.message);
+    }
+  };
+
+  const resetUser = async () => {
+    if (!targetId) { setMessage("Select a user first."); return; }
+    if (resetPassword.length < 8) { setMessage("New password must be at least 8 characters."); return; }
+    try {
+      const text = await apiRequest(`/login-details/${targetId}/reset-password`, {
+        method: "POST",
+        body: JSON.stringify({ newPassword: resetPassword }),
+      });
+      setMessage(typeof text === "string" ? text : "Password reset.");
+      setResetPassword("");
+    } catch (error) {
+      setMessage(error.message);
+    }
+  };
+
+  return (
+    <>
+      <div className="legacy-report-section-label">Change my password ({myUserId || "not logged in"})</div>
+      <div className="legacy-report-row"><strong>Current password</strong>
+        <input type="password" value={oldPassword} onChange={(e) => setOldPassword(e.target.value)} /></div>
+      <div className="legacy-report-row"><strong>New password</strong>
+        <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} /></div>
+      <div className="legacy-report-row"><strong>Type new password again</strong>
+        <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} /></div>
+      <div className="legacy-report-actions"><button onClick={changeMine}>Change password</button></div>
+
+      {isAdmin && (
+        <>
+          <div className="legacy-report-section-label" style={{ marginTop: "18px" }}>Reset a forgotten password (administrator)</div>
+          <div className="legacy-report-actions"><button onClick={loadUsers}>Load users</button></div>
+          <div className="legacy-report-row"><strong>User</strong>
+            <select value={targetId} onChange={(e) => setTargetId(e.target.value)}>
+              <option value="">-- select --</option>
+              {users.map((u) => (<option key={u.id} value={u.id}>{u.userId} ({u.role})</option>))}
+            </select></div>
+          <div className="legacy-report-row"><strong>New password</strong>
+            <input type="password" value={resetPassword} onChange={(e) => setResetPassword(e.target.value)} /></div>
+          <div className="legacy-report-actions"><button onClick={resetUser}>Reset password</button></div>
+        </>
+      )}
+      {message && <div style={{ marginTop: "10px", fontWeight: "bold" }}>{message}</div>}
+    </>
+  );
+};
+
 const ReportsMenu = ({ reportItems, setPage, openUploadImages }) => {
   const [menuScrollRef, saveMenuScroll] =
     usePersistentMenuScroll("reports");
@@ -14742,6 +14826,8 @@ setFinancialReportResults([]);
       body = <div className="legacy-report-card"><div className="legacy-report-title">Loan Overdue and Interest</div><LoanOverduePanel /></div>;
     } else if (item === "Audit & Backup") {
       body = <div className="legacy-report-card"><div className="legacy-report-title">Audit Log and Backup</div><AuditBackupPanel /></div>;
+    } else if (item === "Passwords") {
+      body = <div className="legacy-report-card"><div className="legacy-report-title">Passwords</div><PasswordPanel /></div>;
     } else {
       body = legacyCard(<><ListBox options={base.options} size={10}/><div className="legacy-report-actions"><Button /></div></>);
     }
@@ -19997,6 +20083,7 @@ try {
     "Meeting Reports",
     "Loan Overdue",
     "Audit & Backup",
+    "Passwords",
   ];
 
   // =========================================================
