@@ -1,5 +1,7 @@
 package com.example.backend.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
+import com.example.backend.AuthPolicy;
 import com.example.backend.TokenService;
 import com.example.backend.entity.AuditLog;
 import com.example.backend.entity.LoginDetails;
@@ -102,6 +104,90 @@ public class LoginDetailsController {
             auditRepository.save(AuditLog.of(userId, action, "/api/login-details/login", status, ""));
         } catch (Exception ignored) {
         }
+    }
+        private static boolean isAdmin(HttpServletRequest http) {
+        Object role = http.getAttribute("authRole");
+        return role != null && AuthPolicy.ADMIN_ROLES.contains(role.toString().trim().toLowerCase());
+    }
+
+    @PostMapping("/change-password")
+    public ResponseEntity<?> changePassword(@RequestBody ChangePasswordRequest request, HttpServletRequest http) {
+        Object who = http.getAttribute("authUser");
+        if (who == null) {
+            return ResponseEntity.status(401).body("Please log in again.");
+        }
+        String id = request.getUserId() == null ? "" : request.getUserId().trim();
+        if (!who.toString().equals(id)) {
+            return ResponseEntity.status(403).body("You can only change your own password.");
+        }
+        String newPassword = request.getNewPassword();
+        if (newPassword == null || newPassword.length() < 8) {
+            return ResponseEntity.badRequest().body("New password must be at least 8 characters.");
+        }
+        long[] f = fails.get(id);
+        if (f != null && f[1] > System.currentTimeMillis()) {
+            return ResponseEntity.status(429).body("Too many wrong attempts. Try again in 5 minutes.");
+        }
+        Optional<LoginDetails> found = repository.findFirstByUserId(id);
+        String oldPassword = request.getOldPassword() == null ? "" : request.getOldPassword();
+        if (found.isEmpty() || !passwordMatches(found.get(), oldPassword)) {
+            long[] state = fails.computeIfAbsent(id, k -> new long[2]);
+            state[0]++;
+            if (state[0] >= MAX_FAILS) {
+                state[1] = System.currentTimeMillis() + LOCK_MS;
+                state[0] = 0;
+            }
+            audit("PASSWORD_CHANGE_FAILED", id, 401);
+            return ResponseEntity.status(401).body("Current password is wrong.");
+        }
+        LoginDetails user = found.get();
+        user.setPassword(ENCODER.encode(newPassword));
+        repository.save(user);
+        fails.remove(id);
+        audit("PASSWORD_CHANGED", id, 200);
+        return ResponseEntity.ok("Password changed.");
+    }
+
+    @PostMapping("/{id}/reset-password")
+    public ResponseEntity<?> resetPassword(@PathVariable Long id, @RequestBody ResetPasswordRequest request,
+                                           HttpServletRequest http) {
+        if (!isAdmin(http)) {
+            return ResponseEntity.status(403).body("Only an administrator can reset a password.");
+        }
+        String newPassword = request.getNewPassword();
+        if (newPassword == null || newPassword.length() < 8) {
+            return ResponseEntity.badRequest().body("New password must be at least 8 characters.");
+        }
+        Optional<LoginDetails> found = repository.findById(id);
+        if (found.isEmpty()) {
+            return ResponseEntity.status(404).body("User not found.");
+        }
+        LoginDetails user = found.get();
+        user.setPassword(ENCODER.encode(newPassword));
+        repository.save(user);
+        fails.remove(user.getUserId() == null ? "" : user.getUserId().trim());
+        audit("PASSWORD_RESET", user.getUserId() + " by " + http.getAttribute("authUser"), 200);
+        return ResponseEntity.ok("Password reset for " + user.getUserId() + ".");
+    }
+
+    public static class ChangePasswordRequest {
+        private String userId;
+        private String oldPassword;
+        private String newPassword;
+
+        public String getUserId() { return userId; }
+        public void setUserId(String userId) { this.userId = userId; }
+        public String getOldPassword() { return oldPassword; }
+        public void setOldPassword(String oldPassword) { this.oldPassword = oldPassword; }
+        public String getNewPassword() { return newPassword; }
+        public void setNewPassword(String newPassword) { this.newPassword = newPassword; }
+    }
+
+    public static class ResetPasswordRequest {
+        private String newPassword;
+
+        public String getNewPassword() { return newPassword; }
+        public void setNewPassword(String newPassword) { this.newPassword = newPassword; }
     }
 
     public static class LoginRequest {
