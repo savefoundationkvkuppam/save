@@ -3851,6 +3851,60 @@ const resultTableCellStyle = {
 // =========================================================
 // REPORTS MENU
 // =========================================================
+const MeetingReportsPanel = () => {
+  const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [year, setYear] = useState(String(new Date().getFullYear()));
+  const [busy, setBusy] = useState("");
+  const [message, setMessage] = useState("");
+
+  const download = async (label, path, fileName) => {
+    if (!/^\d{4}-\d{2}$/.test(month)) { setMessage("Month must be in YYYY-MM format, e.g. 2026-11."); return; }
+    if (!/^\d{4}$/.test(year)) { setMessage("Year must be in YYYY format, e.g. 2026."); return; }
+    setBusy(label);
+    setMessage("");
+    try {
+      const response = await fetch(`${API_BASE_URL}/reports/${path}`);
+      if (!response.ok) throw new Error((await response.text()) || `Request failed: ${response.status}`);
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setMessage(`${label} downloaded.`);
+    } catch (error) {
+      console.error("Report error:", error);
+      setMessage(`Could not create the report: ${error.message}`);
+    } finally {
+      setBusy("");
+    }
+  };
+
+  return (
+    <>
+      <div className="legacy-report-row">
+        <strong>Month (YYYY-MM)</strong>
+        <input value={month} onChange={(e) => setMonth(e.target.value)} placeholder="2026-11" />
+      </div>
+      <div className="legacy-report-row">
+        <strong>Year (YYYY)</strong>
+        <input value={year} onChange={(e) => setYear(e.target.value)} placeholder="2026" />
+      </div>
+      <div className="legacy-report-actions">
+        <button disabled={!!busy} onClick={() => download("Monthly PDF", `meetings.pdf?month=${month}`, `monthly_report_${month}.pdf`)}>Monthly PDF</button>{" "}
+        <button disabled={!!busy} onClick={() => download("Yearly PDF", `meetings.pdf?year=${year}`, `yearly_report_${year}.pdf`)}>Yearly PDF</button>{" "}
+        <button disabled={!!busy} onClick={() => download("Member-wise PDF", "members.pdf", "member_wise_report.pdf")}>Member-wise PDF</button>{" "}
+        <button disabled={!!busy} onClick={() => download("Financial Statement PDF", `financial.pdf?year=${year}`, `financial_statement_${year}.pdf`)}>Financial Statement PDF</button>{" "}
+        <button disabled={!!busy} onClick={() => download("Excel", `export.xlsx?month=${month}&year=${year}`, `shg_reports_${month}.xlsx`)}>Export Excel</button>
+      </div>
+      {busy && <div style={{ marginTop: "10px" }}>Creating {busy}... the server may take a few seconds to wake up.</div>}
+      {message && <div style={{ marginTop: "10px", fontWeight: "bold" }}>{message}</div>}
+    </>
+  );
+};
 
 const ReportsMenu = ({ reportItems, setPage, openUploadImages }) => {
   const [menuScrollRef, saveMenuScroll] =
@@ -14525,6 +14579,8 @@ setFinancialReportResults([]);
       body = legacyCard(<><ListBox options={base.options} size={14}/><div className="legacy-report-section-label">MONTH</div><div className="legacy-report-center"><MonthBox size={5}/></div><div className="legacy-report-actions"><Button /></div></>);
     } else if (item === "Block") {
       body = legacyCard(<><ListBox options={base.options} size={14}/><div className="legacy-report-row"><strong>No. of Members: From</strong><span className="inline-inputs"><input/><strong>To</strong><input/></span></div><div className="legacy-report-two-col"><div><div className="legacy-report-section-label">MONTH</div><MonthBox size={5}/></div><div><div className="legacy-report-section-label">Scheme</div><select><option></option></select></div></div><div className="legacy-report-actions"><Button /></div></>);
+    } else if (item === "Meeting Reports") {
+      body = <div className="legacy-report-card"><div className="legacy-report-title">Meeting Reports</div><MeetingReportsPanel /></div>;  
     } else {
       body = legacyCard(<><ListBox options={base.options} size={10}/><div className="legacy-report-actions"><Button /></div></>);
     }
@@ -19768,6 +19824,7 @@ try {
     "Vazhvathram",
     "Cluster",
     "Block",
+    "Meeting Reports",
   ];
 
   // =========================================================
