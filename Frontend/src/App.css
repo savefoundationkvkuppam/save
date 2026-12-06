@@ -5966,7 +5966,7 @@ corresponding JSX currently contains inline styling.
 width: 360px !important;
 margin: 10px auto 0 !important;
 border: 1px solid #777 !important;
-background: #aaa8dc !important;
+background: #dcebd7 !important;
 font-family: "Times New Roman", Times, serif !important;
 color: #111 !important;
 box-sizing: border-box !important;
@@ -7803,7 +7803,7 @@ DIG RC APPROVAL - EXACT LEGACY SCREEN REPLICA
 .dig-impact-page {
 width: 100%;
 min-width: 1216px;
-background: #aaa9d8;
+background: #dcebd7;
 color: #000;
 font-family: "Times New Roman", Times, serif;
 border: 1px solid #777;
@@ -7816,7 +7816,7 @@ overflow-x: auto;
 .dig-impact-page .dig-impact-staff-row,
 .dig-impact-page .dig-impact-table-wrap,
 .dig-impact-page .dig-impact-bottom {
-background: #aaa9d8;
+background: #dcebd7;
 }
 
 .dig-impact-page .dig-impact-actions button,
@@ -7870,7 +7870,7 @@ text-align: left;
 width: 1008px;
 margin: 0 auto;
 box-sizing: border-box;
-background: #aaa9d8;
+background: #dcebd7;
 border: 1px solid #777;
 color: #000;
 font-family: "Times New Roman", Times, serif;
