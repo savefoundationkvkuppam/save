@@ -33863,7 +33863,7 @@ const [selectedInterestRateId, setSelectedInterestRateId] = useState(null);
           >
             <div
               style={{
-                background: "#b8b4d6",
+                background: "#c8dcd3",
                 borderBottom: "1px solid #888",
                 padding: "10px 16px",
                 fontSize: "20px",
@@ -34003,7 +34003,7 @@ const [selectedInterestRateId, setSelectedInterestRateId] = useState(null);
                     display: "grid",
                     gridTemplateColumns: "70px 1fr 2fr 1.5fr",
                     minWidth: "700px",
-                    background: "#b8b4d6",
+                    background: "#c8dcd3",
                     borderBottom: "1px solid #999",
                     fontWeight: "700",
                     color: "#111",
