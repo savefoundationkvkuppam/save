@@ -55,6 +55,23 @@ public class LoginDetailsController {
         return repository.save(loginDetails);
     }
 
+    @DeleteMapping("/{id}")
+    public ResponseEntity<?> deleteLogin(@PathVariable Long id) {
+        if (!repository.existsById(id)) {
+            return ResponseEntity.status(404).body("User not found.");
+        }
+        repository.deleteById(id);
+        auditSimple("LOGIN_DELETED", "id " + id);
+        return ResponseEntity.ok("Deleted login " + id + ".");
+    }
+
+    private void auditSimple(String action, String detail) {
+        try {
+            auditRepository.save(AuditLog.of(detail, action, "/api/login-details", 200, ""));
+        } catch (Exception ignored) {
+        }
+    }
+
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody LoginRequest request) {
         String id = request.getUserId() == null ? "" : request.getUserId().trim();
