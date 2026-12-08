@@ -12,6 +12,24 @@ import java.util.List;
 public class MemberController {
 
     private final MemberRepository repository;
+   
+    // Maximum members allowed in one cluster. Change here, or set MAX_MEMBERS_PER_CLUSTER on the server.
+    private static final int MAX_MEMBERS_PER_CLUSTER = parseLimit(System.getenv("MAX_MEMBERS_PER_CLUSTER"));
+
+    private static int parseLimit(String v) {
+        try { return v == null ? 30 : Integer.parseInt(v.trim()); } catch (NumberFormatException e) { return 30; }
+    }
+
+    private boolean clusterFull(String clusterName) {
+        return clusterName != null && !clusterName.isBlank()
+                && repository.countByClusterNameIgnoreCase(clusterName.trim()) >= MAX_MEMBERS_PER_CLUSTER;
+    }
+
+    private ResponseEntity<String> fullMessage(String clusterName) {
+        return ResponseEntity.badRequest().body("Cluster '" + clusterName + "' already has "
+                + MAX_MEMBERS_PER_CLUSTER + " members. A cluster cannot have more than "
+                + MAX_MEMBERS_PER_CLUSTER + " members.");
+    }
 
     public MemberController(MemberRepository repository) {
         this.repository = repository;
@@ -30,17 +48,26 @@ public class MemberController {
     }
 
     @PostMapping
-    public Member create(@RequestBody Member member) {
-        return repository.save(member);
+    public ResponseEntity<?> create(@RequestBody Member member) {
+        if (clusterFull(member.getClusterName())) {
+            return fullMessage(member.getClusterName());
+        }
+        return ResponseEntity.ok(repository.save(member));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Member> update(
+    public ResponseEntity<?> update(
             @PathVariable Long id,
             @RequestBody Member updated) {
 
         return repository.findById(id)
-                .map(existing -> {
+                . <ResponseEntity<?>>map(existing -> {
+                    
+                    String oldCluster = existing.getClusterName() == null ? "" : existing.getClusterName().trim();
+                    String newCluster = updated.getClusterName() == null ? "" : updated.getClusterName().trim();
+                    if (!oldCluster.equalsIgnoreCase(newCluster) && clusterFull(newCluster)) {
+                        return fullMessage(newCluster);
+                    }
 
                     existing.setMemberCode(updated.getMemberCode());
                     existing.setMemberName(updated.getMemberName());
