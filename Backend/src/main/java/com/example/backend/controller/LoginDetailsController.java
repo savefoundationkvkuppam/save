@@ -34,7 +34,7 @@ public class LoginDetailsController {
     public LoginDetailsController(LoginDetailsRepository repository, AuditLogRepository auditRepository,TokenService tokens) {
         this.repository = repository;
         this.auditRepository = auditRepository;
-        this.token = tokens;
+        this.tokens = tokens;
     }
 
     private static boolean isBcrypt(String s) {
