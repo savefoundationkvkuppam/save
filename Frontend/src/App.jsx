@@ -3928,6 +3928,8 @@ const LoanOverduePanel = () => {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
+  const [ledgerFor, setLedgerFor] = useState(null);
+  const [ledger, setLedger] = useState([]);
 
   const money = (v) => Number(v || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -3950,6 +3952,19 @@ const LoanOverduePanel = () => {
 
   const sum = (key) => rows.reduce((t, r) => t + (Number(r[key]) || 0), 0);
 
+    const openLedger = async (r) => {
+    setLedgerFor(r);
+    setLedger([]);
+    try {
+      const data = await apiRequest(
+        `/loans/ledger?memberCode=${encodeURIComponent(r.memberCode)}&loanType=${encodeURIComponent(r.loanType)}`
+      );
+      setLedger(Array.isArray(data) ? data : []);
+    } catch (error) {
+      setMessage(`Could not load ledger: ${error.message}`);
+    }
+  };
+
   return (
     <>
       <div className="legacy-report-row">
@@ -3970,7 +3985,7 @@ const LoanOverduePanel = () => {
               <tr>
                 <th>Member</th><th>Loan type</th><th>Rate % p.a.</th><th>Loan given</th><th>Principal repaid</th>
                 <th>Outstanding</th><th>Interest accrued</th><th>Interest received</th><th>Interest due</th>
-                <th>Overdue</th><th>Overdue days</th><th>Next instalment</th>
+                <th>Overdue</th><th>Overdue days</th><th>Next instalment</th><th>Ledger</th>
               </tr>
             </thead>
             <tbody>
@@ -3981,6 +3996,7 @@ const LoanOverduePanel = () => {
                   <td>{money(r.interestAccrued)}</td><td>{money(r.interestPaid)}</td><td>{money(r.interestDue)}</td>
                   <td style={{ fontWeight: r.overdueAmount > 0 ? "bold" : "normal" }}>{money(r.overdueAmount)}</td>
                   <td>{r.overdueDays}</td><td>{r.nextDue || "-"}</td>
+                  <td><button onClick={() => openLedger(r)}>Ledger</button></td>
                 </tr>
               ))}
               <tr style={{ fontWeight: "bold" }}>
@@ -3989,6 +4005,40 @@ const LoanOverduePanel = () => {
                 <td>{money(sum("interestAccrued"))}</td><td>{money(sum("interestPaid"))}</td><td>{money(sum("interestDue"))}</td>
                 <td>{money(sum("overdueAmount"))}</td><td colSpan={2}></td>
               </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+      {ledgerFor && (
+        <div style={{ marginTop: "16px" }}>
+          <div style={{ fontWeight: "bold", marginBottom: "6px" }}>
+            Loan ledger: {ledgerFor.memberCode} {ledgerFor.memberName} / {ledgerFor.loanType}
+            <button style={{ marginLeft: "12px" }} onClick={() => setLedgerFor(null)}>Close</button>
+          </div>
+          <table className="saved-attendance-table">
+            <thead>
+              <tr><th>Date</th><th>Particulars</th><th>Loan given</th><th>Principal received</th><th>Interest received</th><th>Balance</th></tr>
+            </thead>
+            <tbody>
+              {ledger.length === 0 && <tr><td colSpan={6}>No entries.</td></tr>}
+              {ledger.map((l, i) => (
+                <tr key={i}>
+                  <td>{l.date || "-"}</td><td>{l.particulars}</td>
+                  <td>{l.loanGiven ? money(l.loanGiven) : ""}</td>
+                  <td>{l.principalPaid ? money(l.principalPaid) : ""}</td>
+                  <td>{l.interestPaid ? money(l.interestPaid) : ""}</td>
+                  <td style={{ fontWeight: "bold" }}>{money(l.balance)}</td>
+                </tr>
+              ))}
+              {ledger.length > 0 && (
+                <tr style={{ fontWeight: "bold" }}>
+                  <td colSpan={2}>TOTAL</td>
+                  <td>{money(ledger.reduce((t, l) => t + l.loanGiven, 0))}</td>
+                  <td>{money(ledger.reduce((t, l) => t + l.principalPaid, 0))}</td>
+                  <td>{money(ledger.reduce((t, l) => t + l.interestPaid, 0))}</td>
+                  <td>{money(ledger[ledger.length - 1].balance)}</td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
