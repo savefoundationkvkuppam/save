@@ -8,8 +8,6 @@ public class LoginDetails {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
-    private String password;
     private Long id;
 
     private String locationName;
@@ -18,6 +16,7 @@ public class LoginDetails {
     private String dataEntryEdit;
     private String program;
     private String userId;
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String password;
 
     public LoginDetails() {
