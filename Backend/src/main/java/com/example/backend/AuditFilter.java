@@ -27,8 +27,6 @@ public class AuditFilter extends OncePerRequestFilter {
         String p = request.getRequestURI();
         boolean writes = m.equals("POST") || m.equals("PUT") || m.equals("DELETE") || m.equals("PATCH");
         return !writes || !p.startsWith("/api/") || p.startsWith("/api/audit-logs") || p.endsWith("/login");
-        return !p.startsWith("/api/") || request.getMethod().equals("OPTIONS")
-                || p.equals("/api/login-details/login") || p.equals("/api/password-reset-requests/request");
     }
 
     @Override
