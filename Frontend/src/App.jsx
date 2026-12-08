@@ -4341,6 +4341,61 @@ const BankReconciliationPanel = () => {
   );
 };
 
+const ResetRequestsPanel = () => {
+  const [rows, setRows] = useState([]);
+  const [temp, setTemp] = useState({});
+  const [message, setMessage] = useState("");
+
+  const load = async () => {
+    setMessage("");
+    try {
+      const data = await apiRequest("/password-reset-requests");
+      setRows(Array.isArray(data) ? data : []);
+      if (!data || data.length === 0) setMessage("No pending requests.");
+    } catch (error) {
+      setMessage(`Could not load: ${error.message}`);
+    }
+  };
+  
+  const reset = async (r) => {
+    const pw = (temp[r.id] || "").trim();
+    if (pw.length < 8) { alert("Temporary password must be at least 8 characters."); return; }
+    try {
+      await apiRequest(`/login-details/${r.loginId}/reset-password`, {
+        method: "POST",
+        body: JSON.stringify({ newPassword: pw }),
+      });
+      await apiRequest(`/password-reset-requests/${r.id}/complete`, { method: "POST" });
+      alert(`Password for ${r.userId} is now the temporary one. Tell the user, and ask them to change it under Passwords.`);
+      setTemp({ ...temp, [r.id]: "" });
+      load();
+    } catch (error) {
+      setMessage(`Could not reset: ${error.message}`);
+    }
+  };
+
+  return (
+    <>
+      <div className="legacy-report-actions"><button onClick={load}>Show pending requests</button></div>
+      {message && <div style={{ marginTop: "10px", fontWeight: "bold" }}>{message}</div>}
+      {rows.length > 0 && (
+        <table className="saved-attendance-table" style={{ marginTop: "10px" }}>
+          <thead><tr><th>User ID</th><th>Requested</th><th>Note</th><th>Temporary password</th><th></th></tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id}>
+                <td>{r.userId}</td><td>{(r.requestedAt || "").replace("T", " ").slice(0, 16)}</td><td>{r.note}</td>
+                <td><input type="text" value={temp[r.id] || ""} onChange={(e) => setTemp({ ...temp, [r.id]: e.target.value })} /></td>
+                <td><button onClick={() => reset(r)}>Reset</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </>
+  );
+};
+
 const ReportsMenu = ({ reportItems, setPage, openUploadImages }) => {
   const [menuScrollRef, saveMenuScroll] =
     usePersistentMenuScroll("reports");
@@ -15024,6 +15079,8 @@ setFinancialReportResults([]);
       body = <div className="legacy-report-card"><div className="legacy-report-title">Passwords</div><PasswordPanel /></div>;
     } else if (item === "Bank Reconciliation") {
       body = <div className="legacy-report-card"><div className="legacy-report-title">Bank Reconciliation</div><BankReconciliationPanel /></div>;
+    } else if (item === "Reset Requests") {
+      body = <div className="legacy-report-card"><div className="legacy-report-title">Password Reset Requests</div><ResetRequestsPanel /></div>;
     } else {
       body = legacyCard(<><ListBox options={base.options} size={10}/><div className="legacy-report-actions"><Button /></div></>);
     }
@@ -20281,6 +20338,7 @@ try {
     "Audit & Backup",
     "Passwords",
     "Bank Reconciliation",
+    "Reset Requests",
   ];
 
   // =========================================================
@@ -23528,7 +23586,22 @@ const handleAuditorAdd = () => {
       alert("Unable to connect to backend.");
     }
   };
-
+  const handleForgotPassword = async () => {
+    const id = (userId || window.prompt("Enter your User ID:") || "").trim();
+    if (!id) return;
+    const note = window.prompt("Optional note for the administrator (for example your phone number):") || "";
+    try {
+      const response = await fetch(`${API_BASE_URL}/password-reset-requests/request`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: id, note }),
+      });
+      alert(await response.text());
+    } catch (error) {
+      alert("Unable to connect to backend.");
+    }
+  };
+  
   // =========================================================
   // MENU
   // =========================================================
@@ -25898,6 +25971,9 @@ useEffect(() => {
           <div className="login-row">
             <button type="submit">
               Login
+            </button>
+            <button type="button" onClick={handleForgotPassword} style={{ marginLeft: "10px" }}>
+              Forgot password?
             </button>
           </div>
 
