@@ -8,8 +8,6 @@ public class AddUser {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
-    private String passwordHash;
     private Long id;
 
     private String fedCode;
@@ -17,6 +15,7 @@ public class AddUser {
     private String name;
 
     // Store password as a SHA-256 hash, not plain text.
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String passwordHash;
 
     private String role;
