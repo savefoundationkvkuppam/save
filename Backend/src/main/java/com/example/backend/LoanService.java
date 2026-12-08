@@ -19,6 +19,10 @@ public class LoanService {
                           double issued, double principalRepaid, double outstanding, double interestAccrued,
                           double interestPaid, double interestDue, double overdueAmount, long overdueDays,
                           String nextDue) {}
+    public record LedgerLine(String date, String particulars, double loanGiven, double principalPaid,
+                             double interestPaid, double balance) {}
+
+    private record Ev(LocalDate date, String text, double given, double principal, double interest) {}
 
     private final MemberPaymentRepository payments;
     private final MemberReceiptRepository receipts;
@@ -106,6 +110,39 @@ public class LoanService {
         }
         out.sort(Comparator.comparingDouble(LoanRow::overdueAmount).reversed()
                 .thenComparing(LoanRow::memberName, String.CASE_INSENSITIVE_ORDER));
+        return out;
+    }
+        /** Dated history of one member's loan type, with the running principal balance. */
+    public List<LedgerLine> ledger(String memberCode, String loanType) {
+        String mk = key(memberCode);
+        String type = loanType == null ? "" : loanType.trim();
+        List<Ev> events = new ArrayList<>();
+
+        for (MemberPayment p : payments.findAll()) {
+            if (!key(p.getMemberCode()).equals(mk)) continue;
+            if (p.getLoanType() == null || !p.getLoanType().trim().equalsIgnoreCase(type)) continue;
+            double amt = amount(p.getLoanAmount());
+            if (amt <= 0) continue;
+            events.add(new Ev(parseDate(p.getVoucherDate()), "Loan given", amt, 0, 0));
+        }
+        for (MemberReceipt r : receipts.findAll()) {
+            if (!key(r.getMemberCode()).equals(mk)) continue;
+            double pr = principalOf(r, type), in = interestOf(r, type);
+            if (pr <= 0 && in <= 0) continue;
+            events.add(new Ev(parseDate(r.getReceiptDate()), "Repayment received", 0, pr, in));
+        }
+        // oldest first; undated entries last; on the same day the loan comes before its repayment
+        events.sort(Comparator
+                .comparing(Ev::date, Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparingDouble(e -> -e.given()));
+
+        List<LedgerLine> out = new ArrayList<>();
+        double balance = 0;
+        for (Ev e : events) {
+            balance += e.given() - e.principal();
+            out.add(new LedgerLine(e.date() == null ? "" : e.date().toString(), e.text(),
+                    e.given(), e.principal(), e.interest(), balance));
+        }
         return out;
     }
 }
