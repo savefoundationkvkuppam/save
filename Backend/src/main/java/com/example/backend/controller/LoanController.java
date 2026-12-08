@@ -32,4 +32,10 @@ public class LoanController {
         }
         return service.overview(date, overdueOnly);
     }
+    
+    /** /api/loans/ledger?memberCode=M001&loanType=Housing%20Loan */
+    @GetMapping("/ledger")
+    public List<LoanService.LedgerLine> ledger(@RequestParam String memberCode, @RequestParam String loanType) {
+        return service.ledger(memberCode, loanType);
+    }
 }
