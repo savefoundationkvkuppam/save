@@ -23,7 +23,13 @@ public final class AuthPolicy {
             "/api/change-meeting-date", "/api/dig-rc-approval", "/api/sb-account-approvals",
             "/api/sb-account-statuses", "/api/defunct-group-rc", "/api/defunct-groups",
             "/api/mark-dissolved-groups", "/api/member-loan-interest-rate", "/api/change-interest-rates-bank"};
+       
+    public static final String[] ADMIN_WRITE = {
+            "/api/add-users", "/api/login-details", "/api/password-others",
+            "/api/transaction-locks", "/api/auto-journal-locks", "/api/temp-journal-locks",
+            "/api/password-reset-requests"};
 
+    public static final String[] ADMIN_READ = {"/api/audit-logs", "/api/backup", "/api/password-reset-requests"};
     private static boolean under(String path, String[] prefixes) {
         for (String p : prefixes) if (path.equals(p) || path.startsWith(p + "/")) return true;
         return false;
