@@ -8,4 +8,5 @@ import java.util.Optional;
 public interface MemberRepository extends JpaRepository<Member, Long> {
 
     Optional<Member> findByMemberCode(String memberCode);
+    long countByClusterNameIgnoreCase(String clusterName);
 }
