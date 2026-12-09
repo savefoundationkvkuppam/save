@@ -60,6 +60,7 @@ public class MemberReceipt {
     private String funeral;
     private String admin;
     private String nalam;
+    private String enteredBy;
 
     @Column(columnDefinition = "TEXT")
     private String additionalDetails;
@@ -179,6 +180,10 @@ public void setAdmin(String admin) { this.admin = admin; }
 
 public String getNalam() { return nalam; }
 public void setNalam(String nalam) { this.nalam = nalam; }
-    public String getAdditionalDetails() { return additionalDetails; }
-    public void setAdditionalDetails(String additionalDetails) { this.additionalDetails = additionalDetails; }
+    
+public String getAdditionalDetails() { return additionalDetails; }
+public void setAdditionalDetails(String additionalDetails) { this.additionalDetails = additionalDetails; }
+    
+public String getEnteredBy() { return enteredBy; }
+public void setEnteredBy(String enteredBy) { this.enteredBy = enteredBy; }
 }
