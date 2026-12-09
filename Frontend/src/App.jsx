@@ -15399,7 +15399,7 @@ const filtered = contextRows.filter((row) => {
         </div>
         <div className="legacy-report-section-label">Language</div>
         <select value={gradingLanguage} onChange={(e) => setGradingLanguage(e.target.value)}><option>English</option><option>தமிழ் (Tamil)</option><option>తెలుగు (Telugu)</option><option>മലയാളം (Malayalam)</option><option>मराठी (Marathi)</option><option>हिन्दी (Hindi)</option><option>অসমীয় (Assamese)</option></select>
-        <div className="legacy-report-actions"><Button>Generate Rating</Button></div>
+        <div className="legacy-report-actions"><Button onClick={runGradingReport}>Generate Rating</Button></div>
         {gradingReportStatus && <div style={{marginTop:"10px",padding:"8px",border:"1px solid #777",background:"#f4f4f4",textAlign:"center",fontWeight:"bold"}}>{gradingReportLoading ? "Loading Grading Report..." : gradingReportStatus}</div>}
         {renderGradingReportResults()}
       </div>;
@@ -15414,7 +15414,7 @@ const filtered = contextRows.filter((row) => {
           <div className="legacy-report-row"><strong>Meeting Date</strong><input type="date" value={demandMeetingDate} onChange={(event) => { setDemandMeetingDate(event.target.value); setDemandReportStatus(""); setDemandReportResults([]); }}/></div>
           <div className="legacy-report-row"><strong>Members</strong><select value={demandMemberMode} onChange={(event) => { setDemandMemberMode(event.target.value); setDemandReportStatus(""); setDemandReportResults([]); }}><option>Without Locked Members</option><option>With Locked Members</option></select></div>
           <div className="legacy-check"><label><input type="checkbox"/> Regional Language</label></div>
-          <div className="legacy-report-actions"><Button>Execute</Button></div>
+          <div className="legacy-report-actions"><Button onClick={runDemandSheetReport}>Execute</Button></div>
           {demandReportStatus && <div style={{marginTop:"10px",padding:"8px",border:"1px solid #777",background:"#f4f4f4",textAlign:"center",fontWeight:"bold"}}>{demandReportLoading ? "Loading Demand Sheet..." : demandReportStatus}</div>}
           {renderDemandSheetResults()}
         </div>
@@ -15431,7 +15431,7 @@ const filtered = contextRows.filter((row) => {
           <strong>Meeting Date</strong>
           <input type="date" value={confirmationMeetingDate} onChange={(event) => { setConfirmationMeetingDate(event.target.value); setConfirmationReportStatus(""); setConfirmationReportResults([]); }} />
         </div>
-        <div className="legacy-report-actions"><Button>Execute</Button></div>
+        <div className="legacy-report-actions"><Button onClick={runConfirmationReport}>Execute</Button></div>
         {confirmationReportStatus && (
           <div style={{marginTop:"10px",padding:"8px",border:"1px solid #777",background:"#f4f4f4",textAlign:"center",fontWeight:"bold"}}>
             {confirmationReportLoading ? "Loading Confirmation Report..." : confirmationReportStatus}
@@ -15449,7 +15449,7 @@ const filtered = contextRows.filter((row) => {
         <div className="legacy-report-row"><strong>General Ledger</strong><select value={scheduleGeneralLedger} onChange={(event) => { setScheduleGeneralLedger(event.target.value); setScheduleReportStatus(""); setScheduleReportResults([]); }}>{["Administrative Expenses - 4410","Advance Receivables - 2220","Allocation Funds - Federation - 1330","Current Assets -2110","Donations - 3320","External Audit Fees - 4520","Fixed Assets-2010","General And Corpus Fund - 1010","Group Level Allocation For Development od Members - 4510","Income From Livelihood Activities - 3110","Interest Income From Banks - 3210","Loan support from HOPE - 1250","Member Deposit - 1120","Member Deposit To Federation - 2020","Member Incentives - 4120","Mut.Help Prog Benefit - 1380","Mut Help Prog. Risk Share Contribution - 1370","Other Payables - 1340","Payables - Federation - 1320","Prog. Support For Poverty Reduction - Federation - 1230","Programme Cost For Livelihood Activities - 4210","Programme Expenses - 4110","Programme Fund For Poverty Reduction -Members - 2210","Programme Support For Poverty Reduction - Bank - 1220","Programme Support Loss Provision - 3330","Programme Support On Loss Provision - 1410","Revolving Fund - 1110","Risk/Mutuality Fund - 1420","Savings - 1130","Scholarship Fund - 1350","SHG - Bank Linkage Charges - 4420","Social Secu.Prog.Benefit - 1390","Social Security Scheme - Payables - 1310","Specified Prog. Activity - 1430","Subscription And Donations - 4310","Subscription And Enteance Fee - 3310","Sustainable Health Care Initiative - 1360"].map((option) => <option key={option}>{option}</option>)}</select></div>
         <div className="legacy-report-row"><strong>Sub Ledger</strong><select value={scheduleSubLedger} onChange={(event) => { setScheduleSubLedger(event.target.value); setScheduleReportStatus(""); setScheduleReportResults([]); }}>{["Bank Charges Not Related to SHG-Bank Linkage - 4415","Postage, Telegram & Telephone - 4414","Printing and Stationeries - 4413","Training and meeting Expense at Group Level - 4412","Travlel Expense - 4411"].map((option) => <option key={option}>{option}</option>)}</select></div>
         <div className="legacy-report-row"><strong>As on Date</strong><input type="date" value={scheduleAsOnDate} onChange={(event) => { setScheduleAsOnDate(event.target.value); setScheduleReportStatus(""); setScheduleReportResults([]); }} /><label className="inline-check"><input type="checkbox" checked={scheduleAllDetails} onChange={(event) => setScheduleAllDetails(event.target.checked)} /> All Details</label></div>
-        <div className="legacy-report-actions"><Button>Execute</Button></div>
+        <div className="legacy-report-actions"><Button onClick={runScheduleReport}>Execute</Button></div>
         {scheduleReportStatus && <div style={{marginTop:"10px",padding:"8px",border:"1px solid #777",background:"#f4f4f4",textAlign:"center",fontWeight:"bold"}}>{scheduleReportLoading ? "Loading Schedule Report..." : scheduleReportStatus}</div>}
         {renderScheduleReportResults()}
       </div>;
