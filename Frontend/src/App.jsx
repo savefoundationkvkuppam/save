@@ -4395,6 +4395,201 @@ const ResetRequestsPanel = () => {
     </>
   );
 };
+const ConfirmationReceiptsPanel = () => {
+  const now = new Date();
+  const [month, setMonth] = useState(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`);
+  const [vazhvathrams, setVazhvathrams] = useState([]);
+  const [selected, setSelected] = useState("");
+  const [result, setResult] = useState(null);
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  // Account heads in the order shown on the page. Add a code as the third value when you know it.
+  const HEADS = [
+    ["Regular Savings", "regularSavings", "1131"],
+    ["Bullet Savings", "bulletSavings", ""],
+    ["Special Savings", "specialSavingsAmount", ""],
+    ["Special Savings More", "specialSavingsMoreAmount", ""],
+    ["Livelihood Loan Support 1", "livelihoodLoanSupport1", "2211"],
+    ["Service Cost - Livelihood Loan Support 1", "serviceCost1", "3111"],
+    ["Livelihood Loan Support 2", "livelihoodLoanSupport2", ""],
+    ["Service Cost - Livelihood Loan Support 2", "serviceCost2", ""],
+    ["Housing Loan", "housingLoan", ""],
+    ["Housing Service Cost", "housingServiceCost", ""],
+    ["Donation", "donation", ""],
+    ["Jothi Fund", "jothiFund", ""],
+    ["Risk Fund", "riskFund", ""],
+    ["DRR Fund", "drrFund", ""],
+    ["Subscription / Entrance Fee", "subsEntFee", "3311"],
+    ["Specified Programme Fund", "specifiedProgFund", ""],
+    ["Member Life", "memberLife", ""],
+    ["Spouse Life", "spouseLife", ""],
+    ["Livestock", "livestock", ""],
+    ["Health", "health", ""],
+    ["Pension", "pension", ""],
+    ["Endowment", "endowment", ""],
+    ["Crop", "crop", ""],
+    ["Tata AIA Member", "tataAiaMember", ""],
+    ["Tata AIA Spouse", "tataAiaSpouse", ""],
+    ["Life Member", "lifeMember", ""],
+    ["Life Spouse", "lifeSpouse", ""],
+    ["Mutual Health", "mutualHealth", ""],
+    ["Mutual Livestock", "mutualLivestock", ""],
+    ["Mutual Crop", "mutualCrop", ""],
+    ["Funeral", "funeral", ""],
+    ["Admin", "admin", ""],
+    ["Nalam", "nalam", ""],
+  ];
+
+  const pad = (n) => String(n).padStart(2, "0");
+  const fmt = (d) => `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}`;
+  const num = (v) => Number(String(v ?? "").replace(/,/g, "")) || 0;
+  const norm = (x) => String(x ?? "").trim().toLowerCase();
+  const parseDate = (v) => {
+    const s = String(v || "").trim();
+    let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+    m = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+    if (m) return new Date(+m[3], +m[2] - 1, +m[1]);
+    return null;
+  };
+
+  useEffect(() => {
+    apiRequest("/vazhvathrams")
+      .then((d) => {
+        const list = Array.isArray(d) ? d : [];
+        setVazhvathrams(list);
+        if (list.length) setSelected(String(list[0].id));
+      })
+      .catch(() => setMessage("Could not load the vazhvathram list."));
+  }, []);
+
+  const run = async () => {
+    const vaz = vazhvathrams.find((x) => String(x.id) === selected);
+    if (!vaz) { setMessage("Choose a vazhvathram."); return; }
+    if (!/^\d{4}-\d{2}$/.test(month)) { setMessage("Choose a month."); return; }
+    setLoading(true);
+    setMessage("");
+    setResult(null);
+    try {
+      const [members, receipts] = await Promise.all([apiRequest("/members"), apiRequest("/member-receipts")]);
+      const [y, mo] = month.split("-").map(Number);
+      const from = new Date(y, mo - 1, 1);
+      const to = new Date(y, mo, 0);
+
+      const mine = new Map();
+      (Array.isArray(members) ? members : []).forEach((m) => {
+        const sameName = norm(m.vazhvathramName) === norm(vaz.vazhvathramName);
+        const sameCode = vaz.vazhvathramCode && norm(m.vazhvathramCode) === norm(vaz.vazhvathramCode);
+        if (sameName || sameCode) mine.set(norm(m.memberCode), m);
+      });
+
+      const blocks = (Array.isArray(receipts) ? receipts : [])
+        .filter((r) => {
+          const d = parseDate(r.receiptDate);
+          return d && d >= from && d <= to && mine.has(norm(r.memberCode));
+        })
+        .sort((a, b) => parseDate(a.receiptDate) - parseDate(b.receiptDate) || num(a.receiptNo) - num(b.receiptNo))
+        .map((r) => {
+          const entries = HEADS.map(([label, field, code]) => ({
+            label: code ? `${code}-${label}` : label,
+            amount: num(r[field]),
+          })).filter((e) => e.amount !== 0);
+          if (entries.length === 0 && num(r.total) > 0) entries.push({ label: r.accountType || "Member Receipt", amount: num(r.total) });
+          const member = mine.get(norm(r.memberCode));
+          return {
+            id: r.id,
+            date: fmt(parseDate(r.receiptDate)),
+            no: r.receiptNo,
+            member: `${r.memberCode || ""}-${(member && member.memberName) || r.memberName || ""}`,
+            type: r.cash || "",
+            by: r.enteredBy || "",
+            entries,
+            total: entries.reduce((t, e) => t + e.amount, 0),
+          };
+        });
+
+      setResult({ vaz, from, to, blocks, grand: blocks.reduce((t, b) => t + b.total, 0) });
+      if (blocks.length === 0) setMessage("No receipts found for this month.");
+    } catch (error) {
+      setMessage(`Unable to load Confirmation data. ${error.message}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const cell = { border: "1px solid #333", padding: "4px" };
+
+  return (
+    <div style={{ fontFamily: "Times New Roman, serif" }}>
+      <div className="legacy-report-row">
+        <strong>Vazhvathram</strong>
+        <select value={selected} onChange={(e) => { setSelected(e.target.value); setResult(null); }}>
+          {vazhvathrams.map((v) => (
+            <option key={v.id} value={String(v.id)}>{v.vazhvathramCode} - {v.vazhvathramName}</option>
+          ))}
+        </select>
+      </div>
+      <div className="legacy-report-row">
+        <strong>Month</strong>
+        <input type="month" value={month} onChange={(e) => { setMonth(e.target.value); setResult(null); }} />
+      </div>
+      <div className="legacy-report-actions">
+        <button disabled={loading} onClick={run}>{loading ? "Loading..." : "Execute"}</button>
+      </div>
+      {message && <div style={{ marginTop: "10px", fontWeight: "bold", textAlign: "center" }}>{message}</div>}
+
+      {result && result.blocks.length > 0 && (
+        <div style={{ marginTop: "14px", overflowX: "auto" }}>
+          <div style={{ textAlign: "center", fontWeight: "bold" }}>
+            Receipts details from {fmt(result.from)} to {fmt(result.to)}
+          </div>
+          <div style={{ textAlign: "center", fontWeight: "bold", marginBottom: "8px" }}>
+            Vazhvathram : {result.vaz.vazhvathramCode} - {result.vaz.vazhvathramName}
+          </div>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
+            <thead>
+              <tr>
+                {["Record Number", "Receipt Date", "Receipt Number", "Member/Vazhvathram Code", "Account Head", "Amount", "Receipt Type", "Entered By"].map((h) => (
+                  <th key={h} style={{ ...cell, textAlign: "center" }}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {result.blocks.map((b, i) => (
+                <Fragment key={b.id ?? i}>
+                  {b.entries.map((e, k) => (
+                    <tr key={k}>
+                      <td style={{ ...cell, textAlign: "center" }}>{k === 0 ? b.no : ""}</td>
+                      <td style={{ ...cell, textAlign: "center" }}>{k === 0 ? b.date : ""}</td>
+                      <td style={{ ...cell, textAlign: "center" }}>{k === 0 ? b.no : ""}</td>
+                      <td style={cell}>{k === 0 ? b.member : ""}</td>
+                      <td style={cell}>{e.label}</td>
+                      <td style={{ ...cell, textAlign: "right" }}>{e.amount.toFixed(2)}</td>
+                      <td style={{ ...cell, textAlign: "center" }}>{k === 0 ? b.type : ""}</td>
+                      <td style={{ ...cell, textAlign: "center" }}>{k === 0 ? b.by : ""}</td>
+                    </tr>
+                  ))}
+                  <tr>
+                    <td colSpan={5} style={{ ...cell, textAlign: "right", fontWeight: "bold" }}>Total</td>
+                    <td style={{ ...cell, textAlign: "right", fontWeight: "bold" }}>{b.total.toFixed(2)}</td>
+                    <td colSpan={2} style={cell} />
+                  </tr>
+                  <tr><td colSpan={8} style={{ height: "10px", border: "none" }} /></tr>
+                </Fragment>
+              ))}
+              <tr>
+                <td colSpan={5} style={{ ...cell, textAlign: "right", fontWeight: "bold" }}>Grand Total</td>
+                <td style={{ ...cell, textAlign: "right", fontWeight: "bold" }}>{result.grand.toFixed(2)}</td>
+                <td colSpan={2} style={cell} />
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+};
 
 const ReportsMenu = ({ reportItems, setPage, openUploadImages }) => {
   const [menuScrollRef, saveMenuScroll] =
@@ -15421,24 +15616,9 @@ const filtered = contextRows.filter((row) => {
       </div>;
     }
 
-
     // CONFIRMATION DB VIEW (additive override; original Confirmation page remains above)
     if (item === "Confirmation") {
-      body = <div className="legacy-report-simple confirmation-page">
-        <h1>Member Confirmation Sheet</h1>
-        <p className="legacy-red-note">Run this report by selecting date which is end of Month to integrate Monthly Auto Journals</p>
-        <div className="confirmation-date">
-          <strong>Meeting Date</strong>
-          <input type="date" value={confirmationMeetingDate} onChange={(event) => { setConfirmationMeetingDate(event.target.value); setConfirmationReportStatus(""); setConfirmationReportResults([]); }} />
-        </div>
-        <div className="legacy-report-actions"><Button onClick={runConfirmationReport}>Execute</Button></div>
-        {confirmationReportStatus && (
-          <div style={{marginTop:"10px",padding:"8px",border:"1px solid #777",background:"#f4f4f4",textAlign:"center",fontWeight:"bold"}}>
-            {confirmationReportLoading ? "Loading Confirmation Report..." : confirmationReportStatus}
-          </div>
-        )}
-        {renderConfirmationReportResults()}
-      </div>;
+      body = <div className="legacy-report-card"><div className="legacy-report-title">Member Confirmation</div><ConfirmationReceiptsPanel /></div>;
     }
 
     // SCHEDULE DB VIEW (additive override; original Schedule page remains above)
