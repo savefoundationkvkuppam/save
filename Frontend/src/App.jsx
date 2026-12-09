@@ -4867,6 +4867,66 @@ const GradingPearlsPanel = ({ cluster, vazhvathram }) => {
     </div>
   );
 };
+const TrialBalanceView = ({ rows, fromLabel, toLabel, cluster, vazhvathram, clusterRecords, vazhvathramRecords }) => {
+  const same = (a, b) => String(a ?? "").trim().toLowerCase() === String(b ?? "").trim().toLowerCase();
+  const clusterRecord = (clusterRecords || []).find(
+    (r) => same(r?.clusterName || r?.name, cluster) || same(r?.clusterCode || r?.code, cluster)
+  );
+  const vazRecord = (vazhvathramRecords || []).find(
+    (r) => same(r?.vazhvathramName || r?.name, vazhvathram) || same(r?.vazhvathramCode || r?.code, vazhvathram)
+  );
+  const clusterText = cluster ? `${clusterRecord?.clusterCode || clusterRecord?.code || ""}${clusterRecord ? " - " : ""}${clusterRecord?.clusterName || cluster}` : "All clusters";
+  const num = (v) => String(Math.round(Number(v || 0) * 100) / 100);
+  const split = (v) => ({ dr: v >= 0 ? v : 0, cr: v < 0 ? -v : 0, side: v >= 0 ? "dr" : "cr" });
+  const lines = rows.map((r) => ({ code: r.code, name: r.name, o: split(r.opening), c: split(r.closing) }));
+  const sum = (pick) => lines.reduce((t, l) => t + pick(l), 0);
+  const cell = { padding: "3px 6px", textAlign: "right", fontSize: "14px" };
+  const head = { padding: "3px 6px", textAlign: "center", fontWeight: "bold", fontSize: "14px" };
+  return (
+    <div className="cash-book-report" style={{ background: "#fff", color: "#000", fontFamily: "'Times New Roman', serif", padding: "10px" }}>
+      <div style={{ textAlign: "center", fontSize: "26px", fontWeight: "bold" }}>Trial Balance</div>
+      {vazhvathram && (
+        <div style={{ textAlign: "center", fontSize: "18px", fontWeight: "bold" }}>
+          Vazhvathram Code : {vazRecord?.vazhvathramCode || vazRecord?.code || ""} Name : {vazRecord?.vazhvathramName || vazhvathram}
+        </div>
+      )}
+      <div style={{ textAlign: "right", fontSize: "14px", margin: "4px 0" }}>Cluster : {clusterText}</div>
+      <table style={{ width: "100%", borderCollapse: "collapse", borderTop: "1px solid #888", borderBottom: "1px solid #888" }}>
+        <thead>
+          <tr>
+            <th style={head} rowSpan={2}>A/C.<br />Code</th>
+            <th style={head} rowSpan={2}>A/C.<br />Name</th>
+            <th style={head} colSpan={2}>As on<br />{fromLabel}</th>
+            <th style={head} colSpan={2}>As on<br />{toLabel}</th>
+          </tr>
+          <tr>
+            <th style={head}>Dr.</th><th style={head}>Cr.</th><th style={head}>Dr.</th><th style={head}>Cr.</th>
+          </tr>
+        </thead>
+        <tbody>
+          {lines.map((l) => (
+            <tr key={l.code}>
+              <td style={{ ...cell, textAlign: "center" }}>{l.code}</td>
+              <td style={{ ...cell, textAlign: "left" }}>{l.name}</td>
+              <td style={cell}>{l.o.side === "dr" ? num(l.o.dr) : ""}</td>
+              <td style={cell}>{l.o.side === "cr" ? num(l.o.cr) : ""}</td>
+              <td style={cell}>{l.c.side === "dr" ? num(l.c.dr) : ""}</td>
+              <td style={cell}>{l.c.side === "cr" ? num(l.c.cr) : ""}</td>
+            </tr>
+          ))}
+          <tr style={{ borderTop: "1px solid #888", fontWeight: "bold" }}>
+            <td style={cell}></td>
+            <td style={{ ...cell, textAlign: "center" }}>Total</td>
+            <td style={cell}>{num(sum((l) => l.o.dr))}</td>
+            <td style={cell}>{num(sum((l) => l.o.cr))}</td>
+            <td style={cell}>{num(sum((l) => l.c.dr))}</td>
+            <td style={cell}>{num(sum((l) => l.c.cr))}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+};
 
 const ReportsMenu = ({ reportItems, setPage, openUploadImages }) => {
   const [menuScrollRef, saveMenuScroll] =
@@ -9726,6 +9786,29 @@ if (fromDate && toDate && fromDate > toDate) {
 }
       try {
         let rows=[]; let sourceLabel="";
+                if (financialReportSelection === "Trial Balance - FR06") {
+          const pad2 = (n) => String(n).padStart(2, "0");
+          const toIso = (value, fallback) => {
+            const d = parseFinancialDate(value);
+            return d ? `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}` : fallback;
+          };
+          const from = toIso(financialFromDate, CURRENT_FINANCIAL_YEAR.apiStartDate);
+          const to = toIso(financialToDate, CURRENT_FINANCIAL_YEAR.apiEndDate);
+          const level = selectedVazhvathram ? "Vazhvathram" : selectedCluster ? "Cluster" : "Federation";
+          const q = new URLSearchParams({ level, cluster: selectedCluster || "", vazhvathram: selectedVazhvathram || "", from, to });
+          const [tb, gls] = await Promise.all([apiRequest(`/trial-balance?${q.toString()}`), loadFinancialEndpoint("/general-ledgers")]);
+          const nameOf = (code) => {
+            const byCode = gls.find((g) => String(g.glCode || "").trim() === code);
+            if (byCode && byCode.glName) return byCode.glName;
+            const bySub = gls.find((g) => new RegExp(`${code}\\s*$`).test(String(g.subLedger || "").trim()));
+            return bySub ? String(bySub.subLedger).replace(new RegExp(`\\s*-?\\s*${code}\\s*$`), "").trim() : "";
+          };
+          const out = (Array.isArray(tb) ? tb : []).map((r) => ({ code: r.code, name: nameOf(r.code), opening: r.opening, closing: r.closing }));
+          setFinancialReportResults(out);
+          setFinancialReportStatus(`Trial Balance - FR06: ${out.length} account head${out.length === 1 ? "" : "s"} from receipts, payments and journals.`);
+          return;
+        }
+        
        if (financialReportSelection === "Cash Book - FR01") {
   const [
     mr,
@@ -11160,6 +11243,26 @@ const selectedFinancialMember = memberRecords.find(
   };
 
   const reportTitle = financialReportSelection || "Financial Report";
+        if (financialReportSelection === "Trial Balance - FR06") {
+    const iso = (value, fallback) => {
+      const d = parseFinancialDate(value);
+      const pad = (n) => String(n).padStart(2, "0");
+      return d ? `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}` : fallback;
+    };
+    const startLabel = CURRENT_FINANCIAL_YEAR.apiStartDate.split("-").reverse().join("-");
+    const endLabel = CURRENT_FINANCIAL_YEAR.apiEndDate.split("-").reverse().join("-");
+    return (
+      <TrialBalanceView
+        rows={financialReportResults}
+        fromLabel={iso(financialFromDate, startLabel)}
+        toLabel={iso(financialToDate, endLabel)}
+        cluster={selectedCluster}
+        vazhvathram={selectedVazhvathram}
+        clusterRecords={clusterRecords}
+        vazhvathramRecords={vazhvathramRecords}
+      />
+    );
+  }
   
   // RECEIPTS & PAYMENTS - FR03
   if (financialReportSelection === "Receipts & Payments - FR03") {
