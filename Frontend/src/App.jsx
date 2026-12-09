@@ -4618,6 +4618,256 @@ const ConfirmationReceiptsPanel = ({ cluster, vazhvathram }) => {
     </div>
   );
 };
+const GradingPearlsPanel = ({ cluster, vazhvathram }) => {
+  const MONTHS = ["April", "May", "June", "July", "August", "September", "October", "November", "December", "January", "February", "March"];
+  const [level, setLevel] = useState("Federation");
+  const [month, setMonth] = useState("March");
+  const [data, setData] = useState(null);
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const money = (v) => Number(v || 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
+  const pct1 = (v) => (v === null || v === undefined ? "-" : `${Number(v).toFixed(1)}%`);
+  const pad = (n) => String(n).padStart(2, "0");
+  const dmy = (iso) => (iso ? iso.split("-").reverse().join("/") : "");
+
+  const COLORS = { 3: "#a5d6a7", 2: "#fff59d", 1: "#ffcc80", 0: "#ef9a9a" };
+  const ratingColor = (r) => (r === "K+++" || r === "K++" || r === "K+" ? "#2e7d32" : r === "K" || r === "K-" ? "#ef6c00" : "#c62828");
+  const GREEN = "#1b5e20";
+
+  const run = async () => {
+    setLoading(true);
+    setMessage("");
+    setData(null);
+    try {
+      const from = CURRENT_FINANCIAL_YEAR.apiStartDate;
+      const startYear = Number(from.slice(0, 4));
+      const idx = MONTHS.indexOf(month);
+      const year = idx <= 8 ? startYear : startYear + 1;
+      const monthNo = ((idx + 3) % 12) + 1;
+      const asOn = `${year}-${pad(monthNo)}-${pad(new Date(year, monthNo, 0).getDate())}`;
+      const q = new URLSearchParams({ level, cluster: cluster || "", vazhvathram: vazhvathram || "", from, asOn });
+      const result = await apiRequest(`/pearls?${q.toString()}`);
+      setData({ ...result, asAtLabel: `${month.slice(0, 3)} ${year}` });
+    } catch (error) {
+      setMessage(`Unable to load the rating. ${error.message}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const MAPPING = [
+    ["P1", "Loan loss provision vs loans delinquent >12m", "1411 (Loss Provision)", "PAR >12m (from memloan)", "100%"],
+    ["P2", "Loan loss provision vs loans delinquent 1-12m", "1411", "PAR 1-12m (from memloan)", "35%"],
+    ["E1", "Net Loans / Total Assets", "2211 + 2212 + 2213", "Sum of all 2xxx", "70-80%"],
+    ["E5", "Fixed Assets / Total Assets", "2011", "Sum of all 2xxx", "<=5%"],
+    ["E6", "External Borrowings / Member Savings *", "1221+1222+1223+1224+1231+1232+1241+1242+1243+1244+1251", "1131+1132+1133 *", "100-200%*"],
+    ["E7", "Member Savings / Total Assets", "1131 + 1132 + 1133", "Sum of all 2xxx", "70-80%"],
+    ["E9", "Institutional Capital / Total Assets", "1011 + 1012", "Sum of all 2xxx", ">=10%"],
+    ["A1", "Portfolio at Risk (PAR) Ratio", "Delinquent principal >3m (from memloan)", "2211 + 2212 + 2213", "<5%"],
+    ["A2", "Non-Earning Assets / Total Assets", "2011 + 2021", "Sum of all 2xxx", "<5%"],
+    ["R1", "Loan Portfolio Yield", "3111 + 3112 + 3113 (YTD)", "2211 + 2212 + 2213", ">=18%"],
+    ["R5", "Gross Income / Total Assets", "Sum of all 3xxx (YTD)", "Sum of all 2xxx", ">10%"],
+    ["R9", "Operating Cost / Total Assets", "4111-4117 + 4312-4314 + 4411-4415 + 4521 (YTD sum)", "Sum of all 2xxx", "<=5%"],
+    ["R12", "Net Income / Total Assets", "Total 3xxx minus Total 4xxx (excl. 4511, 4512 appropriations) YTD", "Sum of all 2xxx", ">=2%"],
+    ["R7", "Net Financial Margin / Total Assets", "(3111+3112+3113) minus (4211-4216 + 4121-4123 + 4421-4425) YTD", "Sum of all 2xxx", ">=2%"],
+    ["L1", "Liquid Reserves / Member Savings", "2111 + 2112 + 2113 + 2114", "1131 + 1132 + 1133", "15-20%"],
+    ["L3", "Idle Cash - Hand & Bank / Total Assets", "2111 + 2112 (Hand + Bank; min of two sub-checks)", "Sum of all 2xxx", "Hand 0% / Bank <=5%"],
+    ["S1", "Growth in Total Assets", "Current assets - Prior year assets", "Prior year assets", ">10%"],
+    ["S3", "Growth in Member Savings", "Current 1131+1132+1133 - Prior year", "Prior year 1131+1132+1133", ">S1"],
+    ["S9", "Growth in Institutional Capital", "Current 1011+1012 - Prior year", "Prior year 1011+1012", ">S1"],
+    ["EB1", "External Borrowings / Total Assets", "1221+1222+1223+1224+1231+1232+1241+1242+1243+1244+1251", "Sum of all 2xxx", "<=70%"],
+    ["FSR", "Financial Sustainability Ratio", "3111+3112+3113+3211+3212 (financial income YTD)", "4211-4216 + 4121-4123 + 4421-4425 (financial cost YTD)", ">=100%"],
+    ["R10", "Overall Self-Sufficiency", "Total 3xxx (all income YTD)", "Operating Cost (R9 heads) + Financial Cost (FSR denominator) YTD", ">=100%"],
+  ];
+
+  const th = { border: "1px solid #9bb59b", padding: "5px 6px", background: "#e8f5e9", textAlign: "center", fontSize: "13px" };
+  const td = { border: "1px solid #9bb59b", padding: "5px 6px", fontSize: "13px" };
+  const bar = (text) => (
+    <div style={{ background: GREEN, color: "#fff", textAlign: "center", fontWeight: "bold", fontSize: "20px", padding: "6px" }}>{text}</div>
+  );
+
+  const rep = data && data.report;
+  const hdr = data && data.header;
+
+  return (
+    <div style={{ width: "100%", fontFamily: "Arial, sans-serif" }}>
+      <div className="legacy-report-row">
+        <strong>Level</strong>
+        <select value={level} onChange={(e) => { setLevel(e.target.value); setData(null); }}>
+          <option value="Federation">Federation</option>
+          <option value="Cluster">Cluster</option>
+          <option value="Vazhvathram">Vazhvathram (Group)</option>
+        </select>
+      </div>
+      <div className="legacy-report-row">
+        <strong>Month</strong>
+        <select value={month} onChange={(e) => { setMonth(e.target.value); setData(null); }}>
+          {MONTHS.map((m) => <option key={m}>{m}</option>)}
+        </select>
+      </div>
+      {level !== "Federation" && (
+        <div className="legacy-report-row"><strong>Selected</strong><span>{cluster || "-"}{level === "Vazhvathram" ? ` / ${vazhvathram || "-"}` : ""} (from the top menu)</span></div>
+      )}
+      <div className="legacy-report-actions"><button disabled={loading} onClick={run}>{loading ? "Loading..." : "Generate Rating"}</button></div>
+      {message && <div style={{ marginTop: "10px", fontWeight: "bold", textAlign: "center" }}>{message}</div>}
+
+      {rep && (
+        <div style={{ marginTop: "14px" }}>
+          <div style={{ border: "1px solid #9bb59b", marginBottom: "14px" }}>
+            {bar("Verdict Summary")}
+            <div style={{ display: "flex", flexWrap: "wrap" }}>
+              <div style={{ flex: "0 0 360px", maxWidth: "100%", background: "#f5f5f5", textAlign: "center", padding: "20px 10px", boxSizing: "border-box" }}>
+                <div style={{ fontSize: "12px", color: "#555" }}>FINAL RESULT</div>
+                <div style={{ fontSize: "56px", fontWeight: "bold", color: ratingColor(rep.rating), lineHeight: 1.1 }}>{rep.rating}</div>
+                <div style={{ fontSize: "22px", fontWeight: "bold" }}>{rep.totalScore} / {rep.maxScore}</div>
+                <div style={{ color: "#555" }}>{Math.round(rep.percent)}%</div>
+                <div style={{ fontStyle: "italic", fontSize: "13px", marginTop: "8px" }}>{rep.message}</div>
+              </div>
+              <div style={{ flex: "1 1 320px", padding: "10px 14px" }}>
+                <div style={{ fontSize: "12px", color: "#555", marginBottom: "6px" }}>WHAT THE SCORE TELLS US</div>
+                {rep.problems.map((p, i) => (
+                  <div key={i} style={{ background: "#ffe8ea", borderLeft: "4px solid #c62828", padding: "8px 10px", marginBottom: "6px" }}>
+                    <strong>{p.title}</strong> - {p.detail}
+                  </div>
+                ))}
+                {rep.strengths.length > 0 && (
+                  <div style={{ background: "#e6f4e6", borderLeft: "4px solid #2e7d32", padding: "8px 10px" }}>
+                    <strong>Strengths</strong> - {rep.strengths.join(", ")}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div style={{ border: "1px solid #9bb59b" }}>
+            {bar("PEARLS Institutional Rating Report")}
+            <div style={{ textAlign: "center", fontWeight: "bold", background: "#f1f8e9", padding: "6px", borderBottom: "1px solid #9bb59b" }}>
+              {hdr.level === "Federation" ? "Federation: All clusters" : `Cluster: ${hdr.clusterCode ? hdr.clusterCode + " - " : ""}${hdr.cluster}`}
+              {hdr.level === "Vazhvathram" ? ` | Vazhvathram: ${hdr.vazhvathram}` : ""}
+            </div>
+            <div style={{ textAlign: "center", fontWeight: "bold", background: "#f1f8e9", padding: "6px", borderBottom: "1px solid #9bb59b" }}>
+              Financial Year: {dmy(hdr.from)} to {dmy(CURRENT_FINANCIAL_YEAR.apiEndDate)} &nbsp;|&nbsp; As at: {data.asAtLabel} &nbsp;|&nbsp; PAR: All Loan Types (2211 + 2212 + 2213)
+            </div>
+            <div style={{ overflowX: "auto" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                <thead>
+                  <tr>
+                    <th style={th}>Area</th><th style={th}>Ratio</th><th style={th}>Numerator (Rs.)</th><th style={th}>Denominator (Rs.)</th>
+                    <th style={th}>Value (%)</th><th style={th}>Target</th><th style={th}>Score (0-3)</th><th style={th}>Status</th><th style={th}>Suggested Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rep.ratios.map((x, i) => (
+                    <tr key={x.code} style={{ background: COLORS[x.score] }}>
+                      <td style={{ ...td, textAlign: "center", fontWeight: "bold" }}>{i === 0 || rep.ratios[i - 1].area !== x.area ? x.area : ""}</td>
+                      <td style={td}>{x.name}</td>
+                      <td style={{ ...td, textAlign: "right" }}>{money(x.numerator)}</td>
+                      <td style={{ ...td, textAlign: "right" }}>{money(x.denominator)}</td>
+                      <td style={{ ...td, textAlign: "right", fontWeight: "bold" }}>{pct1(x.value)}</td>
+                      <td style={{ ...td, textAlign: "center" }}>{x.target}</td>
+                      <td style={{ ...td, textAlign: "center", fontWeight: "bold" }}>{x.score}</td>
+                      <td style={{ ...td, textAlign: "center" }}>{x.status}</td>
+                      <td style={td}>{x.action}</td>
+                    </tr>
+                  ))}
+                  <tr style={{ background: "#b2ebf2", fontWeight: "bold" }}>
+                    <td style={{ ...td, textAlign: "right" }} colSpan={6}>TOTAL SCORE</td>
+                    <td style={{ ...td, textAlign: "center" }}>{rep.totalScore} / {rep.maxScore}</td>
+                    <td style={{ ...td, textAlign: "center" }} colSpan={2}>{Math.round(rep.percent)}%</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div style={{ padding: "14px", textAlign: "center" }}>
+              <div style={{ width: "70%", margin: "0 auto", height: "34px", background: "#ddd", border: "1px solid #bbb" }}>
+                <div style={{ width: `${Math.max(0, Math.min(100, rep.percent))}%`, height: "100%", background: ratingColor(rep.rating) }} />
+              </div>
+              <div style={{ fontSize: "34px", fontWeight: "bold", color: ratingColor(rep.rating), margin: "8px 0" }}>PEARLS Rating: {rep.rating}</div>
+              <div style={{ fontSize: "12px", color: "#555" }}>
+                Score: {rep.totalScore}/{rep.maxScore} ({Math.round(rep.percent)}%) &nbsp;|&nbsp; K+++ ≥90% &nbsp; K++ ≥80% &nbsp; K+ ≥70% &nbsp; K ≥60% &nbsp; K- ≥50% &nbsp; K-- ≥40% &nbsp; K--- &lt;40%
+              </div>
+            </div>
+            <div style={{ background: "#fffde7", border: "1px solid #e6dc99", padding: "4px 8px", fontSize: "12px" }}>* E6 adaptation: see PEARLS Account Mapping table below.</div>
+          </div>
+
+          <div style={{ border: "1px solid #9bb59b", marginTop: "14px" }}>
+            <div style={{ background: "#c8e6c9", textAlign: "center", fontWeight: "bold", padding: "6px" }}>Key Balance Sheet Values Used</div>
+            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+              <thead><tr><th style={th}>Description</th><th style={th}>Amount (Rs.)</th><th style={th}>Description</th><th style={th}>Amount (Rs.)</th></tr></thead>
+              <tbody>
+                {Array.from({ length: Math.ceil(rep.keyValues.length / 2) }, (_, i) => {
+                  const a = rep.keyValues[i], b = rep.keyValues[i + Math.ceil(rep.keyValues.length / 2)];
+                  return (
+                    <tr key={i}>
+                      <td style={td}>{a.label}</td><td style={{ ...td, textAlign: "right" }}>{a.amount}</td>
+                      <td style={td}>{b ? b.label : ""}</td><td style={{ ...td, textAlign: "right" }}>{b ? b.amount : ""}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <div style={{ border: "1px solid #9bb59b", marginTop: "14px", overflowX: "auto" }}>
+            <div style={{ background: "#c8e6c9", textAlign: "center", fontWeight: "bold", padding: "6px" }}>PEARLS Ratio to Account Head Mapping</div>
+            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+              <thead><tr><th style={th}>Ratio</th><th style={th}>Description</th><th style={th}>Numerator (Account Heads)</th><th style={th}>Denominator</th><th style={th}>Target</th></tr></thead>
+              <tbody>
+                {MAPPING.map((m) => (
+                  <tr key={m[0]}>
+                    <td style={{ ...td, textAlign: "center", fontWeight: "bold" }}>{m[0]}</td><td style={td}>{m[1]}</td>
+                    <td style={td}>{m[2]}</td><td style={td}>{m[3]}</td><td style={{ ...td, textAlign: "center" }}>{m[4]}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div style={{ background: "#fffde7", padding: "6px 8px", fontSize: "11px", borderTop: "1px solid #e6dc99" }}>
+              * E6 Note (SHG-Bank Linkage adaptation): Standard PEARLS E6 = External Borrowings / Total Assets ≤5%. For SHGs, SHG-Bank Linkage is the core poverty-exit mechanism; the institutional standard is Savings:Loan = 1:2 (ideal), minimum 1:1. The E6 denominator is Member Savings (not Total Assets). Ideal zone 100-200%: Score 3 = 175-200% | Score 2 = 150-175% | Score 1 = 100-150% | Score 0 = &lt;100% (under-leveraged) or &gt;200% (over-leveraged).<br />
+              SS area: FSR and R10 are sustainability/self-sufficiency ratios (not standard PEARLS area codes). Shown as SS.<br />
+              R9 scope: 4421-4425 bank-linkage charges are classified as Financial Cost (R7/FSR/R10), not Operating Cost.
+            </div>
+          </div>
+
+          <div style={{ border: "1px solid #9bb59b", marginTop: "14px" }}>
+            {bar("Social Responsibility Indicator — SR1")}
+            <div style={{ background: "#fffde7", padding: "6px 8px", fontSize: "12px" }}>
+              SR1 is NOT part of the PEARLS financial score. It measures whether the group is fulfilling its social-protection purpose by enrolling members (and spouses) in insurance and mutual cover. Shown separately so financial grade (K+++ to K---) remains comparable across groups.
+            </div>
+            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+              <thead>
+                <tr><th style={th}>Indicator</th><th style={th}>Member Life Cover (1311+1318)</th><th style={th}>Member Mutual (1371+1378)</th><th style={th}>Health / Nalam (1314+1373+1393+1361)</th><th style={th}>Spouse Cover (1312+1319+1372+1379)</th><th style={th}>Score (0-3)</th></tr>
+              </thead>
+              <tbody>
+                <tr style={{ background: COLORS[rep.sr1.score] }}>
+                  <td style={{ ...td, textAlign: "center", fontWeight: "bold" }}>SR1</td>
+                  {[rep.sr1.memberLife, rep.sr1.mutual, rep.sr1.healthNalam, rep.sr1.spouse].map((v, i) => (
+                    <td key={i} style={{ ...td, textAlign: "center" }}>{v > 0 ? money(v) : "None"}</td>
+                  ))}
+                  <td style={{ ...td, textAlign: "center", fontWeight: "bold" }}>{rep.sr1.score}</td>
+                </tr>
+              </tbody>
+            </table>
+            <div style={{ padding: "6px 8px", fontSize: "13px" }}><strong>Action:</strong> {rep.sr1.text}</div>
+            <div style={{ background: "#fffde7", padding: "6px 8px", fontSize: "11px", borderTop: "1px solid #e6dc99" }}>
+              SR1 Scoring: 3 = Member life + mutual + health/Nalam + spouse all covered | 2 = Member life + mutual + health/Nalam (no spouse) | 1 = Partial member cover only | 0 = No member protection (Critical).
+            </div>
+          </div>
+
+          <div style={{ marginTop: "14px", fontSize: "12px", color: "#444" }}>
+            {hdr.missingHeads.length > 0 && (
+              <div style={{ background: "#fff3e0", border: "1px solid #ffcc80", padding: "6px 8px", marginBottom: "6px" }}>
+                <strong>No entries found for these account heads:</strong> {hdr.missingHeads.join(", ")}. They count as 0.
+              </div>
+            )}
+            {hdr.notes.map((n, i) => <div key={i}>• {n}</div>)}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
 const ReportsMenu = ({ reportItems, setPage, openUploadImages }) => {
   const [menuScrollRef, saveMenuScroll] =
     usePersistentMenuScroll("reports");
@@ -15613,18 +15863,7 @@ const filtered = contextRows.filter((row) => {
 
     // GRADING DB VIEW (additive override; original Grading page remains above)
     if (item === "Grading") {
-      body = <div className="legacy-report-card grading-card">
-        <div className="legacy-report-title">PEARLS Institutional Rating</div>
-        <div className="legacy-report-two-col">
-          <div><div className="legacy-report-section-label">Level</div><select value={gradingLevel} onChange={(e) => { setGradingLevel(e.target.value); setGradingReportStatus(""); setGradingReportResults([]); }}><option>Federation</option><option>Cluster</option><option>vazhvathram (Group)</option></select></div>
-          <div><div className="legacy-report-section-label">Month</div><select value={gradingMonth} onChange={(e) => { setGradingMonth(e.target.value); setGradingReportStatus(""); setGradingReportResults([]); }}>{["April","May","June","July","August","September","October","November","December","January","February","March"].map((m) => <option key={m}>{m}</option>)}</select></div>
-        </div>
-        <div className="legacy-report-section-label">Language</div>
-        <select value={gradingLanguage} onChange={(e) => setGradingLanguage(e.target.value)}><option>English</option><option>தமிழ் (Tamil)</option><option>తెలుగు (Telugu)</option><option>മലയാളം (Malayalam)</option><option>मराठी (Marathi)</option><option>हिन्दी (Hindi)</option><option>অসমীয় (Assamese)</option></select>
-        <div className="legacy-report-actions"><Button onClick={runGradingReport}>Generate Rating</Button></div>
-        {gradingReportStatus && <div style={{marginTop:"10px",padding:"8px",border:"1px solid #777",background:"#f4f4f4",textAlign:"center",fontWeight:"bold"}}>{gradingReportLoading ? "Loading Grading Report..." : gradingReportStatus}</div>}
-        {renderGradingReportResults()}
-      </div>;
+      body = <div className="legacy-report-card grading-card" style={{ width: "auto", maxWidth: "100%" }}><div className="legacy-report-title">PEARLS Institutional Rating</div><GradingPearlsPanel cluster={selectedCluster} vazhvathram={selectedVazhvathram} /></div>;
     }
 
     // DEMAND SHEET DB VIEW (additive override; original Demand Sheet page remains above)
