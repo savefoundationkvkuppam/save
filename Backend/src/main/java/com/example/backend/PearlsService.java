@@ -102,6 +102,7 @@ public class PearlsService {
         final Map<String, Double> cum = new HashMap<>();
         final Map<String, Double> open = new HashMap<>();
         final Set<String> used = new HashSet<>();
+        final Set<String> codes = new HashSet<>();
 
         Books(LocalDate from, LocalDate asOn) { this.from = from; this.asOn = asOn; }
 
@@ -143,9 +144,9 @@ public class PearlsService {
 
     private static final Pattern OBJ = Pattern.compile("\\{[^{}]*\\}");
 
-    // ---------- the report ----------
+    // ---------- reading the transactions (shared by Grading and Trial Balance) ----------
 
-    public Output pearls(String level, String clusterName, String vazhvathramName, LocalDate from, LocalDate asOn) {
+    private Books buildBooks(String level, String clusterName, String vazhvathramName, LocalDate from, LocalDate asOn) {
         String lv = norm(level);
         boolean federation = !(lv.startsWith("cluster") || lv.startsWith("vazh"));
         boolean byVaz = lv.startsWith("vazh");
@@ -159,6 +160,7 @@ public class PearlsService {
         }
 
         Books b = new Books(from, asOn);
+        b.codes.addAll(codes);
 
         for (MemberReceipt r : receipts.findAll()) {
             if (!codes.contains(norm(r.getMemberCode()))) continue;
@@ -250,6 +252,18 @@ public class PearlsService {
             }
         }
 
+        return b;
+    }
+
+    // ---------- the Grading report ----------
+
+    public Output pearls(String level, String clusterName, String vazhvathramName, LocalDate from, LocalDate asOn) {
+        String lv = norm(level);
+        boolean federation = !(lv.startsWith("cluster") || lv.startsWith("vazh"));
+        boolean byVaz = lv.startsWith("vazh");
+        Books b = buildBooks(level, clusterName, vazhvathramName, from, asOn);
+        Set<String> codes = b.codes;
+
         Map<String, Double> bal = new HashMap<>();
         Map<String, Double> open = new HashMap<>();
         for (Map.Entry<String, Double> e : b.cum.entrySet()) {
@@ -288,6 +302,20 @@ public class PearlsService {
         PearlsMath.Report report = PearlsMath.compute(bal, open, par3, par12, par1to12, os);
         return new Output(new Header(federation ? "Federation" : (byVaz ? "Vazhvathram" : "Cluster"),
                 nzs(clusterName), nzs(vazhvathramName), clusterCode, from.toString(), asOn.toString(), missing, notes), report);
+    }
+
+    // ---------- the Trial Balance ----------
+
+    public record TbRow(String code, double opening, double closing) {}
+
+    /** Net debit (positive) or net credit (negative) of every head: before "from" and up to "to". */
+    public List<TbRow> trialBalance(String level, String clusterName, String vazhvathramName, LocalDate from, LocalDate to) {
+        Books b = buildBooks(level, clusterName, vazhvathramName, from, to);
+        List<TbRow> rows = new ArrayList<>();
+        for (Map.Entry<String, Double> e : new TreeMap<>(b.cum).entrySet()) {
+            rows.add(new TbRow(e.getKey(), b.open.getOrDefault(e.getKey(), 0.0), e.getValue()));
+        }
+        return rows;
     }
 
     private static String nzs(String s) { return s == null ? "" : s; }
