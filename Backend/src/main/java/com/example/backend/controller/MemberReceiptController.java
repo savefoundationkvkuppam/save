@@ -24,7 +24,11 @@ public class MemberReceiptController {
     }
 
     @PostMapping
-    public MemberReceipt create(@RequestBody MemberReceipt receipt) {
+    public MemberReceipt create(@RequestBody MemberReceipt receipt, jakarta.servlet.http.HttpServletRequest http) {
+        Object role = http.getAttribute("authRole");
+        if (role != null && !role.toString().isBlank()) {
+            receipt.setEnteredBy(role.toString());
+        }
         return repository.save(receipt);
     }
 
