@@ -4395,11 +4395,9 @@ const ResetRequestsPanel = () => {
     </>
   );
 };
-const ConfirmationReceiptsPanel = () => {
-  const now = new Date();
-  const [month, setMonth] = useState(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`);
-  const [vazhvathrams, setVazhvathrams] = useState([]);
-  const [selected, setSelected] = useState("");
+const ConfirmationReceiptsPanel = ({ cluster, vazhvathram }) => {
+  const [month, setMonth] = useState("");
+  const [months, setMonths] = useState([]);
   const [result, setResult] = useState(null);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
@@ -4443,6 +4441,10 @@ const ConfirmationReceiptsPanel = () => {
 
   const pad = (n) => String(n).padStart(2, "0");
   const fmt = (d) => `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}`;
+  const monthLabel = (ym) => {
+    const [y, m] = ym.split("-").map(Number);
+    return new Date(y, m - 1, 1).toLocaleString("en-IN", { month: "long", year: "numeric" });
+  };
   const num = (v) => Number(String(v ?? "").replace(/,/g, "")) || 0;
   const norm = (x) => String(x ?? "").trim().toLowerCase();
   const parseDate = (v) => {
@@ -4454,34 +4456,61 @@ const ConfirmationReceiptsPanel = () => {
     return null;
   };
 
-  useEffect(() => {
-    apiRequest("/vazhvathrams")
-      .then((d) => {
-        const list = Array.isArray(d) ? d : [];
-        setVazhvathrams(list);
-        if (list.length) setSelected(String(list[0].id));
+  // Clear the old result when the top menu selection changes.
+    useEffect(() => {
+    setResult(null);
+    setMessage("");
+    setMonths([]);
+    setMonth("");
+    if (!vazhvathram) return;
+    let cancelled = false;
+    Promise.all([apiRequest("/members"), apiRequest("/member-receipts")])
+      .then(([members, receipts]) => {
+        if (cancelled) return;
+        const codes = new Set(
+          (Array.isArray(members) ? members : [])
+            .filter((m) => (!cluster || norm(m.clusterName) === norm(cluster)) && norm(m.vazhvathramName) === norm(vazhvathram))
+            .map((m) => norm(m.memberCode))
+        );
+        const found = new Set();
+        (Array.isArray(receipts) ? receipts : []).forEach((r) => {
+          const d = parseDate(r.receiptDate);
+          if (d && codes.has(norm(r.memberCode))) found.add(`${d.getFullYear()}-${pad(d.getMonth() + 1)}`);
+        });
+        const list = Array.from(found).sort().reverse();
+        setMonths(list);
+        setMonth(list[0] || "");
+        if (list.length === 0) setMessage("No receipts have been entered for this vazhvathram yet.");
       })
-      .catch(() => setMessage("Could not load the vazhvathram list."));
-  }, []);
+      .catch(() => { if (!cancelled) setMessage("Could not load the months."); });
+    return () => { cancelled = true; };
+  }, [cluster, vazhvathram]);
 
   const run = async () => {
-    const vaz = vazhvathrams.find((x) => String(x.id) === selected);
-    if (!vaz) { setMessage("Choose a vazhvathram."); return; }
+    if (!vazhvathram) { setMessage("Choose a Vazhvathram in the top menu."); return; }
     if (!/^\d{4}-\d{2}$/.test(month)) { setMessage("Choose a month."); return; }
     setLoading(true);
     setMessage("");
     setResult(null);
     try {
-      const [members, receipts] = await Promise.all([apiRequest("/members"), apiRequest("/member-receipts")]);
+      const [members, receipts, vazList] = await Promise.all([
+        apiRequest("/members"),
+        apiRequest("/member-receipts"),
+        apiRequest("/vazhvathrams"),
+      ]);
+      const vaz =
+        (Array.isArray(vazList) ? vazList : []).find(
+          (x) => norm(x.vazhvathramName) === norm(vazhvathram) && (!cluster || norm(x.clusterName) === norm(cluster))
+        ) || { vazhvathramCode: "", vazhvathramName: vazhvathram };
+
       const [y, mo] = month.split("-").map(Number);
       const from = new Date(y, mo - 1, 1);
       const to = new Date(y, mo, 0);
 
       const mine = new Map();
       (Array.isArray(members) ? members : []).forEach((m) => {
-        const sameName = norm(m.vazhvathramName) === norm(vaz.vazhvathramName);
-        const sameCode = vaz.vazhvathramCode && norm(m.vazhvathramCode) === norm(vaz.vazhvathramCode);
-        if (sameName || sameCode) mine.set(norm(m.memberCode), m);
+        const okCluster = !cluster || norm(m.clusterName) === norm(cluster);
+        if (okCluster && norm(m.vazhvathramName) === norm(vazhvathram)) mine.set(norm(m.memberCode), m);
       });
 
       const blocks = (Array.isArray(receipts) ? receipts : [])
@@ -4510,7 +4539,7 @@ const ConfirmationReceiptsPanel = () => {
         });
 
       setResult({ vaz, from, to, blocks, grand: blocks.reduce((t, b) => t + b.total, 0) });
-      if (blocks.length === 0) setMessage("No receipts found for this month.");
+      if (blocks.length === 0) setMessage("No receipts found for this vazhvathram in this month.");
     } catch (error) {
       setMessage(`Unable to load Confirmation data. ${error.message}`);
     } finally {
@@ -4523,19 +4552,18 @@ const ConfirmationReceiptsPanel = () => {
   return (
     <div style={{ fontFamily: "Times New Roman, serif" }}>
       <div className="legacy-report-row">
-        <strong>Vazhvathram</strong>
-        <select value={selected} onChange={(e) => { setSelected(e.target.value); setResult(null); }}>
-          {vazhvathrams.map((v) => (
-            <option key={v.id} value={String(v.id)}>{v.vazhvathramCode} - {v.vazhvathramName}</option>
-          ))}
-        </select>
+        <strong>Cluster / Vazhvathram</strong>
+        <span>{cluster || "-"} / {vazhvathram || "-"}</span>
       </div>
       <div className="legacy-report-row">
         <strong>Month</strong>
-        <input type="month" value={month} onChange={(e) => { setMonth(e.target.value); setResult(null); }} />
+        <select value={month} onChange={(e) => { setMonth(e.target.value); setResult(null); }}>
+          {months.length === 0 && <option value="">No data</option>}
+          {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
+        </select>
       </div>
       <div className="legacy-report-actions">
-        <button disabled={loading} onClick={run}>{loading ? "Loading..." : "Execute"}</button>
+            <button disabled={loading || !month} onClick={run}>{loading ? "Loading..." : "Execute"}</button>
       </div>
       {message && <div style={{ marginTop: "10px", fontWeight: "bold", textAlign: "center" }}>{message}</div>}
 
@@ -4545,7 +4573,7 @@ const ConfirmationReceiptsPanel = () => {
             Receipts details from {fmt(result.from)} to {fmt(result.to)}
           </div>
           <div style={{ textAlign: "center", fontWeight: "bold", marginBottom: "8px" }}>
-            Vazhvathram : {result.vaz.vazhvathramCode} - {result.vaz.vazhvathramName}
+            Vazhvathram : {result.vaz.vazhvathramCode ? `${result.vaz.vazhvathramCode} - ` : ""}{result.vaz.vazhvathramName}
           </div>
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
             <thead>
@@ -4590,7 +4618,6 @@ const ConfirmationReceiptsPanel = () => {
     </div>
   );
 };
-
 const ReportsMenu = ({ reportItems, setPage, openUploadImages }) => {
   const [menuScrollRef, saveMenuScroll] =
     usePersistentMenuScroll("reports");
@@ -15618,7 +15645,7 @@ const filtered = contextRows.filter((row) => {
 
     // CONFIRMATION DB VIEW (additive override; original Confirmation page remains above)
     if (item === "Confirmation") {
-      body = <div className="legacy-report-card"><div className="legacy-report-title">Member Confirmation</div><ConfirmationReceiptsPanel /></div>;
+      body = <div className="legacy-report-card"><div className="legacy-report-title">Member Confirmation</div><ConfirmationReceiptsPanel cluster={selectedCluster} vazhvathram={selectedVazhvathram} /></div>;
     }
 
     // SCHEDULE DB VIEW (additive override; original Schedule page remains above)
