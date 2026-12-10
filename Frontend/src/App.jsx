@@ -5726,7 +5726,24 @@ MASTER_LAYOUTS["MA 16 - Leadership Details"] = {
     );
   },
 };
-
+// MA 17 - Panchayat Union Details (fixed list)
+MASTER_LAYOUTS["MA 17 - Panchayat Union Details"] = {
+  sources: {},
+  sortBy: "unionCode",
+  columns: [
+    { label: "Union Code", keys: ["unionCode"] },
+    { label: "Union Name", keys: ["unionName"] },
+  ],
+  build: () => [
+    ["001001", "KONDAKINTHANAPALLI"],
+    ["001002", "KOTHUR"],
+    ["001003", "KANDILI"],
+    ["001004", "MALLAGUNDA"],
+    ["001005", "JOLARPETT"],
+    ["001006", "PACHAL"],
+    ["001007", "KALLAVI"],
+  ].map(([unionCode, unionName]) => ({ id: unionCode, unionCode, unionName })),
+};
 const MasterListTable = ({ report, rows }) => {
   const layout = findLayout(report);
   const size = layout && layout.compact ? "12px" : "13px";
