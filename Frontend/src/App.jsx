@@ -5198,6 +5198,18 @@ const MASTER_LAYOUTS = {
     ],
   },
 };
+  "MA 01 - General Ledger Details": {
+    endpoint: "/general-ledgers",
+    sortBy: "glCode",
+    columns: [
+      { label: "GL Code", keys: ["glCode"] },
+      { label: "GL Name", keys: ["glName"] },
+      { label: "Sub Ledger", keys: ["subLedger"] },
+      { label: "GL Type", keys: ["glType"] },
+      { label: "Related To", keys: ["relatedTo"] },
+      { label: "Regional GL Name", keys: ["regionalGlName"] },
+    ],
+  },
 
 const MasterListTable = ({ report, rows }) => {
   const layout = MASTER_LAYOUTS[report];
@@ -13218,11 +13230,9 @@ const firstRecord =
   </select>
 </div>    
           <div className="legacy-report-actions">
-            <Button
+             <Button
                onClick={() =>
-                 masterReportSelection === "MA 01 - General Ledger Details"
-                   ? openResultInNewTab({ page: "masterReport", type: "all" })
-                   : openResultInNewTab({ page: "masterList", type: "all", extra: { report: masterReportSelection } })
+                 openResultInNewTab({ page: "masterList", type: "all", extra: { report: masterReportSelection } })
                }
                >
                Execute
