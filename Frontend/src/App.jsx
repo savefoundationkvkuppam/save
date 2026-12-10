@@ -5029,6 +5029,117 @@ const IncomeExpenditureView = ({ rows, fromLabel, toLabel, prevLabel, cluster, v
     </div>
   );
 };
+const BalanceSheetView = ({ rows, fromLabel, toLabel, cluster, vazhvathram, clusterRecords, vazhvathramRecords }) => {
+  const same = (a, b) => String(a ?? "").trim().toLowerCase() === String(b ?? "").trim().toLowerCase();
+  const clusterRecord = (clusterRecords || []).find(
+    (r) => same(r?.clusterName || r?.name, cluster) || same(r?.clusterCode || r?.code, cluster)
+  );
+  const vazRecord = (vazhvathramRecords || []).find(
+    (r) => same(r?.vazhvathramName || r?.name, vazhvathram) || same(r?.vazhvathramCode || r?.code, vazhvathram)
+  );
+  const clusterText = cluster ? `${clusterRecord?.clusterCode || clusterRecord?.code || ""}${clusterRecord ? " - " : ""}${clusterRecord?.clusterName || cluster}` : "All clusters";
+  const FALLBACK = {
+    "1010": "General And Corpus Fund", "1110": "Revolving Fund", "1120": "Member Deposit", "1130": "Savings",
+    "1220": "Programme Support For Poverty Reduction - Bank", "1230": "Prog. Support For Poverty Reduction - Federation",
+    "1250": "Loan support from HOPE", "1310": "Social Security Scheme - Payables", "1320": "Payables - Federation",
+    "1330": "Allocation Funds - Federation", "1340": "Other Payables", "1350": "Scholarship Fund",
+    "1360": "Sustainable Health Care Initiative", "1370": "Mut Help Prog. Risk Share Contribution", "1380": "Mut.Help Prog Benefit",
+    "1390": "Social Secu.Prog.Benefit", "1410": "Programme Support On Loss Provision", "1420": "Risk/Mutuality Fund",
+    "1430": "Specified Prog. Activity", "2010": "Fixed Assets", "2020": "Member Deposit To Federation", "2110": "Current Assets",
+    "2210": "Programme Fund For Poverty Reduction -Members", "2220": "Advance Receivables",
+  };
+  const num = (v) => String(Math.round(Number(v || 0) * 100) / 100);
+
+  // liabilities (1xxx) are credit balances, assets (2xxx) are debit balances
+  const build = (first, sign) => {
+    const groups = {};
+    rows.filter((r) => String(r.code).charAt(0) === first).forEach((r) => {
+      const gc = String(r.code).slice(0, 3) + "0";
+      (groups[gc] = groups[gc] || { code: gc, name: r.group || FALLBACK[gc] || "", items: [] }).items.push({
+        code: r.code, name: r.name, a: sign * Number(r.opening), b: sign * Number(r.closing),
+      });
+    });
+    return Object.values(groups).sort((x, y) => x.code.localeCompare(y.code));
+  };
+  const liab = build("1", -1), assets = build("2", 1);
+
+  // income and expenditure heads not yet closed into the funds: shown as one line so both sides agree
+  const pl = rows.filter((r) => ["3", "4"].includes(String(r.code).charAt(0)));
+  const plA = -pl.reduce((t, r) => t + Number(r.opening), 0);
+  const plB = -pl.reduce((t, r) => t + Number(r.closing), 0);
+  const surplus = { a: Math.max(plA, 0), b: Math.max(plB, 0) };
+  const deficit = { a: Math.max(-plA, 0), b: Math.max(-plB, 0) };
+
+  const total = (list, extra) => ({
+    a: list.reduce((t, g) => t + g.items.reduce((s, i) => s + i.a, 0), 0) + extra.a,
+    b: list.reduce((t, g) => t + g.items.reduce((s, i) => s + i.b, 0), 0) + extra.b,
+  });
+  const liabTotal = total(liab, surplus), assetTotal = total(assets, deficit);
+
+  const td = { padding: "2px 6px", fontSize: "14px" };
+  const right = { ...td, textAlign: "right" };
+  const line = { borderTop: "1px solid #888" };
+  const section = (title) => (
+    <tr><td colSpan={4} style={{ ...td, textAlign: "center", fontWeight: "bold", fontSize: "17px", paddingTop: "10px" }}>{title}</td></tr>
+  );
+  const groupRows = (g) => [
+    <tr key={g.code}><td style={{ ...td, textAlign: "center", fontWeight: "bold" }}>{g.code}</td><td style={{ ...td, fontWeight: "bold" }} colSpan={3}>{g.name}</td></tr>,
+    ...g.items.map((i) => (
+      <tr key={i.code}>
+        <td style={td}></td>
+        <td style={td}>{i.code} {i.name}</td>
+        <td style={right}>{num(i.a)}</td>
+        <td style={right}>{num(i.b)}</td>
+      </tr>
+    )),
+  ];
+  const extraRow = (label, v) =>
+    v.a > 0.005 || v.b > 0.005 ? (
+      <tr><td style={td}></td><td style={td}>{label}</td><td style={right}>{num(v.a)}</td><td style={right}>{num(v.b)}</td></tr>
+    ) : null;
+  const totalRow = (t) => (
+    <tr style={line}>
+      <td style={td}></td><td style={{ ...td, textAlign: "center", fontWeight: "bold" }}>Total</td>
+      <td style={right}>{num(t.a)}</td><td style={right}>{num(t.b)}</td>
+    </tr>
+  );
+
+  return (
+    <div className="cash-book-report" style={{ background: "#fff", color: "#000", fontFamily: "'Times New Roman', serif", padding: "10px" }}>
+      <div style={{ textAlign: "center", fontSize: "26px", fontWeight: "bold" }}>Balance Sheet</div>
+      {vazhvathram && (
+        <div style={{ textAlign: "center", fontSize: "18px", fontWeight: "bold" }}>
+          Vazhvathram Code : {vazRecord?.vazhvathramCode || vazRecord?.code || ""} Name : {vazRecord?.vazhvathramName || vazhvathram}
+        </div>
+      )}
+      <div style={{ textAlign: "right", fontSize: "14px", margin: "4px 0" }}>Cluster : {clusterText}</div>
+      <table style={{ width: "100%", borderCollapse: "collapse", borderTop: "1px solid #888" }}>
+        <thead>
+          <tr style={{ borderBottom: "1px solid #888" }}>
+            <th style={{ ...td, textAlign: "center", width: "10%" }}>A/C.<br />Code</th>
+            <th style={{ ...td, textAlign: "center" }}>A/C.<br />Name</th>
+            <th style={{ ...td, textAlign: "center", width: "16%" }}>As on<br />{fromLabel}</th>
+            <th style={{ ...td, textAlign: "center", width: "16%" }}>As on<br />{toLabel}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {section("Liabilities")}
+          {liab.map(groupRows)}
+          {extraRow("Excess of Income over Expenditure", surplus)}
+          {totalRow(liabTotal)}
+          {section("Assets")}
+          {assets.map(groupRows)}
+          {extraRow("Excess of Expenditure over Income", deficit)}
+          {totalRow(assetTotal)}
+        </tbody>
+      </table>
+      <div style={{ display: "flex", justifyContent: "space-between", marginTop: "30px", fontSize: "14px" }}>
+        <div>President :<br /><br /><br />Treasurer :<br /><br /><br />Secretary :</div>
+        <div style={{ textAlign: "right" }}>Audit report Annex</div>
+      </div>
+    </div>
+  );
+};
 
 const ReportsMenu = ({ reportItems, setPage, openUploadImages }) => {
   const [menuScrollRef, saveMenuScroll] =
@@ -9888,7 +9999,7 @@ if (fromDate && toDate && fromDate > toDate) {
 }
       try {
         let rows=[]; let sourceLabel="";
-        if (financialReportSelection === "Trial Balance - FR06" || financialReportSelection === "Income & Expenditure - FR04") {
+        if (financialReportSelection === "Trial Balance - FR06" || financialReportSelection === "Income & Expenditure - FR04" || financialReportSelection === "Balance Sheet - FR05") {
           const pad2 = (n) => String(n).padStart(2, "0");
           const toIso = (value, fallback) => {
             const d = parseFinancialDate(value);
@@ -11393,6 +11504,24 @@ const selectedFinancialMember = memberRecords.find(
       />
     );
   }
+      
+  if (financialReportSelection === "Balance Sheet - FR05") {
+    const pad = (n) => String(n).padStart(2, "0");
+    const label = (d) => `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}`;
+    const fromDate = parseFinancialDate(financialFromDate) || parseFinancialDate(CURRENT_FINANCIAL_YEAR.apiStartDate);
+    const toDate = parseFinancialDate(financialToDate) || parseFinancialDate(CURRENT_FINANCIAL_YEAR.apiEndDate);
+    return (
+      <BalanceSheetView
+        rows={financialReportResults}
+        fromLabel={label(fromDate)}
+        toLabel={label(toDate)}
+        cluster={selectedCluster}
+        vazhvathram={selectedVazhvathram}
+        clusterRecords={clusterRecords}
+        vazhvathramRecords={vazhvathramRecords}
+      />
+    );
+  }   
       
   // RECEIPTS & PAYMENTS - FR03
   if (financialReportSelection === "Receipts & Payments - FR03") {
