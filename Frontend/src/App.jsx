@@ -3768,6 +3768,10 @@ if (resultPage === "memberPaymentDetails") {
     );
   }
   
+  if (resultPage === "masterList") {
+    return <MasterListPage report={params.get("report") || ""} />;
+  }
+  
   if (resultPage === "masterReport") {
     const columns = [
       { label: "GL Code", keys: ["glCode", "gl_code", "code"] },
@@ -5173,6 +5177,70 @@ const AuditFrontPageView = ({ auditor, surplus, toLabel, cluster, vazhvathram, c
       <div style={row}>Date :</div>
     </div>
   );
+};
+// One entry per Master report. endpoint = where the data comes from, columns = what the old report shows.
+const MASTER_LAYOUTS = {
+  "MA 13 - Branch Details": {
+    endpoint: "/branches",
+    sortBy: "branchCode",
+    columns: [
+      { label: "Bank Name", keys: ["bankName"] },
+      { label: "Branch Code", keys: ["branchCode"] },
+      { label: "Branch Name", keys: ["branchName"] },
+      { label: "Street 1", keys: ["address1"] },
+      { label: "Street 2", keys: ["address2"] },
+      { label: "District", keys: ["district"] },
+      { label: "State", keys: ["state"] },
+      { label: "Phone", keys: ["phone"] },
+      { label: "IFS Code", keys: ["ifscCode"] },
+      { label: "Mapped Branch Code", keys: [] },
+      { label: "Mapped Standard Branch Name", keys: [] },
+    ],
+  },
+};
+
+const MasterListTable = ({ report, rows }) => {
+  const layout = MASTER_LAYOUTS[report];
+  const cell = { border: "1px solid #333", padding: "4px 4px", fontSize: "13px", verticalAlign: "middle" };
+  const head = { ...cell, background: "#fff", textAlign: "center", fontWeight: "bold" };
+  if (!layout) return <p>No layout is set up yet for {report}.</p>;
+  const sorted = [...rows].sort((a, b) =>
+    String(a?.[layout.sortBy] ?? "").localeCompare(String(b?.[layout.sortBy] ?? ""), undefined, { numeric: true })
+  );
+  return (
+    <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000" }}>
+      <h2 style={{ textAlign: "center", margin: "6px 0 16px" }}>{report}</h2>
+      <table style={{ width: "100%", borderCollapse: "collapse" }}>
+        <thead>
+          <tr>{layout.columns.map((c) => <th key={c.label} style={head}>{c.label}</th>)}</tr>
+        </thead>
+        <tbody>
+          {sorted.map((r, i) => (
+            <tr key={r.id ?? i}>
+              {layout.columns.map((c) => {
+                const key = c.keys.find((k) => r?.[k] !== undefined && r?.[k] !== null);
+                return <td key={c.label} style={cell}>{key ? String(r[key]) : ""}</td>;
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+};
+
+const MasterListPage = ({ report }) => {
+  const [rows, setRows] = useState([]);
+  const [message, setMessage] = useState("Loading...");
+  useEffect(() => {
+    const layout = MASTER_LAYOUTS[report];
+    if (!layout) { setMessage(`No layout is set up yet for ${report}.`); return; }
+    apiRequest(layout.endpoint)
+      .then((data) => { setRows(Array.isArray(data) ? data : []); setMessage(""); })
+      .catch((error) => setMessage(`Unable to load ${report}. ${error.message}`));
+  }, [report]);
+  if (message) return <p style={{ padding: "20px", fontFamily: "Arial, sans-serif" }}>{message}</p>;
+  return <MasterListTable report={report} rows={rows} />;
 };
 
 const ReportsMenu = ({ reportItems, setPage, openUploadImages }) => {
@@ -13150,16 +13218,16 @@ const firstRecord =
   </select>
 </div>    
           <div className="legacy-report-actions">
-             <Button
+            <Button
                onClick={() =>
-                 openResultInNewTab({
-                   page: "masterReport",
-                   type: "all",
-                 })
+                 masterReportSelection === "MA 01 - General Ledger Details"
+                   ? openResultInNewTab({ page: "masterReport", type: "all" })
+                   : openResultInNewTab({ page: "masterList", type: "all", extra: { report: masterReportSelection } })
                }
                >
                Execute
              </Button>
+            
           </div>
           {masterReportStatus && (
             <div style={{ padding: "8px", fontWeight: "bold", textAlign: "center" }}>
@@ -18595,12 +18663,14 @@ useEffect(() => {
 const openResultInNewTab = ({
   page,
   type = "all",
+  extra = {},
 }) => {
   const params = new URLSearchParams();
 
   params.set("resultOnly", "1");
   params.set("resultPage", page);
   params.set("resultType", type);
+  Object.entries(extra).forEach(([key, value]) => params.set(key, value));
 
   // Use the selected value.
   // If state is empty, use the first value currently
