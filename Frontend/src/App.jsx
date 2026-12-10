@@ -5407,10 +5407,106 @@ const MASTER_LAYOUTS = {
       { label: "Mapped Standard Branch Name", keys: [] },
     ],
   },
+// MA 07 uses the MA 06 layout, with its own title, only members who are not locked, and one extra column.
+MASTER_LAYOUTS["MA 07 - Active Member Details"] = {
+  ...MASTER_LAYOUTS["MA 06 - Member Details"],
+  title: "Active Member's Details",
+  columns: MASTER_LAYOUTS["MA 06 - Member Details"].columns
+    .map((c) => (c.label === "Aadhar ID No." ? { ...c, label: "Adhar Id No." } : c))
+    .concat([{ label: "Active /Non Active Status", keys: ["status"] }]),
+  subtitle: (rows) => [`Total Number of Members : ${rows.length}`],
+    build: (data) => MASTER_LAYOUTS["MA 06 - Member Details"].build(data),
+};
+
+// Finds the layout by the exact menu name, or by the report number (for example "MA 07") if the spelling differs.
+const findLayout = (report) =>
+  findLayout(report) ||
+  MASTER_LAYOUTS[Object.keys(MASTER_LAYOUTS).find((k) => k.slice(0, 5) === String(report).slice(0, 5))];
+// MA 08 - Member Address
+MASTER_LAYOUTS["MA 08 - Member Address"] = {
+  sources: {
+    main: "/members",
+    vaz: "/vazhvathrams",
+    clusters: "/clusters",
+    villages: "/villages",
+  },
+  sortBy: "memberCode",
+  columns: [
+    { label: "Sl No", serial: true },
+    { label: "Clu Code", keys: ["clusterCode"] },
+    { label: "Cluster Name", keys: ["clusterName"] },
+    { label: "Vazhvathram Code", keys: ["vazhvathramCode"] },
+    { label: "Vazhvathram Name", keys: ["vazhvathramName"] },
+    { label: "Member Code", keys: ["memberCode"] },
+    { label: "Member Name", keys: ["memberName"] },
+    { label: "Village", keys: ["village"] },
+    { label: "Panchayat", keys: ["panchayat"] },
+    { label: "Panchayat Union", keys: ["panchayatUnion"] },
+    { label: "Taluk", keys: ["taluk"] },
+    { label: "District", keys: ["district"] },
+    { label: "State", keys: ["state"] },
+  ],
+  subtitle: (rows) => ["Member Address", `Total Number of Members : ${rows.length}`],
+  build: ({ main, vaz, clusters, villages }) => {
+    const clusterCode = {};
+    clusters.forEach((c) => { clusterCode[normText(c.clusterName)] = c.clusterCode; });
+    const groupVillage = {};
+    vaz.forEach((v) => {
+      groupVillage[normText(v.vazhvathramCode)] = v.villageName;
+      groupVillage[normText(v.vazhvathramName)] = v.villageName;
+    });
+    const villageInfo = {};
+    villages.forEach((v) => { villageInfo[normText(v.name)] = v; });
+    return main.map((m) => {
+      const village = m.villageName || groupVillage[normText(m.vazhvathramCode)] || groupVillage[normText(m.vazhvathramName)] || "";
+      const info = villageInfo[normText(village)] || {};
+      return {
+        ...m,
+        clusterCode: clusterCode[normText(m.clusterName)] || "",
+        village,
+        panchayat: info.panchayatName || "",
+        panchayatUnion: info.panchayatUnion || info.panchayatUnionName || info.unionName || "",
+        taluk: info.taluk || info.talukName || "",
+        district: info.district || info.districtName || "",
+        state: info.state || info.stateName || "",
+      };
+    });
+  },
+};
+// MA 09 - Cluster EC Leaders (members whose designation is a Cluster one, for example "Cluster-ECM")
+MASTER_LAYOUTS["MA 09 - Cluster EC Leaders"] = {
+  title: "Member Details",
+  sources: MASTER_LAYOUTS["MA 06 - Member Details"].sources,
+  sortBy: "memberCode",
+  columns: [
+    { label: "Clu Code", keys: ["clusterCode"] },
+    { label: "Cluster Name", keys: ["clusterName"] },
+    { label: "Vazhvathram Code", keys: ["vazhvathramCode"] },
+    { label: "Vazhvathram Name", keys: ["vazhvathramName"] },
+    { label: "Member Code", keys: ["memberCode"] },
+    { label: "Member Name", keys: ["memberName"] },
+    { label: "Year of Birth", keys: ["yearOfBirth"] },
+    { label: () => `Age as on ${financialStartYear()}`, keys: ["age"] },
+    { label: "Joined Date", keys: ["dateOfJoining"] },
+    { label: "Marital Status", keys: ["maritalStatus"] },
+    { label: "Husband Name", keys: ["husbandFatherName"] },
+    { label: "Desig", keys: ["designation"] },
+    { label: "Desig. Date", keys: ["designationDate", "desigDate", "designationFromDate"] },
+    { label: "Mobile No.", keys: ["mobileNumber"] },
+    { label: "Ration Card No.", keys: ["rationCardNo"] },
+    { label: "Voter ID No.", keys: ["voterId"] },
+    { label: "Adhar Id No.", keys: ["aadharId"] },
+  ],
+  subtitle: (rows) => [`Total Number of Cluster EC Leaders : ${rows.length}`],
+  build: (data) =>
+    MASTER_LAYOUTS["MA 06 - Member Details"]
+      .build(data)
+      .filter((m) => normText(m.designation).includes("cluster")),
+};
 };
 
 const MasterListTable = ({ report, rows }) => {
-  const layout = MASTER_LAYOUTS[report];
+  const layout = findLayout(report);
   const size = layout && layout.compact ? "12px" : "13px";
   const cell = { border: "1px solid #333", padding: "3px 4px", fontSize: size, verticalAlign: "middle" };
   const head = { ...cell, background: "#fff", textAlign: "center", fontWeight: "bold" };
@@ -5470,7 +5566,7 @@ const MasterListPage = ({ report }) => {
   const [rows, setRows] = useState([]);
   const [message, setMessage] = useState("Loading...");
   useEffect(() => {
-    const layout = MASTER_LAYOUTS[report];
+    const layout = findLayout(report);
     if (!layout) { setMessage(`No layout is set up yet for ${report}.`); return; }
     const sources = layout.sources || { main: layout.endpoint };
     Promise.all(
