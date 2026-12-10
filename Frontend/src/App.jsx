@@ -5197,7 +5197,7 @@ const MASTER_LAYOUTS = {
       { label: "Mapped Standard Branch Name", keys: [] },
     ],
   },
-};
+  
   "MA 01 - General Ledger Details": {
     endpoint: "/general-ledgers",
     sortBy: "glCode",
@@ -5210,7 +5210,7 @@ const MASTER_LAYOUTS = {
       { label: "Regional GL Name", keys: ["regionalGlName"] },
     ],
   },
-
+};
 const MasterListTable = ({ report, rows }) => {
   const layout = MASTER_LAYOUTS[report];
   const cell = { border: "1px solid #333", padding: "4px 4px", fontSize: "13px", verticalAlign: "middle" };
