@@ -5220,7 +5220,7 @@ const MasterListTable = ({ report, rows }) => {
     String(a?.[layout.sortBy] ?? "").localeCompare(String(b?.[layout.sortBy] ?? ""), undefined, { numeric: true })
   );
   return (
-    <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000" }}>
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflowY: "auto", boxSizing: "border-box" }}>
       <h2 style={{ textAlign: "center", margin: "6px 0 16px" }}>{report}</h2>
       <table style={{ width: "100%", borderCollapse: "collapse" }}>
         <thead>
