@@ -5537,7 +5537,6 @@ MASTER_LAYOUTS["MA 12 - Bank Details"] = {
     ["20", "INDIAN OVERSEAS BANK"],
     ["21", "TAMILNADU GRAMA BANK"],
     ["22", "IOB KALLAVI"],
-    ["50", "KDFS"],
   ].map(([bankCode, bankName]) => ({ id: bankCode, bankCode, bankName })),
 };
 
