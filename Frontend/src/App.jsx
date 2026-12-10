@@ -5513,6 +5513,34 @@ MASTER_LAYOUTS["MA 11 - Iyyakam Leaders"] = {
       .build(data)
       .filter((m) => /iy+akk?am/.test(normText(m.designation))),
 };
+
+// MA 12 - Bank Details (fixed list of banks)
+MASTER_LAYOUTS["MA 12 - Bank Details"] = {
+  sources: {},
+  sortBy: "bankCode",
+  columns: [
+    { label: "Bank Code", keys: ["bankCode"] },
+    { label: "Bank Name", keys: ["bankName"] },
+    { label: "Mapped Bank Code", keys: [] },
+    { label: "Mapped Standard Bank Name", keys: [] },
+  ],
+  build: () => [
+    ["11", "INDIAN BANK"],
+    ["12", "INDIAN BANK PATCHUR"],
+    ["13", "CORPORATION BANK"],
+    ["14", "PALLAVAN GRAMA BANK"],
+    ["15", "UNION BANK"],
+    ["16", "TAMILNADU GARAMA BANL"],
+    ["17", "TAMILNADU GARAMA BANK"],
+    ["18", "CANARA BANK"],
+    ["19", "TAMIL NADU GRAMA BANK"],
+    ["20", "INDIAN OVERSEAS BANK"],
+    ["21", "TAMILNADU GRAMA BANK"],
+    ["22", "IOB KALLAVI"],
+    ["50", "KDFS"],
+  ].map(([bankCode, bankName]) => ({ id: bankCode, bankCode, bankName })),
+};
+
 const MasterListTable = ({ report, rows }) => {
   const layout = findLayout(report);
   const size = layout && layout.compact ? "12px" : "13px";
