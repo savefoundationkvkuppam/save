@@ -5182,6 +5182,8 @@ const AuditFrontPageView = ({ auditor, surplus, toLabel, cluster, vazhvathram, c
 // endpoint = where the data comes from. columns = what the old report shows.
 // Optional: sources + build (join several lists), group (merged heading over columns), subtitle, footer.
 const normText = (s) => String(s ?? "").trim().toLowerCase();
+// year the financial year starts (for example 2025)
+const financialStartYear = () => Number(String(CURRENT_FINANCIAL_YEAR.apiStartDate).slice(0, 4));
 
 const MASTER_LAYOUTS = {
   "MA 01 - General Ledger Details": {
@@ -5325,6 +5327,69 @@ const MASTER_LAYOUTS = {
       });
     },
   },
+  "MA 06 - Member Details": {
+    sources: {
+      main: "/members",
+      clusters: "/clusters",
+      defunct: "/defunct-groups",
+    },
+    sortBy: "memberCode",
+    compact: true,
+    columns: [
+      { label: "Sl. No.", serial: true },
+      { label: "Cluster Code", keys: ["clusterCode"] },
+      { label: "Cluster Name", keys: ["clusterName"] },
+      { label: "Vazhvathram Code", keys: ["vazhvathramCode"] },
+      { label: "Vazhvathram Name", keys: ["vazhvathramName"] },
+      { label: "Status", keys: ["status"] },
+      { label: "Member Code", keys: ["memberCode"] },
+      { label: "UID", keys: ["uid"] },
+      { label: "Member Name", keys: ["memberName"] },
+      { label: "Locked", keys: ["lockedText"] },
+      { label: "Year of Birth", keys: ["yearOfBirth"] },
+      { label: () => `Age as on ${financialStartYear()}`, keys: ["age"] },
+      { label: "Joined Date", keys: ["dateOfJoining"] },
+      { label: "No. of Years in Vazhvathram", keys: ["yearsIn"] },
+      { label: "Marital Status", keys: ["maritalStatus"] },
+      { label: "Husband / Father Name", keys: ["husbandFatherName"] },
+      { label: "Husband / Father Status", keys: ["aliveStatus"] },
+      { label: "Designation", keys: ["designation"] },
+      { label: "Economical Category", keys: ["category"] },
+      { label: "Family Category", keys: ["familyCategory"] },
+      { label: "Social Category", keys: ["caste"] },
+      { label: "Mobile No.", keys: ["mobileNumber"] },
+      { label: "Ration Card No.", keys: ["rationCardNo"] },
+      { label: "Voter ID No.", keys: ["voterId"] },
+      { label: "Aadhar ID No.", keys: ["aadharId"] },
+    ],
+    subtitle: (rows) => ["Member Details", `Total Number of Members : ${rows.length}`],
+    build: ({ main, clusters, defunct }) => {
+      const clusterCode = {};
+      clusters.forEach((c) => { clusterCode[normText(c.clusterName)] = c.clusterCode; });
+      const defunctGroups = new Set(defunct.filter((d) => d.defunct).map((d) => normText(d.groupName)));
+      const toDate = (value) => {
+        const t = String(value ?? "").trim();
+        let m = t.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
+        if (m) return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+        m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+        return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+      };
+      const today = new Date();
+      return main.map((m) => {
+        const born = Number(m.yearOfBirth);
+        const joined = toDate(m.dateOfJoining);
+        return {
+          ...m,
+          clusterCode: clusterCode[normText(m.clusterName)] || "",
+          status: defunctGroups.has(normText(m.vazhvathramName)) || defunctGroups.has(normText(m.vazhvathramCode)) ? "Defunct" : "Active",
+          uid: "",
+          lockedText: m.locked ? "Y" : "N",
+          age: born > 0 ? financialStartYear() - born : "",
+          yearsIn: joined ? Math.round((today - joined) / (365.25 * 24 * 3600 * 1000)) : "",
+        };
+      });
+    },
+  },
   "MA 13 - Branch Details": {
     endpoint: "/branches",
     sortBy: "branchCode",
@@ -5350,6 +5415,7 @@ const MasterListTable = ({ report, rows }) => {
   const cell = { border: "1px solid #333", padding: "3px 4px", fontSize: size, verticalAlign: "middle" };
   const head = { ...cell, background: "#fff", textAlign: "center", fontWeight: "bold" };
   if (!layout) return <p>No layout is set up yet for {report}.</p>;
+  const colLabel = (c) => (typeof c.label === "function" ? c.label() : c.label);
   const sorted = [...rows].sort((a, b) =>
     String(a?.[layout.sortBy] ?? "").localeCompare(String(b?.[layout.sortBy] ?? ""), undefined, { numeric: true })
   );
@@ -5358,7 +5424,7 @@ const MasterListTable = ({ report, rows }) => {
   const grouped = layout.columns.some((c) => c.group);
   const topHeads = [];
   layout.columns.forEach((c) => {
-    if (!c.group) { topHeads.push({ label: c.label, rowSpan: grouped ? 2 : 1, colSpan: 1 }); return; }
+    if (!c.group) { topHeads.push({ label: colLabel(c), rowSpan: grouped ? 2 : 1, colSpan: 1 }); return; }
     const last = topHeads[topHeads.length - 1];
     if (last && last.group === c.group) last.colSpan += 1;
     else topHeads.push({ label: c.group, group: c.group, rowSpan: 1, colSpan: 1 });
@@ -5366,7 +5432,7 @@ const MasterListTable = ({ report, rows }) => {
 
   return (
     <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
-        <h2 style={{ textAlign: "center", margin: "6px 0 16px" }}>{layout.title || report}</h2>
+      <h2 style={{ textAlign: "center", margin: "6px 0 16px" }}>{layout.title || report}</h2>
       {layout.subtitle && layout.subtitle(sorted).map((line) => (
         <div key={line} style={{ textAlign: "center", fontWeight: "bold", fontSize: "16px", margin: "4px 0" }}>{line}</div>
       ))}
@@ -5377,7 +5443,7 @@ const MasterListTable = ({ report, rows }) => {
           </tr>
           {grouped && (
             <tr>
-              {layout.columns.filter((c) => c.group).map((c) => <th key={c.label} style={head}>{c.label}</th>)}
+              {layout.columns.filter((c) => c.group).map((c) => <th key={colLabel(c)} style={head}>{colLabel(c)}</th>)}
             </tr>
           )}
         </thead>
@@ -5385,9 +5451,9 @@ const MasterListTable = ({ report, rows }) => {
           {sorted.map((r, i) => (
             <tr key={r.id ?? i}>
               {layout.columns.map((c) => {
-                if (c.serial) return <td key={c.label} style={{ ...cell, textAlign: "right" }}>{i + 1}</td>;
+                if (c.serial) return <td key={colLabel(c)} style={{ ...cell, textAlign: "right" }}>{i + 1}</td>;
                 const key = c.keys.find((k) => r?.[k] !== undefined && r?.[k] !== null && r?.[k] !== "");
-                return <td key={c.label} style={cell}>{key ? String(r[key]) : c.defaultValue || ""}</td>;
+                return <td key={colLabel(c)} style={cell}>{key ? String(r[key]) : c.defaultValue || ""}</td>;
               })}
             </tr>
           ))}
@@ -5422,7 +5488,6 @@ const MasterListPage = ({ report }) => {
   if (message) return <p style={{ padding: "20px", fontFamily: "Arial, sans-serif" }}>{message}</p>;
   return <MasterListTable report={report} rows={rows} />;
 };
-
 const ReportsMenu = ({ reportItems, setPage, openUploadImages }) => {
   const [menuScrollRef, saveMenuScroll] =
     usePersistentMenuScroll("reports");
