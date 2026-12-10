@@ -5224,7 +5224,8 @@ const MASTER_LAYOUTS = {
       return `Active Cluster(s) : ${rows.length - out}, Withdrawn Cluster(s) : ${out}`;
     },
   },
-  "MA 05 - Vazhvathram Details": {
+  "MA 05 - vazhvathram Details": {
+    title: "MA 05 - Vazhvathram Details",
     sources: {
       main: "/vazhvathrams",
       clusters: "/clusters",
@@ -5365,7 +5366,7 @@ const MasterListTable = ({ report, rows }) => {
 
   return (
     <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
-      <h2 style={{ textAlign: "center", margin: "6px 0 16px" }}>{report}</h2>
+        <h2 style={{ textAlign: "center", margin: "6px 0 16px" }}>{layout.title || report}</h2>
       {layout.subtitle && layout.subtitle(sorted).map((line) => (
         <div key={line} style={{ textAlign: "center", fontWeight: "bold", fontSize: "16px", margin: "4px 0" }}>{line}</div>
       ))}
