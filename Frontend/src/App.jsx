@@ -5140,6 +5140,40 @@ const BalanceSheetView = ({ rows, fromLabel, toLabel, cluster, vazhvathram, clus
     </div>
   );
 };
+const AuditFrontPageView = ({ auditor, surplus, toLabel, cluster, vazhvathram, clusterRecords, vazhvathramRecords }) => {
+  const same = (a, b) => String(a ?? "").trim().toLowerCase() === String(b ?? "").trim().toLowerCase();
+  const vazRecord = (vazhvathramRecords || []).find(
+    (r) => same(r?.vazhvathramName || r?.name, vazhvathram) || same(r?.vazhvathramCode || r?.code, vazhvathram)
+  );
+  const vazName = String(vazRecord?.vazhvathramName || vazhvathram || "").toUpperCase();
+  const vazCode = vazRecord?.vazhvathramCode || vazRecord?.code || "";
+  const clusterName = String(cluster || "").toUpperCase();
+  const a = auditor || {};
+  const result = surplus > 0.005 ? "income is greater than expenditure" : surplus < -0.005 ? "expenditure is greater than income" : "income is equal to expenditure";
+  const row = { margin: "34px 0" };
+  const side = [a.address1, a.address2, [a.district, a.pincode].filter(Boolean).join(" - "), a.phone ? `Phone - ${a.phone}` : ""].filter(Boolean);
+  return (
+    <div className="cash-book-report" style={{ background: "#fff", color: "#000", fontFamily: "'Times New Roman', serif", padding: "10px", fontSize: "18px" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "1px solid #888", paddingBottom: "12px" }}>
+        <div style={{ fontWeight: "bold", fontSize: "20px" }}>{a.auditorName || ""}</div>
+        <div style={{ textAlign: "right", fontWeight: "bold", fontSize: "16px" }}>{side.map((s, i) => <div key={i}>{s}</div>)}</div>
+      </div>
+      <div style={{ textAlign: "center", fontWeight: "bold", margin: "40px 0 30px" }}>Audit Statement</div>
+      <div style={row}>
+        I attached the report of the {vazName} Vazhvathram, Vazhvathram Code : {vazCode}, {clusterName} Cluster, audited statements of Income &amp; Expenditure as on {toLabel} and balance sheet as on {toLabel}
+      </div>
+      <div style={row}>1. To the best of my knowledge I got all the information and details which are essential for audit.</div>
+      <div style={row}>2. The Income &amp; Expenditure and Balance Sheet in this report matches with books of accounts.</div>
+      <div style={row}>3. As of my opinion, the details and the explanations available to me,</div>
+      <div style={{ ...row, marginLeft: "60px" }}>a. In the case of Balance sheet as on {toLabel} the above said Vazhvathram's financial status</div>
+      <div style={{ ...row, marginLeft: "60px" }}>
+        b. In the case of Income and Expenditure as on {toLabel} {result}<br />&nbsp;&nbsp;&nbsp;&nbsp;the accounts are true and authenticated
+      </div>
+      <div style={row}>Place :</div>
+      <div style={row}>Date :</div>
+    </div>
+  );
+};
 
 const ReportsMenu = ({ reportItems, setPage, openUploadImages }) => {
   const [menuScrollRef, saveMenuScroll] =
@@ -9999,6 +10033,26 @@ if (fromDate && toDate && fromDate > toDate) {
 }
       try {
         let rows=[]; let sourceLabel="";
+        if (financialReportSelection === "Audit Front Page - FR11") {
+          const pad2 = (n) => String(n).padStart(2, "0");
+          const toIso = (value, fallback) => {
+            const d = parseFinancialDate(value);
+            return d ? `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}` : fallback;
+          };
+          const from = toIso(financialFromDate, CURRENT_FINANCIAL_YEAR.apiStartDate);
+          const to = toIso(financialToDate, CURRENT_FINANCIAL_YEAR.apiEndDate);
+          const level = selectedVazhvathram ? "Vazhvathram" : selectedCluster ? "Cluster" : "Federation";
+          const q = new URLSearchParams({ level, cluster: selectedCluster || "", vazhvathram: selectedVazhvathram || "", from, to });
+          const [tb, auditors] = await Promise.all([apiRequest(`/trial-balance?${q.toString()}`), loadFinancialEndpoint("/auditors")]);
+          // income minus expenditure of the period (3xxx are income, 4xxx are expenditure)
+          const surplus = (Array.isArray(tb) ? tb : [])
+            .filter((r) => /^[34]/.test(String(r.code)))
+            .reduce((t, r) => t - (Number(r.closing) - Number(r.opening)), 0);
+          setFinancialReportResults([{ auditor: auditors[0] || {}, surplus }]);
+          setFinancialReportStatus(auditors.length ? "Audit Front Page - FR11 loaded." : "Audit Front Page - FR11: no auditor details found in Auditor Master.");
+          return;
+        }
+        
         if (financialReportSelection === "Trial Balance - FR06" || financialReportSelection === "Income & Expenditure - FR04" || financialReportSelection === "Balance Sheet - FR05") {
           const pad2 = (n) => String(n).padStart(2, "0");
           const toIso = (value, fallback) => {
@@ -11522,6 +11576,22 @@ const selectedFinancialMember = memberRecords.find(
       />
     );
   }   
+      
+  if (financialReportSelection === "Audit Front Page - FR11") {
+    const pad = (n) => String(n).padStart(2, "0");
+    const toDate = parseFinancialDate(financialToDate) || parseFinancialDate(CURRENT_FINANCIAL_YEAR.apiEndDate);
+    return (
+      <AuditFrontPageView
+        auditor={financialReportResults[0]?.auditor}
+        surplus={financialReportResults[0]?.surplus || 0}
+        toLabel={`${pad(toDate.getDate())}-${pad(toDate.getMonth() + 1)}-${toDate.getFullYear()}`}
+        cluster={selectedCluster}
+        vazhvathram={selectedVazhvathram}
+        clusterRecords={clusterRecords}
+        vazhvathramRecords={vazhvathramRecords}
+      />
+    );
+  }
       
   // RECEIPTS & PAYMENTS - FR03
   if (financialReportSelection === "Receipts & Payments - FR03") {
