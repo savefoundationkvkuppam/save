@@ -5221,6 +5221,24 @@ const MASTER_LAYOUTS = {
       { label: "Regional SL Name", keys: ["regionalSlName"] },
     ],
   },
+    "MA 04 - Cluster Details": {
+    endpoint: "/clusters",
+    sortBy: "clusterCode",
+    columns: [
+      { label: "Sl. No.", serial: true },
+      { label: "Cluster Code", keys: ["clusterCode"] },
+      { label: "Cluster UID", keys: ["clusterUid"] },
+      { label: "Cluster Name", keys: ["clusterName"] },
+      { label: "Formation Date", keys: ["formationDate"] },
+      { label: "Regional Name", keys: ["regionalClusterName"] },
+      { label: "Withdraw", keys: ["withdraw"], defaultValue: "N" },
+      { label: "Withdraw Date", keys: ["withdrawDate"] },
+    ],
+    footer: (rows) => {
+      const out = rows.filter((r) => String(r.withdraw || "N").toUpperCase() === "Y").length;
+      return `Active Cluster(s) : ${rows.length - out}, Withdrawn Cluster(s) : ${out}`;
+    },
+  },
 };
 const MasterListTable = ({ report, rows }) => {
   const layout = MASTER_LAYOUTS[report];
@@ -5231,7 +5249,7 @@ const MasterListTable = ({ report, rows }) => {
     String(a?.[layout.sortBy] ?? "").localeCompare(String(b?.[layout.sortBy] ?? ""), undefined, { numeric: true })
   );
   return (
-      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflowY: "auto", boxSizing: "border-box" }}>
+    <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflowY: "auto", boxSizing: "border-box" }}>
       <h2 style={{ textAlign: "center", margin: "6px 0 16px" }}>{report}</h2>
       <table style={{ width: "100%", borderCollapse: "collapse" }}>
         <thead>
@@ -5241,17 +5259,20 @@ const MasterListTable = ({ report, rows }) => {
           {sorted.map((r, i) => (
             <tr key={r.id ?? i}>
               {layout.columns.map((c) => {
-                const key = c.keys.find((k) => r?.[k] !== undefined && r?.[k] !== null);
-                return <td key={c.label} style={cell}>{key ? String(r[key]) : ""}</td>;
+                if (c.serial) return <td key={c.label} style={{ ...cell, textAlign: "center" }}>{i + 1}</td>;
+                const key = c.keys.find((k) => r?.[k] !== undefined && r?.[k] !== null && r?.[k] !== "");
+                return <td key={c.label} style={cell}>{key ? String(r[key]) : c.defaultValue || ""}</td>;
               })}
             </tr>
           ))}
         </tbody>
       </table>
+      {layout.footer && (
+        <div style={{ textAlign: "center", fontSize: "26px", fontWeight: "bold", marginTop: "24px" }}>{layout.footer(sorted)}</div>
+      )}
     </div>
   );
 };
-
 const MasterListPage = ({ report }) => {
   const [rows, setRows] = useState([]);
   const [message, setMessage] = useState("Loading...");
