@@ -5603,6 +5603,38 @@ MASTER_LAYOUTS["MA 14 - Age wise Group Details"] = {
       );
   },
 };
+// MA 15 - Age wise Group Details (grouped by age in years, newest group first inside each age)
+MASTER_LAYOUTS["MA 15 - Age wise Group Details"] = {
+  sources: MASTER_LAYOUTS["MA 14 - Age wise Group Details"].sources,
+  keepOrder: true,
+  restartSerial: true,
+  groupHeading: (r) => `Age Between : ${r.years} and ${Number(r.years) + 1}`,
+  columns: [
+    { label: "Sl. No.", serial: true },
+    { label: "Cluster", keys: ["clusterText"] },
+    { label: "Vazhvathram", keys: ["groupText"] },
+    { label: "Formation Date", keys: ["formationText"] },
+    { label: "Quality Checked Date", keys: ["qualityText"] },
+    { label: "No.Of Mems.", keys: ["memberCount"] },
+    { label: "Years", keys: ["years"] },
+    { label: "Months", keys: ["months"] },
+  ],
+  build: (data) =>
+    MASTER_LAYOUTS["MA 14 - Age wise Group Details"]
+      .build(data)
+      .filter((r) => r.years !== "")
+      .map((r) => ({
+        ...r,
+        clusterText: `${r.clusterCode}-${r.clusterName}`,
+        groupText: `${r.vazhvathramCode}-${r.vazhvathramName}`,
+      }))
+      .sort(
+        (a, b) =>
+          a.years - b.years ||
+          b.formedTime - a.formedTime ||
+          String(a.vazhvathramCode).localeCompare(String(b.vazhvathramCode), undefined, { numeric: true })
+      ),
+};
 
 const MasterListTable = ({ report, rows }) => {
   const layout = findLayout(report);
@@ -5616,6 +5648,13 @@ const MasterListTable = ({ report, rows }) => {
     : [...rows].sort((a, b) =>
         String(a?.[layout.sortBy] ?? "").localeCompare(String(b?.[layout.sortBy] ?? ""), undefined, { numeric: true })
       );
+    // serial number: continues for most reports, starts again at 1 in each group when restartSerial is set
+  const serialOf = (i) => {
+    if (!layout.groupHeading || !layout.restartSerial) return i + 1;
+    let n = 1;
+    for (let j = i - 1; j >= 0 && layout.groupHeading(sorted[j]) === layout.groupHeading(sorted[i]); j -= 1) n += 1;
+    return n;
+  };
 
   // heading: a column with "group" gets a merged heading above it
   const grouped = layout.columns.some((c) => c.group);
@@ -5659,7 +5698,7 @@ const MasterListTable = ({ report, rows }) => {
             out.push(
               <tr key={r.id ?? i}>
                 {layout.columns.map((c) => {
-                  if (c.serial) return <td key={colLabel(c)} style={{ ...cell, textAlign: "right" }}>{i + 1}</td>;
+                  if (c.serial) return <td key={colLabel(c)} style={{ ...cell, textAlign: "right" }}>{serialOf(i)}</td>;
                   const key = c.keys.find((k) => r?.[k] !== undefined && r?.[k] !== null && r?.[k] !== "");
                   return <td key={colLabel(c)} style={cell}>{key ? String(r[key]) : c.defaultValue || ""}</td>;
                 })}
