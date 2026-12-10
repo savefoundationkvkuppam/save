@@ -5210,6 +5210,17 @@ const MASTER_LAYOUTS = {
       { label: "Regional GL Name", keys: ["regionalGlName"] },
     ],
   },
+
+    "MA 02 - Sub Ledger Details": {
+    endpoint: "/sub-ledgers",
+    sortBy: "slCode",
+    columns: [
+      { label: "GL Code", keys: ["glCode"] },
+      { label: "SL Code", keys: ["slCode"] },
+      { label: "SL Name", keys: ["slName"] },
+      { label: "Regional SL Name", keys: ["regionalSlName"] },
+    ],
+  },
 };
 const MasterListTable = ({ report, rows }) => {
   const layout = MASTER_LAYOUTS[report];
@@ -10143,8 +10154,14 @@ if (fromDate && toDate && fromDate > toDate) {
           const to = toIso(financialToDate, CURRENT_FINANCIAL_YEAR.apiEndDate);
           const level = selectedVazhvathram ? "Vazhvathram" : selectedCluster ? "Cluster" : "Federation";
           const q = new URLSearchParams({ level, cluster: selectedCluster || "", vazhvathram: selectedVazhvathram || "", from, to });
-          const [tb, gls] = await Promise.all([apiRequest(`/trial-balance?${q.toString()}`), loadFinancialEndpoint("/general-ledgers")]);
+          const [tb, gls, subs] = await Promise.all([
+            apiRequest(`/trial-balance?${q.toString()}`),
+            loadFinancialEndpoint("/general-ledgers"),
+            loadFinancialEndpoint("/sub-ledgers").catch(() => []),
+          ]);
           const nameOf = (code) => {
+            const bySl = subs.find((s) => String(s.slCode || "").trim() === code);
+            if (bySl && bySl.slName) return bySl.slName;
             const bySub = gls.find((g) => new RegExp(`${code}\\s*$`).test(String(g.subLedger || "").trim()));
             if (bySub) return String(bySub.subLedger).replace(new RegExp(`\\s*-?\\s*${code}\\s*$`), "").trim();
             const byCode = gls.find((g) => String(g.glCode || "").trim() === code);
