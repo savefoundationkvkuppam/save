@@ -5540,6 +5540,70 @@ MASTER_LAYOUTS["MA 12 - Bank Details"] = {
   ].map(([bankCode, bankName]) => ({ id: bankCode, bankCode, bankName })),
 };
 
+// MA 14 - Age wise Group Details (grouped by cluster, oldest group first)
+MASTER_LAYOUTS["MA 14 - Age wise Group Details"] = {
+  sources: { main: "/vazhvathrams", clusters: "/clusters", members: "/members" },
+  keepOrder: true,
+  groupHeading: (r) => `Cluster : ${r.clusterCode} - ${r.clusterName}`,
+  columns: [
+    { label: "Sl. No.", serial: true },
+    { label: "Vazhvathram Code", keys: ["vazhvathramCode"] },
+    { label: "Vazhvathram Name", keys: ["vazhvathramName"] },
+    { label: "Formation Date", keys: ["formationText"] },
+    { label: "Quality Date", keys: ["qualityText"] },
+    { label: "No.Of Mems.", keys: ["memberCount"] },
+    { label: "Years", keys: ["years"] },
+    { label: "Months", keys: ["months"] },
+  ],
+  build: ({ main, clusters, members }) => {
+    const clusterCode = {};
+    clusters.forEach((c) => { clusterCode[normText(c.clusterName)] = c.clusterCode; });
+    const count = {};
+    members.forEach((m) => {
+      const key = normText(m.vazhvathramCode) || normText(m.vazhvathramName);
+      count[key] = (count[key] || 0) + 1;
+    });
+    const toDate = (value) => {
+      const t = String(value ?? "").trim();
+      let m = t.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
+      if (m) return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+      m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+      return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+    };
+    const show = (d) => (d ? `${String(d.getDate()).padStart(2, "0")}-${String(d.getMonth() + 1).padStart(2, "0")}-${d.getFullYear()}` : "");
+    const today = new Date();
+    return main
+      .map((v) => {
+        const formed = toDate(v.formationDate);
+        let total = "";
+        if (formed) {
+          total = (today.getFullYear() - formed.getFullYear()) * 12 + (today.getMonth() - formed.getMonth());
+          if (today.getDate() < formed.getDate()) total -= 1;
+        }
+        const n = count[normText(v.vazhvathramCode)] || count[normText(v.vazhvathramName)] || 0;
+        return {
+          id: v.id,
+          clusterCode: clusterCode[normText(v.clusterName)] || "",
+          clusterName: v.clusterName,
+          vazhvathramCode: v.vazhvathramCode,
+          vazhvathramName: v.vazhvathramName,
+          formationText: show(formed),
+          qualityText: show(toDate(v.qualityCheckedDate)),
+          memberCount: n || "",
+          years: total === "" ? "" : Math.floor(total / 12),
+          months: total === "" ? "" : total % 12,
+          formedTime: formed ? formed.getTime() : 0,
+        };
+      })
+      .sort(
+        (a, b) =>
+          String(a.clusterCode).localeCompare(String(b.clusterCode), undefined, { numeric: true }) ||
+          a.formedTime - b.formedTime ||
+          String(a.vazhvathramCode).localeCompare(String(b.vazhvathramCode), undefined, { numeric: true })
+      );
+  },
+};
+
 const MasterListTable = ({ report, rows }) => {
   const layout = findLayout(report);
   const size = layout && layout.compact ? "12px" : "13px";
@@ -5547,9 +5611,11 @@ const MasterListTable = ({ report, rows }) => {
   const head = { ...cell, background: "#fff", textAlign: "center", fontWeight: "bold" };
   if (!layout) return <p>No layout is set up yet for {report}.</p>;
   const colLabel = (c) => (typeof c.label === "function" ? c.label() : c.label);
-  const sorted = [...rows].sort((a, b) =>
-    String(a?.[layout.sortBy] ?? "").localeCompare(String(b?.[layout.sortBy] ?? ""), undefined, { numeric: true })
-  );
+  const sorted = layout.keepOrder
+    ? [...rows]
+    : [...rows].sort((a, b) =>
+        String(a?.[layout.sortBy] ?? "").localeCompare(String(b?.[layout.sortBy] ?? ""), undefined, { numeric: true })
+      );
 
   // heading: a column with "group" gets a merged heading above it
   const grouped = layout.columns.some((c) => c.group);
@@ -5579,15 +5645,28 @@ const MasterListTable = ({ report, rows }) => {
           )}
         </thead>
         <tbody>
-          {sorted.map((r, i) => (
-            <tr key={r.id ?? i}>
-              {layout.columns.map((c) => {
-                if (c.serial) return <td key={colLabel(c)} style={{ ...cell, textAlign: "right" }}>{i + 1}</td>;
-                const key = c.keys.find((k) => r?.[k] !== undefined && r?.[k] !== null && r?.[k] !== "");
-                return <td key={colLabel(c)} style={cell}>{key ? String(r[key]) : c.defaultValue || ""}</td>;
-              })}
-            </tr>
-          ))}
+          {sorted.flatMap((r, i) => {
+            const out = [];
+            if (layout.groupHeading && (i === 0 || layout.groupHeading(r) !== layout.groupHeading(sorted[i - 1]))) {
+              out.push(
+                <tr key={`group-${i}`}>
+                  <td colSpan={layout.columns.length} style={{ ...cell, textAlign: "center", fontWeight: "bold" }}>
+                    {layout.groupHeading(r)}
+                  </td>
+                </tr>
+              );
+            }
+            out.push(
+              <tr key={r.id ?? i}>
+                {layout.columns.map((c) => {
+                  if (c.serial) return <td key={colLabel(c)} style={{ ...cell, textAlign: "right" }}>{i + 1}</td>;
+                  const key = c.keys.find((k) => r?.[k] !== undefined && r?.[k] !== null && r?.[k] !== "");
+                  return <td key={colLabel(c)} style={cell}>{key ? String(r[key]) : c.defaultValue || ""}</td>;
+                })}
+              </tr>
+            );
+            return out;
+          })}
         </tbody>
       </table>
       {layout.footer && (
