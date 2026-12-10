@@ -5504,7 +5504,15 @@ MASTER_LAYOUTS["MA 09 - Cluster EC Leaders"] = {
       .build(data)
       .filter((m) => normText(m.designation).includes("cluster")),
 };
-
+// MA 11 - Iyyakam Leaders (same columns as MA 09, members whose designation has "Iyakkam")
+MASTER_LAYOUTS["MA 11 - Iyyakam Leaders"] = {
+  ...MASTER_LAYOUTS["MA 09 - Cluster EC Leaders"],
+  subtitle: (rows) => [`Total Number of Iyakkam Leadgers : ${rows.length}`],
+  build: (data) =>
+    MASTER_LAYOUTS["MA 06 - Member Details"]
+      .build(data)
+      .filter((m) => /iy+akk?am/.test(normText(m.designation))),
+};
 const MasterListTable = ({ report, rows }) => {
   const layout = findLayout(report);
   const size = layout && layout.compact ? "12px" : "13px";
