@@ -5178,26 +5178,12 @@ const AuditFrontPageView = ({ auditor, surplus, toLabel, cluster, vazhvathram, c
     </div>
   );
 };
-// One entry per Master report. endpoint = where the data comes from, columns = what the old report shows.
+// One entry per Master report.
+// endpoint = where the data comes from. columns = what the old report shows.
+// Optional: sources + build (join several lists), group (merged heading over columns), subtitle, footer.
+const normText = (s) => String(s ?? "").trim().toLowerCase();
+
 const MASTER_LAYOUTS = {
-  "MA 13 - Branch Details": {
-    endpoint: "/branches",
-    sortBy: "branchCode",
-    columns: [
-      { label: "Bank Name", keys: ["bankName"] },
-      { label: "Branch Code", keys: ["branchCode"] },
-      { label: "Branch Name", keys: ["branchName"] },
-      { label: "Street 1", keys: ["address1"] },
-      { label: "Street 2", keys: ["address2"] },
-      { label: "District", keys: ["district"] },
-      { label: "State", keys: ["state"] },
-      { label: "Phone", keys: ["phone"] },
-      { label: "IFS Code", keys: ["ifscCode"] },
-      { label: "Mapped Branch Code", keys: [] },
-      { label: "Mapped Standard Branch Name", keys: [] },
-    ],
-  },
-  
   "MA 01 - General Ledger Details": {
     endpoint: "/general-ledgers",
     sortBy: "glCode",
@@ -5210,8 +5196,7 @@ const MASTER_LAYOUTS = {
       { label: "Regional GL Name", keys: ["regionalGlName"] },
     ],
   },
-
-    "MA 02 - Sub Ledger Details": {
+  "MA 02 - Sub Ledger Details": {
     endpoint: "/sub-ledgers",
     sortBy: "slCode",
     columns: [
@@ -5221,7 +5206,7 @@ const MASTER_LAYOUTS = {
       { label: "Regional SL Name", keys: ["regionalSlName"] },
     ],
   },
-    "MA 04 - Cluster Details": {
+  "MA 04 - Cluster Details": {
     endpoint: "/clusters",
     sortBy: "clusterCode",
     columns: [
@@ -5239,27 +5224,167 @@ const MASTER_LAYOUTS = {
       return `Active Cluster(s) : ${rows.length - out}, Withdrawn Cluster(s) : ${out}`;
     },
   },
+  "MA 05 - Vazhvathram Details": {
+    sources: {
+      main: "/vazhvathrams",
+      clusters: "/clusters",
+      members: "/members",
+      villages: "/villages",
+      bank: "/bank-accounts",
+    },
+    sortBy: "vazhvathramCode",
+    compact: true,
+    columns: [
+      { label: "Sl No", serial: true },
+      { label: "Clu Code", keys: ["clusterCode"] },
+      { label: "Cluster Name", keys: ["clusterName"] },
+      { label: "Vazhvathram Code", keys: ["vazhvathramCode"] },
+      { label: "UID", keys: ["uid"] },
+      { label: "Vazhvathram Name", keys: ["vazhvathramName"] },
+      { label: "Panchayat Name", keys: ["panchayatName"] },
+      { label: "Village Name", keys: ["villageName"] },
+      { label: "Formation Date", keys: ["formationDate"] },
+      { label: "Quality Checked Date", keys: ["qualityCheckedDate"] },
+      { label: "Meeting Type", keys: ["meetingType"] },
+      { label: "Bank A/C Date", keys: ["bankDate"] },
+      { label: "Bank A/C No.", keys: ["bankNo"] },
+      { label: "S1", keys: ["s1"], group: "Member Categorisation" },
+      { label: "S2", keys: ["s2"], group: "Member Categorisation" },
+      { label: "S3", keys: ["s3"], group: "Member Categorisation" },
+      { label: "MOP", keys: ["mop"], group: "Member Categorisation" },
+      { label: "NA", keys: ["na"], group: "Member Categorisation" },
+      { label: "Tot", keys: ["tot"], group: "Member Categorisation" },
+      { label: "No. of Locked Members", keys: ["locked"] },
+      { label: "Total Members", keys: ["total"] },
+      { label: "Age (Mon)", keys: ["ageMonths"] },
+    ],
+    subtitle: (rows) => ["Vazhvathram Details", `Total Number of Groups : ${rows.length}`],
+    build: ({ main, clusters, members, villages, bank }) => {
+      const clusterCode = {};
+      clusters.forEach((c) => { clusterCode[normText(c.clusterName)] = c.clusterCode; });
+      const panchayat = {};
+      villages.forEach((v) => { panchayat[normText(v.name)] = v.panchayatName; });
+      const byGroup = {};
+      members.forEach((m) => {
+        const key = normText(m.vazhvathramCode) || normText(m.vazhvathramName);
+        (byGroup[key] = byGroup[key] || []).push(m);
+      });
+      const accounts = {};
+      bank.forEach((b) => {
+        if (b.memberId) return;
+        const key = normText(b.vazhvathramCode) || normText(b.vazhvathramName);
+        if (key && !accounts[key]) accounts[key] = b;
+      });
+      const toDate = (value) => {
+        const t = String(value ?? "").trim();
+        let m = t.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
+        if (m) return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+        m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+        return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+      };
+      const today = new Date();
+      return main.map((v) => {
+        const list = byGroup[normText(v.vazhvathramCode)] || byGroup[normText(v.vazhvathramName)] || [];
+        const count = { s1: 0, s2: 0, s3: 0, mop: 0, na: 0 };
+        list.forEach((m) => {
+          const c = normText(m.category);
+          if (c.includes("s1")) count.s1 += 1;
+          else if (c.includes("s2")) count.s2 += 1;
+          else if (c.includes("s3")) count.s3 += 1;
+          else if (c.includes("mop")) count.mop += 1;
+          else count.na += 1;
+        });
+        const formed = toDate(v.formationDate);
+        let age = "";
+        if (formed) {
+          age = (today.getFullYear() - formed.getFullYear()) * 12 + (today.getMonth() - formed.getMonth());
+          if (today.getDate() < formed.getDate()) age -= 1;
+        }
+        const account = accounts[normText(v.vazhvathramCode)] || accounts[normText(v.vazhvathramName)] || {};
+        return {
+          id: v.id,
+          clusterCode: clusterCode[normText(v.clusterName)] || "",
+          clusterName: v.clusterName,
+          vazhvathramCode: v.vazhvathramCode,
+          uid: "",
+          vazhvathramName: v.vazhvathramName,
+          panchayatName: panchayat[normText(v.villageName)] || "",
+          villageName: v.villageName,
+          formationDate: v.formationDate,
+          qualityCheckedDate: v.qualityCheckedDate,
+          meetingType: v.meetingType,
+          bankDate: account.accountDate || "",
+          bankNo: account.accountNumber || "",
+          ...count,
+          tot: list.length,
+          locked: list.filter((m) => m.locked).length,
+          total: list.length,
+          ageMonths: age,
+        };
+      });
+    },
+  },
+  "MA 13 - Branch Details": {
+    endpoint: "/branches",
+    sortBy: "branchCode",
+    columns: [
+      { label: "Bank Name", keys: ["bankName"] },
+      { label: "Branch Code", keys: ["branchCode"] },
+      { label: "Branch Name", keys: ["branchName"] },
+      { label: "Street 1", keys: ["address1"] },
+      { label: "Street 2", keys: ["address2"] },
+      { label: "District", keys: ["district"] },
+      { label: "State", keys: ["state"] },
+      { label: "Phone", keys: ["phone"] },
+      { label: "IFS Code", keys: ["ifscCode"] },
+      { label: "Mapped Branch Code", keys: [] },
+      { label: "Mapped Standard Branch Name", keys: [] },
+    ],
+  },
 };
+
 const MasterListTable = ({ report, rows }) => {
   const layout = MASTER_LAYOUTS[report];
-  const cell = { border: "1px solid #333", padding: "4px 4px", fontSize: "13px", verticalAlign: "middle" };
+  const size = layout && layout.compact ? "12px" : "13px";
+  const cell = { border: "1px solid #333", padding: "3px 4px", fontSize: size, verticalAlign: "middle" };
   const head = { ...cell, background: "#fff", textAlign: "center", fontWeight: "bold" };
   if (!layout) return <p>No layout is set up yet for {report}.</p>;
   const sorted = [...rows].sort((a, b) =>
     String(a?.[layout.sortBy] ?? "").localeCompare(String(b?.[layout.sortBy] ?? ""), undefined, { numeric: true })
   );
+
+  // heading: a column with "group" gets a merged heading above it
+  const grouped = layout.columns.some((c) => c.group);
+  const topHeads = [];
+  layout.columns.forEach((c) => {
+    if (!c.group) { topHeads.push({ label: c.label, rowSpan: grouped ? 2 : 1, colSpan: 1 }); return; }
+    const last = topHeads[topHeads.length - 1];
+    if (last && last.group === c.group) last.colSpan += 1;
+    else topHeads.push({ label: c.group, group: c.group, rowSpan: 1, colSpan: 1 });
+  });
+
   return (
-    <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflowY: "auto", boxSizing: "border-box" }}>
+    <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
       <h2 style={{ textAlign: "center", margin: "6px 0 16px" }}>{report}</h2>
+      {layout.subtitle && layout.subtitle(sorted).map((line) => (
+        <div key={line} style={{ textAlign: "center", fontWeight: "bold", fontSize: "16px", margin: "4px 0" }}>{line}</div>
+      ))}
       <table style={{ width: "100%", borderCollapse: "collapse" }}>
         <thead>
-          <tr>{layout.columns.map((c) => <th key={c.label} style={head}>{c.label}</th>)}</tr>
+          <tr>
+            {topHeads.map((h) => <th key={h.label} rowSpan={h.rowSpan} colSpan={h.colSpan} style={head}>{h.label}</th>)}
+          </tr>
+          {grouped && (
+            <tr>
+              {layout.columns.filter((c) => c.group).map((c) => <th key={c.label} style={head}>{c.label}</th>)}
+            </tr>
+          )}
         </thead>
         <tbody>
           {sorted.map((r, i) => (
             <tr key={r.id ?? i}>
               {layout.columns.map((c) => {
-                if (c.serial) return <td key={c.label} style={{ ...cell, textAlign: "center" }}>{i + 1}</td>;
+                if (c.serial) return <td key={c.label} style={{ ...cell, textAlign: "right" }}>{i + 1}</td>;
                 const key = c.keys.find((k) => r?.[k] !== undefined && r?.[k] !== null && r?.[k] !== "");
                 return <td key={c.label} style={cell}>{key ? String(r[key]) : c.defaultValue || ""}</td>;
               })}
@@ -5273,14 +5398,24 @@ const MasterListTable = ({ report, rows }) => {
     </div>
   );
 };
+
 const MasterListPage = ({ report }) => {
   const [rows, setRows] = useState([]);
   const [message, setMessage] = useState("Loading...");
   useEffect(() => {
     const layout = MASTER_LAYOUTS[report];
     if (!layout) { setMessage(`No layout is set up yet for ${report}.`); return; }
-    apiRequest(layout.endpoint)
-      .then((data) => { setRows(Array.isArray(data) ? data : []); setMessage(""); })
+    const sources = layout.sources || { main: layout.endpoint };
+    Promise.all(
+      Object.entries(sources).map(([name, url]) =>
+        apiRequest(url).then((data) => [name, Array.isArray(data) ? data : []])
+      )
+    )
+      .then((pairs) => {
+        const data = Object.fromEntries(pairs);
+        setRows(layout.build ? layout.build(data) : data.main);
+        setMessage("");
+      })
       .catch((error) => setMessage(`Unable to load ${report}. ${error.message}`));
   }, [report]);
   if (message) return <p style={{ padding: "20px", fontFamily: "Arial, sans-serif" }}>{message}</p>;
