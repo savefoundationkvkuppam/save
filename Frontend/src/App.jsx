@@ -5421,7 +5421,7 @@ MASTER_LAYOUTS["MA 07 - Active Member Details"] = {
 
 // Finds the layout by the exact menu name, or by the report number (for example "MA 07") if the spelling differs.
 const findLayout = (report) =>
-  findLayout(report) ||
+  MASTER_LAYOUTS[String(report)] ||
   MASTER_LAYOUTS[Object.keys(MASTER_LAYOUTS).find((k) => k.slice(0, 5) === String(report).slice(0, 5))];
 // MA 08 - Member Address
 MASTER_LAYOUTS["MA 08 - Member Address"] = {
