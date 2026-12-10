@@ -5407,6 +5407,7 @@ const MASTER_LAYOUTS = {
       { label: "Mapped Standard Branch Name", keys: [] },
     ],
   },
+};
 // MA 07 uses the MA 06 layout, with its own title, only members who are not locked, and one extra column.
 MASTER_LAYOUTS["MA 07 - Active Member Details"] = {
   ...MASTER_LAYOUTS["MA 06 - Member Details"],
@@ -5502,7 +5503,6 @@ MASTER_LAYOUTS["MA 09 - Cluster EC Leaders"] = {
     MASTER_LAYOUTS["MA 06 - Member Details"]
       .build(data)
       .filter((m) => normText(m.designation).includes("cluster")),
-};
 };
 
 const MasterListTable = ({ report, rows }) => {
