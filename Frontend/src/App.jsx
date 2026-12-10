@@ -5636,12 +5636,104 @@ MASTER_LAYOUTS["MA 15 - Age wise Group Details"] = {
       ),
 };
 
+// MA 16 - Leadership Details (President / Secretary / Treasurer of each group, under each cluster)
+MASTER_LAYOUTS["MA 16 - Leadership Details"] = {
+  sources: { members: "/members", clusters: "/clusters" },
+  build: ({ members, clusters }) => {
+    const order = { president: 1, secretary: 2, treasurer: 3 };
+    const leaderRank = (m) => {
+      const d = normText(m.designation);
+      return Object.keys(order).find((k) => d.startsWith(k));
+    };
+    const toDate = (value) => {
+      const t = String(value ?? "").trim();
+      let m = t.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
+      if (m) return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+      m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+      return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+    };
+    const show = (value) => {
+      const d = toDate(value);
+      return d ? `${String(d.getDate()).padStart(2, "0")}-${String(d.getMonth() + 1).padStart(2, "0")}-${d.getFullYear()}` : "";
+    };
+    return [...clusters]
+      .sort((a, b) => String(a.clusterCode).localeCompare(String(b.clusterCode), undefined, { numeric: true }))
+      .map((c) => ({
+        id: c.id,
+        code: c.clusterCode,
+        name: c.clusterName,
+        leaders: members
+          .filter((m) => normText(m.clusterName) === normText(c.clusterName) && leaderRank(m))
+          .sort(
+            (a, b) =>
+              String(a.vazhvathramCode).localeCompare(String(b.vazhvathramCode), undefined, { numeric: true }) ||
+              order[leaderRank(a)] - order[leaderRank(b)]
+          )
+          .map((m) => ({
+            ...m,
+            joinText: show(m.dateOfJoining),
+            desigText: show(m.designationDate || m.desigDate || m.designationFromDate),
+            ageText: Number(m.yearOfBirth) > 0 ? m.yearOfBirth : financialStartYear(),
+          })),
+      }));
+  },
+  render: (clusterRows) => {
+    const cell = { border: "1px solid #333", padding: "3px 4px", fontSize: "13px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    let serial = 0;
+    const body = [];
+    clusterRows.forEach((c) => {
+      body.push(
+        <tr key={`c-${c.code}`}>
+          <td style={cell}></td>
+          <td style={{ ...cell, fontWeight: "bold" }} colSpan={8}>{`Cluster : ${c.code} ${c.name}`}</td>
+        </tr>
+      );
+      let lastGroup = null;
+      c.leaders.forEach((m) => {
+        serial += 1;
+        const first = lastGroup !== m.vazhvathramCode;
+        lastGroup = m.vazhvathramCode;
+        body.push(
+          <tr key={`m-${m.id ?? serial}`}>
+            <td style={{ ...cell, textAlign: "right" }}>{serial}</td>
+            <td style={cell}>{first ? `${m.vazhvathramCode} - ${m.vazhvathramName}` : ""}</td>
+            <td style={{ ...cell, textAlign: "center" }}>{m.memberCode}</td>
+            <td style={cell}>{m.memberName}</td>
+            <td style={{ ...cell, textAlign: "center" }}>{m.ageText}</td>
+            <td style={{ ...cell, textAlign: "center" }}>{m.joinText}</td>
+            <td style={{ ...cell, textAlign: "center" }}>{m.desigText}</td>
+            <td style={cell}>{m.husbandFatherName}</td>
+            <td style={{ ...cell, textAlign: "center" }}>{m.designation}</td>
+          </tr>
+        );
+      });
+    });
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
+        <h2 style={{ textAlign: "center", margin: "6px 0 16px" }}>MA 16 - Leadership Details</h2>
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <thead>
+            <tr>
+              {["Sl.No", "Vazhvathram Code & Name", "Member Code", "Member Name", "Age", "Join Date", "Desig. Date", "Husband/Father", "Designation"].map((h) => (
+                <th key={h} style={head}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>{body}</tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
 const MasterListTable = ({ report, rows }) => {
   const layout = findLayout(report);
   const size = layout && layout.compact ? "12px" : "13px";
   const cell = { border: "1px solid #333", padding: "3px 4px", fontSize: size, verticalAlign: "middle" };
   const head = { ...cell, background: "#fff", textAlign: "center", fontWeight: "bold" };
   if (!layout) return <p>No layout is set up yet for {report}.</p>;
+    if (layout.render) return layout.render(rows, report);
   const colLabel = (c) => (typeof c.label === "function" ? c.label() : c.label);
   const sorted = layout.keepOrder
     ? [...rows]
