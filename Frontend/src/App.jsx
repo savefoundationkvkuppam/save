@@ -4927,6 +4927,108 @@ const TrialBalanceView = ({ rows, fromLabel, toLabel, cluster, vazhvathram, clus
     </div>
   );
 };
+const IncomeExpenditureView = ({ rows, fromLabel, toLabel, prevLabel, cluster, vazhvathram, clusterRecords, vazhvathramRecords }) => {
+  const same = (a, b) => String(a ?? "").trim().toLowerCase() === String(b ?? "").trim().toLowerCase();
+  const clusterRecord = (clusterRecords || []).find(
+    (r) => same(r?.clusterName || r?.name, cluster) || same(r?.clusterCode || r?.code, cluster)
+  );
+  const vazRecord = (vazhvathramRecords || []).find(
+    (r) => same(r?.vazhvathramName || r?.name, vazhvathram) || same(r?.vazhvathramCode || r?.code, vazhvathram)
+  );
+  const clusterText = cluster ? `${clusterRecord?.clusterCode || clusterRecord?.code || ""}${clusterRecord ? " - " : ""}${clusterRecord?.clusterName || cluster}` : "All clusters";
+  const FALLBACK = {
+    "3110": "Income From Livelihood Activities", "3210": "Interest Income From Banks", "3310": "Subscription And Enteance Fee",
+    "3320": "Donations", "3330": "Programme Support Loss Provision", "4110": "Programme Expenses", "4120": "Member Incentives",
+    "4210": "Programme Cost For Livelihood Activities", "4310": "Subscription And Donations", "4410": "Administrative Expenses",
+    "4420": "SHG - Bank Linkage Charges", "4510": "Group Level Allocation For Development od Members", "4520": "External Audit Fees",
+  };
+  const num = (v) => String(Math.round(Number(v || 0) * 100) / 100);
+  const show = (v) => (Math.abs(v) < 0.005 ? "" : num(v));
+
+  // current = entries from the From date to the To date, previous = everything before the From date
+  const build = (first) => {
+    const groups = {};
+    rows.filter((r) => String(r.code).charAt(0) === first).forEach((r) => {
+      const sign = first === "3" ? -1 : 1;
+      const cur = sign * (Number(r.closing) - Number(r.opening));
+      const prev = sign * Number(r.opening);
+      if (Math.abs(cur) < 0.005 && Math.abs(prev) < 0.005) return;
+      const gc = String(r.code).slice(0, 3) + "0";
+      (groups[gc] = groups[gc] || { code: gc, name: r.group || FALLBACK[gc] || "", items: [] }).items.push({ code: r.code, name: r.name, cur, prev });
+    });
+    const list = Object.values(groups).sort((a, b) => a.code.localeCompare(b.code));
+    return { list, cur: list.reduce((t, g) => t + g.items.reduce((s, i) => s + i.cur, 0), 0), prev: list.reduce((t, g) => t + g.items.reduce((s, i) => s + i.prev, 0), 0) };
+  };
+  const inc = build("3"), exp = build("4");
+  const excessExp = { cur: Math.max(exp.cur - inc.cur, 0), prev: Math.max(exp.prev - inc.prev, 0) };
+  const excessInc = { cur: Math.max(inc.cur - exp.cur, 0), prev: Math.max(inc.prev - exp.prev, 0) };
+  const incTotal = { cur: inc.cur + excessExp.cur, prev: inc.prev + excessExp.prev };
+  const expTotal = { cur: exp.cur + excessInc.cur, prev: exp.prev + excessInc.prev };
+
+  const td = { padding: "2px 6px", fontSize: "14px" };
+  const right = { ...td, textAlign: "right" };
+  const line = { borderTop: "1px solid #888" };
+  const section = (title) => (
+    <tr><td colSpan={4} style={{ ...td, textAlign: "center", fontWeight: "bold", paddingTop: "8px" }}>{title}</td></tr>
+  );
+  const groupRows = (g) => [
+    <tr key={g.code}><td style={{ ...td, textAlign: "center", fontWeight: "bold" }}>{g.code}</td><td style={{ ...td, fontWeight: "bold" }} colSpan={3}>{g.name}</td></tr>,
+    ...g.items.map((i) => (
+      <tr key={i.code}>
+        <td style={td}></td>
+        <td style={td}>{i.code} {i.name}</td>
+        <td style={right}>{show(i.cur)}</td>
+        <td style={right}>{show(i.prev)}</td>
+      </tr>
+    )),
+  ];
+  const excessRow = (label, v) =>
+    v.cur > 0.005 || v.prev > 0.005 ? (
+      <tr style={line}><td style={td}></td><td style={td}>{label}</td><td style={right}>{show(v.cur)}</td><td style={right}>{show(v.prev)}</td></tr>
+    ) : null;
+  const totalRow = (t) => (
+    <tr style={line}>
+      <td style={td}></td><td style={{ ...td, textAlign: "center", fontWeight: "bold" }}>Total</td>
+      <td style={right}>{num(t.cur)}</td><td style={right}>{num(t.prev)}</td>
+    </tr>
+  );
+
+  return (
+    <div className="cash-book-report" style={{ background: "#fff", color: "#000", fontFamily: "'Times New Roman', serif", padding: "10px" }}>
+      <div style={{ textAlign: "center", fontSize: "20px", fontWeight: "bold" }}>Income &amp; Expenditure Account From {fromLabel} To {toLabel}</div>
+      {vazhvathram && (
+        <div style={{ textAlign: "center", fontSize: "18px", fontWeight: "bold" }}>
+          Vazhvathram Code : {vazRecord?.vazhvathramCode || vazRecord?.code || ""} Name : {vazRecord?.vazhvathramName || vazhvathram}
+        </div>
+      )}
+      <div style={{ textAlign: "right", fontSize: "14px", margin: "4px 0" }}>Cluster : {clusterText}</div>
+      <table style={{ width: "100%", borderCollapse: "collapse", borderTop: "1px solid #888" }}>
+        <thead>
+          <tr style={{ borderBottom: "1px solid #888" }}>
+            <th style={{ ...td, textAlign: "center", width: "10%" }}>A/C.<br />Code</th>
+            <th style={{ ...td, textAlign: "center" }}>A/C.<br />Name</th>
+            <th style={{ ...td, textAlign: "center", width: "14%" }}>Current<br />Year<br />Upto<br />{toLabel}</th>
+            <th style={{ ...td, textAlign: "center", width: "14%" }}>Previous<br />Year<br />Upto<br />{prevLabel}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {section("Income")}
+          {inc.list.map(groupRows)}
+          {excessRow("Excess of Expenditure over Income", excessExp)}
+          {totalRow(incTotal)}
+          {section("Expenditure")}
+          {exp.list.map(groupRows)}
+          {excessRow("Excess of Income over Expenditure", excessInc)}
+          {totalRow(expTotal)}
+        </tbody>
+      </table>
+      <div style={{ display: "flex", justifyContent: "space-between", marginTop: "30px", fontSize: "14px" }}>
+        <div>President :<br /><br /><br />Treasurer :<br /><br /><br />Secretary :</div>
+        <div style={{ textAlign: "right" }}>Audit report Annex</div>
+      </div>
+    </div>
+  );
+};
 
 const ReportsMenu = ({ reportItems, setPage, openUploadImages }) => {
   const [menuScrollRef, saveMenuScroll] =
@@ -9786,7 +9888,7 @@ if (fromDate && toDate && fromDate > toDate) {
 }
       try {
         let rows=[]; let sourceLabel="";
-                if (financialReportSelection === "Trial Balance - FR06") {
+        if (financialReportSelection === "Trial Balance - FR06" || financialReportSelection === "Income & Expenditure - FR04") {
           const pad2 = (n) => String(n).padStart(2, "0");
           const toIso = (value, fallback) => {
             const d = parseFinancialDate(value);
@@ -9798,14 +9900,20 @@ if (fromDate && toDate && fromDate > toDate) {
           const q = new URLSearchParams({ level, cluster: selectedCluster || "", vazhvathram: selectedVazhvathram || "", from, to });
           const [tb, gls] = await Promise.all([apiRequest(`/trial-balance?${q.toString()}`), loadFinancialEndpoint("/general-ledgers")]);
           const nameOf = (code) => {
-            const byCode = gls.find((g) => String(g.glCode || "").trim() === code);
-            if (byCode && byCode.glName) return byCode.glName;
             const bySub = gls.find((g) => new RegExp(`${code}\\s*$`).test(String(g.subLedger || "").trim()));
-            return bySub ? String(bySub.subLedger).replace(new RegExp(`\\s*-?\\s*${code}\\s*$`), "").trim() : "";
+            if (bySub) return String(bySub.subLedger).replace(new RegExp(`\\s*-?\\s*${code}\\s*$`), "").trim();
+            const byCode = gls.find((g) => String(g.glCode || "").trim() === code);
+            return byCode && byCode.glName ? byCode.glName : "";
           };
-          const out = (Array.isArray(tb) ? tb : []).map((r) => ({ code: r.code, name: nameOf(r.code), opening: r.opening, closing: r.closing }));
+          const groupOf = (code) => {
+            const byCode = gls.find((g) => String(g.glCode || "").trim() === code);
+            return byCode && byCode.glName ? byCode.glName : "";
+          };
+          const out = (Array.isArray(tb) ? tb : []).map((r) => ({
+            code: r.code, name: nameOf(r.code), group: groupOf(String(r.code).slice(0, 3) + "0"), opening: r.opening, closing: r.closing,
+          }));
           setFinancialReportResults(out);
-          setFinancialReportStatus(`Trial Balance - FR06: ${out.length} account head${out.length === 1 ? "" : "s"} from receipts, payments and journals.`);
+          setFinancialReportStatus(`${financialReportSelection}: ${out.length} account head${out.length === 1 ? "" : "s"} from receipts, payments and journals.`);
           return;
         }
         
@@ -11263,7 +11371,29 @@ const selectedFinancialMember = memberRecords.find(
       />
     );
   }
-  
+      
+    if (financialReportSelection === "Income & Expenditure - FR04") {
+    const pad = (n) => String(n).padStart(2, "0");
+    const label = (d) => `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}`;
+    const fallbackFrom = parseFinancialDate(CURRENT_FINANCIAL_YEAR.apiStartDate);
+    const fallbackTo = parseFinancialDate(CURRENT_FINANCIAL_YEAR.apiEndDate);
+    const fromDate = parseFinancialDate(financialFromDate) || fallbackFrom;
+    const toDate = parseFinancialDate(financialToDate) || fallbackTo;
+    const dayBefore = new Date(fromDate.getFullYear(), fromDate.getMonth(), fromDate.getDate() - 1);
+    return (
+      <IncomeExpenditureView
+        rows={financialReportResults}
+        fromLabel={label(fromDate)}
+        toLabel={label(toDate)}
+        prevLabel={label(dayBefore)}
+        cluster={selectedCluster}
+        vazhvathram={selectedVazhvathram}
+        clusterRecords={clusterRecords}
+        vazhvathramRecords={vazhvathramRecords}
+      />
+    );
+  }
+      
   // RECEIPTS & PAYMENTS - FR03
   if (financialReportSelection === "Receipts & Payments - FR03") {
     const accountMap = new Map();
