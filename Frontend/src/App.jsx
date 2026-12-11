@@ -11049,7 +11049,12 @@ if (fromDate && toDate && fromDate > toDate) {
           setFinancialReportResults([
             { ledgers, title: history ? "Member Ledger - Previous Year" : `Member Ledger as on ${ledgerText(to)}` },
           ]);
-          setFinancialReportStatus(`${financialReportSelection}: ${ledgers.length} member${ledgers.length === 1 ? "" : "s"} loaded.`);
+          const chosenCodes = new Set(chosen.map((m) => String(m.memberCode || "").trim()));
+          const receiptCount = mr.filter((r) => chosenCodes.has(String(r.memberCode || "").trim())).length;
+          const paymentCount = mp.filter((r) => chosenCodes.has(String(r.memberCode || "").trim())).length;
+          setFinancialReportStatus(
+            `${financialReportSelection}: ${chosen.length} member(s) selected, ${receiptCount} receipt(s) and ${paymentCount} payment(s) found, period ${ledgerText(from)} to ${ledgerText(to)}.`
+          );
           return;
         }
         if (financialReportSelection === "Audit Front Page - FR11") {
