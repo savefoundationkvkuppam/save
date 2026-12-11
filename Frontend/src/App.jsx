@@ -5982,6 +5982,185 @@ const MasterListPage = ({ report }) => {
   if (message) return <p style={{ padding: "20px", fontFamily: "Arial, sans-serif" }}>{message}</p>;
   return <MasterListTable report={report} rows={rows} />;
 };
+
+// ---- MEMBER LEDGER (FR07, FR08, FR09) ----
+const ledgerNum = (v) => {
+  const n = Number(String(v ?? "").replace(/,/g, ""));
+  return Number.isFinite(n) ? n : 0;
+};
+const ledgerDate = (v) => {
+  const t = String(v ?? "").trim();
+  let m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  m = t.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
+  return m ? new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1])) : null;
+};
+const ledgerText = (d) =>
+  d ? `${String(d.getDate()).padStart(2, "0")}-${String(d.getMonth() + 1).padStart(2, "0")}-${d.getFullYear()}` : "";
+const LEDGER_LOANS = ["Livelihood Loan Support 1", "Livelihood Loan Support 2", "Housing Loan"];
+
+// mode "year"    : opening row on top, the year's rows from..to, then a Total row
+// mode "history" : every row before `from`, with a closing balance row after each financial year
+const buildMemberLedger = ({ members, receipts, payments, from, to, mode }) =>
+  members
+    .map((m) => {
+      const code = String(m.memberCode || "").trim();
+      const events = [];
+      receipts
+        .filter((r) => String(r.memberCode || "").trim() === code)
+        .forEach((r) => {
+          const d = ledgerDate(r.receiptDate);
+          if (!d) return;
+          const no = String(r.receiptNo ?? "").trim();
+          const splRaw = r.specialSavingsAmount !== undefined && r.specialSavingsAmount !== null && r.specialSavingsAmount !== ""
+            ? r.specialSavingsAmount : r.specialSavings;
+          events.push({
+            d, order: 1, vr: /^[A-Za-z]/.test(no) ? no : `R${no}`,
+            sav: ledgerNum(r.regularSavings), spl: ledgerNum(splRaw), showSpl: true,
+            loan: [0, 0, 0],
+            repaid: [ledgerNum(r.livelihoodLoanSupport1), ledgerNum(r.livelihoodLoanSupport2), ledgerNum(r.housingLoan)],
+            cost: [ledgerNum(r.serviceCost1), ledgerNum(r.serviceCost2), ledgerNum(r.housingServiceCost)],
+          });
+        });
+      payments
+        .filter((r) => String(r.memberCode || "").trim() === code)
+        .forEach((r) => {
+          const d = ledgerDate(r.voucherDate);
+          if (!d) return;
+          const no = String(r.voucherNo ?? "").trim();
+          const loan = [0, 0, 0];
+          const at = LEDGER_LOANS.indexOf(String(r.loanType || "").trim());
+          if (at >= 0) loan[at] = ledgerNum(r.loanAmount);
+          const e = {
+            d, order: 0, vr: /^[A-Za-z]/.test(no) ? no : `P${no}`,
+            sav: -ledgerNum(r.savings), spl: 0, showSpl: false, loan,
+            repaid: [0, 0, 0], cost: [0, 0, 0],
+          };
+          if (e.sav || loan.some((x) => x)) events.push(e);
+        });
+      events.sort((a, b) => a.d - b.d || a.order - b.order);
+
+      const bal = { sav: 0, spl: 0, out: [0, 0, 0] };
+      const apply = (e) => {
+        bal.sav += e.sav; bal.spl += e.spl;
+        for (let i = 0; i < 3; i += 1) bal.out[i] += e.loan[i] - e.repaid[i];
+      };
+      const obRow = (d) => ({
+        kind: "ob", vr: "O/B", dateText: ledgerText(d), sav: bal.sav, spl: bal.spl, showSpl: false,
+        loan: bal.out.map((x) => (x > 0 ? x : 0)), repaid: [0, 0, 0], cost: [0, 0, 0],
+      });
+      const rows = [];
+      let total = null;
+
+      if (mode === "history") {
+        // rows before the year starts; a closing balance (O/B, savings only) after each financial year that had entries;
+        // the last year has a Total row instead: the last O/B plus the rows after it
+        const before = events.filter((e) => e.d < from);
+        let fy = null;
+        let seg = { sav: 0, spl: 0, loan: [0, 0, 0], repaid: [0, 0, 0], cost: [0, 0, 0] };
+        before.forEach((e) => {
+          const y = e.d.getMonth() >= 3 ? e.d.getFullYear() : e.d.getFullYear() - 1;
+          if (fy !== null && y !== fy) {
+            const ob = obRow(new Date(fy + 1, 2, 31));
+            ob.loan = [0, 0, 0];
+            rows.push(ob);
+            seg = { sav: bal.sav, spl: bal.spl, loan: [0, 0, 0], repaid: [0, 0, 0], cost: [0, 0, 0] };
+          }
+          fy = y;
+          apply(e);
+          seg.sav += e.sav; seg.spl += e.spl;
+          for (let i = 0; i < 3; i += 1) { seg.loan[i] += e.loan[i]; seg.repaid[i] += e.repaid[i]; seg.cost[i] += e.cost[i]; }
+          rows.push({ kind: "tx", vr: e.vr, dateText: ledgerText(e.d), sav: e.sav, spl: e.spl, showSpl: e.showSpl, loan: e.loan, repaid: e.repaid, cost: e.cost });
+        });
+        if (rows.length) total = seg;
+      } else {
+        events.filter((e) => e.d < from).forEach(apply);
+        const opening = { sav: bal.sav, spl: bal.spl, out: [...bal.out] };
+        rows.push(obRow(from));
+        const inYear = events.filter((e) => e.d >= from && e.d <= to);
+        const sum = { sav: opening.sav, spl: opening.spl, loan: opening.out.map((x) => (x > 0 ? x : 0)), repaid: [0, 0, 0], cost: [0, 0, 0] };
+        inYear.forEach((e) => {
+          sum.sav += e.sav; sum.spl += e.spl;
+          for (let i = 0; i < 3; i += 1) { sum.loan[i] += e.loan[i]; sum.repaid[i] += e.repaid[i]; sum.cost[i] += e.cost[i]; }
+          rows.push({ kind: "tx", vr: e.vr, dateText: ledgerText(e.d), sav: e.sav, spl: e.spl, showSpl: e.showSpl, loan: e.loan, repaid: e.repaid, cost: e.cost });
+        });
+        total = sum;
+        if (!inYear.length && !opening.sav && !opening.spl && !opening.out.some((x) => x)) return null;
+      }
+      if (!rows.length) return null;
+      const joined = ledgerDate(m.dateOfJoining);
+      return {
+        code,
+        header: `Member : ${code} - ${m.memberName || ""}, Date Joined : ${joined ? ledgerText(joined) : m.dateOfJoining || ""}, Removed : N${mode === "history" ? "" : `, Locked : ${m.locked ? "Y" : "N"}`}`,
+        kalanjiam: `${m.vazhvathramCode || ""} - ${m.vazhvathramName || ""}`,
+        rows, total,
+      };
+    })
+    .filter(Boolean);
+
+const MemberLedgerView = ({ ledgers, title }) => {
+  const cell = { border: "1px solid #333", padding: "2px 4px", fontSize: "12px" };
+  const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+  const num = { ...cell, textAlign: "right" };
+  const shown = (n) => (n ? n : "");
+  if (!ledgers.length) return <p style={{ padding: "16px" }}>No ledger entries found for the selection.</p>;
+  const cells = (r, keyPrefix) => [
+    <td key={`${keyPrefix}s`} style={num}>{r.kind === "total" ? r.sav : r.showSpl || r.kind === "ob" ? r.sav : shown(r.sav)}</td>,
+    <td key={`${keyPrefix}p`} style={num}>{r.kind === "total" ? r.spl : r.showSpl ? r.spl : ""}</td>,
+    ...[0, 1, 2].flatMap((i) => [
+      <td key={`${keyPrefix}l${i}`} style={num}>{r.kind === "total" ? r.loan[i] : shown(r.loan[i])}</td>,
+      <td key={`${keyPrefix}r${i}`} style={num}>{r.kind === "total" ? r.repaid[i] : shown(r.repaid[i])}</td>,
+      <td key={`${keyPrefix}c${i}`} style={num}>{r.kind === "total" ? r.cost[i] : shown(r.cost[i])}</td>,
+    ]),
+  ];
+  return (
+    <div style={{ fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", padding: "8px", overflow: "auto" }}>
+      <table style={{ width: "100%", borderCollapse: "collapse" }}>
+        <thead>
+          <tr><th colSpan={14} style={{ ...head, fontSize: "14px" }}>{`Kalanjiam : ${ledgers[0].kalanjiam}`}</th></tr>
+          <tr><th colSpan={14} style={{ ...head, fontSize: "14px" }}>{title}</th></tr>
+          <tr>
+            <th rowSpan={2} style={head}>Sl. No.</th>
+            <th rowSpan={2} style={head}>Vr. No.</th>
+            <th rowSpan={2} style={head}>Voucher Date</th>
+            <th rowSpan={2} style={head}>Reg. Sav</th>
+            <th rowSpan={2} style={head}>Spl Sav</th>
+            <th colSpan={3} style={head}>Livelihood Loan Support 1</th>
+            <th colSpan={3} style={head}>Livelihood Loan Support 2</th>
+            <th colSpan={3} style={head}>Housing Loan</th>
+          </tr>
+          <tr>
+            {["Loan Amt", "Repaid", "Ser Cost", "Loan Amt", "Repaid", "Ser Cost", "Loan Amt", "Repaid", "Ser Cost"].map((h, i) => (
+              <th key={`h${i}`} style={head}>{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {ledgers.flatMap((l) => [
+            <tr key={`m-${l.code}`}><td colSpan={14} style={{ ...cell, textAlign: "center", fontWeight: "bold" }}>{l.header}</td></tr>,
+            ...l.rows.map((r, i) => (
+              <tr key={`${l.code}-${i}`}>
+                <td style={num}>{i + 1}</td>
+                <td style={{ ...num, color: r.kind === "ob" ? "#1a3c9e" : undefined }}>{r.vr}</td>
+                <td style={{ ...cell, textAlign: "center", color: r.kind === "ob" ? "#1a3c9e" : undefined }}>{r.dateText}</td>
+                {cells(r, `${l.code}-${i}`)}
+              </tr>
+            )),
+            ...(l.total
+              ? [
+                  <tr key={`t-${l.code}`}>
+                    <td colSpan={3} style={{ ...cell, textAlign: "center", fontWeight: "bold" }}>Total</td>
+                    {cells({ ...l.total, kind: "total" }, `${l.code}-t`)}
+                  </tr>,
+                ]
+              : []),
+          ])}
+        </tbody>
+      </table>
+    </div>
+  );
+};
+
 const ReportsMenu = ({ reportItems, setPage, openUploadImages }) => {
   const [menuScrollRef, saveMenuScroll] =
     usePersistentMenuScroll("reports");
@@ -10840,6 +11019,39 @@ if (fromDate && toDate && fromDate > toDate) {
 }
       try {
         let rows=[]; let sourceLabel="";
+                if (
+          financialReportSelection === "Member Ledger - FR07" ||
+          financialReportSelection === "Member Ledger (All Heads) - Previous Year - FR08" ||
+          financialReportSelection === "Member Ledger (All Heads) - FR09"
+        ) {
+          const from = parseFinancialDate(financialFromDate) || parseFinancialDate(CURRENT_FINANCIAL_YEAR.apiStartDate);
+          const to = parseFinancialDate(financialToDate) || parseFinancialDate(CURRENT_FINANCIAL_YEAR.apiEndDate);
+          const same = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
+          const [mr, mp, allMembers] = await Promise.all([
+            loadFinancialEndpoint("/member-receipts"),
+            loadFinancialEndpoint("/member-payments"),
+            loadFinancialEndpoint("/members"),
+          ]);
+          let chosen = [];
+          if (financialMember) chosen = allMembers.filter((m) => same(m.memberCode, financialMember));
+          else if (selectedVazhvathram) {
+            chosen = allMembers.filter(
+              (m) => same(m.vazhvathramName, selectedVazhvathram) && (!selectedCluster || same(m.clusterName, selectedCluster))
+            );
+          }
+          if (!chosen.length) {
+            setFinancialReportStatus("Select a Member, or a Cluster and Vazhvathram, first.");
+            return;
+          }
+          chosen.sort((a, b) => String(a.memberCode).localeCompare(String(b.memberCode), undefined, { numeric: true }));
+          const history = financialReportSelection === "Member Ledger (All Heads) - Previous Year - FR08";
+          const ledgers = buildMemberLedger({ members: chosen, receipts: mr, payments: mp, from, to, mode: history ? "history" : "year" });
+          setFinancialReportResults([
+            { ledgers, title: history ? "Member Ledger - Previous Year" : `Member Ledger as on ${ledgerText(to)}` },
+          ]);
+          setFinancialReportStatus(`${financialReportSelection}: ${ledgers.length} member${ledgers.length === 1 ? "" : "s"} loaded.`);
+          return;
+        }
         if (financialReportSelection === "Audit Front Page - FR11") {
           const pad2 = (n) => String(n).padStart(2, "0");
           const toIso = (value, fallback) => {
@@ -12388,7 +12600,19 @@ const selectedFinancialMember = memberRecords.find(
         vazhvathramRecords={vazhvathramRecords}
       />
     );
-  }   
+  }
+        if (
+    financialReportSelection === "Member Ledger - FR07" ||
+    financialReportSelection === "Member Ledger (All Heads) - Previous Year - FR08" ||
+    financialReportSelection === "Member Ledger (All Heads) - FR09"
+  ) {
+    return (
+      <MemberLedgerView
+        ledgers={financialReportResults[0]?.ledgers || []}
+        title={financialReportResults[0]?.title || ""}
+      />
+    );
+  }
       
   if (financialReportSelection === "Audit Front Page - FR11") {
     const pad = (n) => String(n).padStart(2, "0");
