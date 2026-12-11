@@ -5381,7 +5381,7 @@ const MASTER_LAYOUTS = {
         return {
           ...m,
           clusterCode: clusterCode[normText(m.clusterName)] || "",
-                    status: defunctGroups.has(normText(m.vazhvathramName)) || defunctGroups.has(normText(m.vazhvathramCode)) ? "Defunct" : "Regular",
+                    status: defunctGroups.has(normText(m.vazhvathramName)) || defunctGroups.has(normText(m.vazhvathramCode)) ? "Defunct" : "Active",
           uid: "",
           lockedText: m.locked ? "Y" : "N",
           age: born > 0 ? financialStartYear() - born : "",
@@ -5414,13 +5414,9 @@ MASTER_LAYOUTS["MA 07 - Active Member Details"] = {
   title: "Active Member's Details",
   columns: MASTER_LAYOUTS["MA 06 - Member Details"].columns
     .map((c) => (c.label === "Aadhar ID No." ? { ...c, label: "Adhar Id No." } : c))
-    .concat([{ label: "Active /Non Active Status", keys: ["activeStatus"] }]),
+    .concat([{ label: "Active /Non Active Status", keys: ["status"] }]),
   subtitle: (rows) => [`Total Number of Members : ${rows.length}`],
-      build: (data) =>
-    MASTER_LAYOUTS["MA 06 - Member Details"]
-      .build(data)
-      .map((m) => ({ ...m, activeStatus: m.status === "Defunct" ? "Defunct" : "Active" })),
-};
+      build: (data) => MASTER_LAYOUTS["MA 06 - Member Details"].build(data),
 
 // Finds the layout by the exact menu name, or by the report number (for example "MA 07") if the spelling differs.
 const findLayout = (report) =>
@@ -5849,6 +5845,17 @@ MASTER_LAYOUTS["MA 21 - Removed Vazhvathram Details"] = {
       .filter((v) => v.removedDate)
       .map((v) => ({ ...v, clusterCode: clusterCode[normText(v.clusterName)] || "" }));
   },
+};
+
+// MA 22 - Removed Member Details (same columns as MA 07, only members marked as removed)
+MASTER_LAYOUTS["MA 22 - Removed Member Details"] = {
+  ...MASTER_LAYOUTS["MA 07 - Active Member Details"],
+  title: "Removed Member Details",
+  subtitle: (rows) => [`Total Number of Members : ${rows.length}`],
+  build: (data) =>
+    MASTER_LAYOUTS["MA 07 - Active Member Details"]
+      .build(data)
+      .filter((m) => m.removed || m.removedDate),
 };
 
 // MA 23 - Locked Member Details (members whose Locked flag is on)
