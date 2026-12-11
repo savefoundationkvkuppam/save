@@ -5754,6 +5754,26 @@ MASTER_LAYOUTS["MA 17 - Panchayat Union Details"] = {
     ["001007", "KALLAVI"],
   ].map(([unionCode, unionName]) => ({ id: unionCode, unionCode, unionName })),
 };
+
+// MA 18 - Panchayat Details (from the Panchayat table)
+MASTER_LAYOUTS["MA 18 - Panchayat Details"] = {
+  endpoint: "/panchayats",
+  sortBy: "code",
+  columns: [
+    { label: "Panchayat Union Name", keys: ["unionShown"] },
+    { label: "Panchayat / Ward", keys: ["panchayatWard"] },
+    { label: "Code", keys: ["code"] },
+    { label: "Name", keys: ["name"] },
+  ],
+  build: ({ main }) => {
+    const list = [...main].sort((a, b) => String(a.code).localeCompare(String(b.code), undefined, { numeric: true }));
+    // the union name is shown only when it changes from the row above, as in the old report
+    return list.map((p, i) => ({
+      ...p,
+      unionShown: i > 0 && normText(list[i - 1].panchayatUnionName) === normText(p.panchayatUnionName) ? "" : p.panchayatUnionName,
+    }));
+  },
+};
 const MasterListTable = ({ report, rows }) => {
   const layout = findLayout(report);
   const size = layout && layout.compact ? "12px" : "13px";
