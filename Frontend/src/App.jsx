@@ -5423,6 +5423,7 @@ MASTER_LAYOUTS["MA 07 - Active Member Details"] = {
 const findLayout = (report) =>
   MASTER_LAYOUTS[String(report)] ||
   MASTER_LAYOUTS[Object.keys(MASTER_LAYOUTS).find((k) => k.slice(0, 5) === String(report).slice(0, 5))];
+
 // MA 08 - Member Address
 MASTER_LAYOUTS["MA 08 - Member Address"] = {
   sources: {
@@ -5430,6 +5431,8 @@ MASTER_LAYOUTS["MA 08 - Member Address"] = {
     vaz: "/vazhvathrams",
     clusters: "/clusters",
     villages: "/villages",
+    panchayats: "/panchayats",
+    unions: "/panchayat-unions",
   },
   sortBy: "memberCode",
   columns: [
@@ -5448,7 +5451,7 @@ MASTER_LAYOUTS["MA 08 - Member Address"] = {
     { label: "State", keys: ["state"] },
   ],
   subtitle: (rows) => ["Member Address", `Total Number of Members : ${rows.length}`],
-  build: ({ main, vaz, clusters, villages }) => {
+  build: ({ main, vaz, clusters, villages, panchayats, unions }) => {
     const clusterCode = {};
     clusters.forEach((c) => { clusterCode[normText(c.clusterName)] = c.clusterCode; });
     const groupVillage = {};
@@ -5458,22 +5461,29 @@ MASTER_LAYOUTS["MA 08 - Member Address"] = {
     });
     const villageInfo = {};
     villages.forEach((v) => { villageInfo[normText(v.name)] = v; });
+    const panchayatInfo = {};
+    panchayats.forEach((p) => { panchayatInfo[normText(p.name)] = p; });
+    const unionInfo = {};
+    unions.forEach((u) => { unionInfo[normText(u.panchayatUnionName)] = u; });
     return main.map((m) => {
-      const village = m.villageName || groupVillage[normText(m.vazhvathramCode)] || groupVillage[normText(m.vazhvathramName)] || "";
-      const info = villageInfo[normText(village)] || {};
+      const village = groupVillage[normText(m.vazhvathramCode)] || groupVillage[normText(m.vazhvathramName)] || "";
+      const panchayat = (villageInfo[normText(village)] || {}).panchayatName || "";
+      const unionName = (panchayatInfo[normText(panchayat)] || {}).panchayatUnionName || "";
+      const union = unionInfo[normText(unionName)] || {};
       return {
         ...m,
         clusterCode: clusterCode[normText(m.clusterName)] || "",
         village,
-        panchayat: info.panchayatName || "",
-        panchayatUnion: info.panchayatUnion || info.panchayatUnionName || info.unionName || "",
-        taluk: info.taluk || info.talukName || "",
-        district: info.district || info.districtName || "",
-        state: info.state || info.stateName || "",
+        panchayat,
+        panchayatUnion: unionName,
+        taluk: union.talukName || "",
+        district: union.districtName || "",
+        state: "",
       };
     });
   },
 };
+
 // MA 09 - Cluster EC Leaders (members whose designation is a Cluster one, for example "Cluster-ECM")
 MASTER_LAYOUTS["MA 09 - Cluster EC Leaders"] = {
   title: "Member Details",
@@ -5492,7 +5502,7 @@ MASTER_LAYOUTS["MA 09 - Cluster EC Leaders"] = {
     { label: "Marital Status", keys: ["maritalStatus"] },
     { label: "Husband Name", keys: ["husbandFatherName"] },
     { label: "Desig", keys: ["designation"] },
-    { label: "Desig. Date", keys: ["designationDate", "desigDate", "designationFromDate"] },
+    { label: "date", keys: ["designationDate", "desigDate", "designationFromDate"] },
     { label: "Mobile No.", keys: ["mobileNumber"] },
     { label: "Ration Card No.", keys: ["rationCardNo"] },
     { label: "Voter ID No.", keys: ["voterId"] },
@@ -5511,7 +5521,7 @@ MASTER_LAYOUTS["MA 11 - Iyyakam Leaders"] = {
   build: (data) =>
     MASTER_LAYOUTS["MA 06 - Member Details"]
       .build(data)
-      .filter((m) => /iy+akk?am/.test(normText(m.designation))),
+      .filter((m) => /[il]y+akk?am/.test(normText(m.designation))),
 };
 
 // MA 12 - Bank Details (fixed list of banks)
@@ -5640,7 +5650,7 @@ MASTER_LAYOUTS["MA 15 - Age wise Group Details"] = {
 MASTER_LAYOUTS["MA 16 - Leadership Details"] = {
   sources: { members: "/members", clusters: "/clusters" },
   build: ({ members, clusters }) => {
-    const order = { president: 1, secretary: 2, treasurer: 3 };
+    const order = { leader: 1, president: 1, secretary: 2, treasurer: 3 };
     const leaderRank = (m) => {
       const d = normText(m.designation);
       return Object.keys(order).find((k) => d.startsWith(k));
@@ -5672,7 +5682,7 @@ MASTER_LAYOUTS["MA 16 - Leadership Details"] = {
           .map((m) => ({
             ...m,
             joinText: show(m.dateOfJoining),
-            desigText: show(m.designationDate || m.desigDate || m.designationFromDate),
+            desigText: show(m.date),
             ageText: Number(m.yearOfBirth) > 0 ? m.yearOfBirth : financialStartYear(),
           })),
       }));
@@ -5704,7 +5714,7 @@ MASTER_LAYOUTS["MA 16 - Leadership Details"] = {
             <td style={{ ...cell, textAlign: "center" }}>{m.joinText}</td>
             <td style={{ ...cell, textAlign: "center" }}>{m.desigText}</td>
             <td style={cell}>{m.husbandFatherName}</td>
-            <td style={{ ...cell, textAlign: "center" }}>{m.designation}</td>
+            <td style={{ ...cell, textAlign: "center" }}>{normText(m.designation) === "leader" ? "President" : m.designation}</td>
           </tr>
         );
       });
