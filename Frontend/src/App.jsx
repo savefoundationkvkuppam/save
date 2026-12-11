@@ -5381,7 +5381,7 @@ const MASTER_LAYOUTS = {
         return {
           ...m,
           clusterCode: clusterCode[normText(m.clusterName)] || "",
-          status: defunctGroups.has(normText(m.vazhvathramName)) || defunctGroups.has(normText(m.vazhvathramCode)) ? "Defunct" : "Active",
+                    status: defunctGroups.has(normText(m.vazhvathramName)) || defunctGroups.has(normText(m.vazhvathramCode)) ? "Defunct" : "Regular",
           uid: "",
           lockedText: m.locked ? "Y" : "N",
           age: born > 0 ? financialStartYear() - born : "",
@@ -5414,9 +5414,12 @@ MASTER_LAYOUTS["MA 07 - Active Member Details"] = {
   title: "Active Member's Details",
   columns: MASTER_LAYOUTS["MA 06 - Member Details"].columns
     .map((c) => (c.label === "Aadhar ID No." ? { ...c, label: "Adhar Id No." } : c))
-    .concat([{ label: "Active /Non Active Status", keys: ["status"] }]),
+    .concat([{ label: "Active /Non Active Status", keys: ["activeStatus"] }]),
   subtitle: (rows) => [`Total Number of Members : ${rows.length}`],
-    build: (data) => MASTER_LAYOUTS["MA 06 - Member Details"].build(data),
+      build: (data) =>
+    MASTER_LAYOUTS["MA 06 - Member Details"]
+      .build(data)
+      .map((m) => ({ ...m, activeStatus: m.status === "Defunct" ? "Defunct" : "Active" })),
 };
 
 // Finds the layout by the exact menu name, or by the report number (for example "MA 07") if the spelling differs.
@@ -5774,6 +5777,101 @@ MASTER_LAYOUTS["MA 18 - Panchayat Details"] = {
     }));
   },
 };
+
+// MA 19 - Village Details (from the Village and Panchayat tables)
+MASTER_LAYOUTS["MA 19 - Village Details"] = {
+  sources: { main: "/villages", panchayats: "/panchayats" },
+  keepOrder: true,
+  columns: [
+    { label: "Panchayat / Ward", keys: ["wardType"] },
+    { label: "Panchayat / Ward Name", keys: ["panchayatShown"] },
+    { label: "Village / Slum", keys: ["villageSlum"] },
+    { label: "Village Code", keys: ["code"] },
+    { label: "Village Name", keys: ["name"] },
+    { label: "Pincode", keys: ["pinCode"] },
+  ],
+  build: ({ main, panchayats }) => {
+    const info = {};
+    panchayats.forEach((p) => { info[normText(p.name)] = p; });
+    const byCode = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true });
+    const list = main
+      .map((v) => {
+        const p = info[normText(v.panchayatName)] || {};
+        return { ...v, panchayatCode: p.code || "", wardType: p.panchayatWard || "Panchayat" };
+      })
+      .sort((a, b) => byCode(a.panchayatCode || "~", b.panchayatCode || "~") || byCode(a.code, b.code));
+    // the panchayat name is shown only when it changes from the row above, as in the old report
+    return list.map((v, i) => ({
+      ...v,
+      panchayatShown: i > 0 && normText(list[i - 1].panchayatName) === normText(v.panchayatName) ? "" : v.panchayatName,
+    }));
+  },
+};
+
+// MA 20 - Removed Cluster Details (clusters marked as removed)
+MASTER_LAYOUTS["MA 20 - Removed Cluster Details"] = {
+  endpoint: "/clusters",
+  sortBy: "clusterCode",
+  columns: [
+    { label: "Cluster Code", keys: ["clusterCode"] },
+    { label: "Cluster Name", keys: ["clusterName"] },
+    { label: "Formation Date", keys: ["formationDate"] },
+    { label: "Removed Date", keys: ["removedDate", "withdrawDate"] },
+    { label: "Reason", keys: ["reason", "removedReason"] },
+  ],
+  build: ({ main }) =>
+    main.filter((c) => String(c.withdraw || "").toUpperCase() === "Y" || c.removedDate || c.withdrawDate),
+};
+
+// MA 21 - Removed Vazhvathram Details (groups that have a removed date)
+MASTER_LAYOUTS["MA 21 - Removed Vazhvathram Details"] = {
+  sources: { main: "/vazhvathrams", clusters: "/clusters" },
+  sortBy: "vazhvathramCode",
+  compact: true,
+  columns: [
+    { label: "Sl No", serial: true },
+    { label: "Clu Code", keys: ["clusterCode"] },
+    { label: "Cluster Name", keys: ["clusterName"] },
+    { label: "Vazhvathram Code", keys: ["vazhvathramCode"] },
+    { label: "Vazhvathram Name", keys: ["vazhvathramName"] },
+    { label: "Village Name", keys: ["villageName"] },
+    { label: "Formation Date", keys: ["formationDate"] },
+    { label: "Quality Checked Date", keys: ["qualityCheckedDate"] },
+    { label: "Meeting Type", keys: ["meetingType"] },
+    { label: "Removed Date", keys: ["removedDate"] },
+    { label: "Reason", keys: ["removedReason", "reason"] },
+  ],
+  subtitle: (rows) => [`Total Number of Groups : ${rows.length}`],
+  build: ({ main, clusters }) => {
+    const clusterCode = {};
+    clusters.forEach((c) => { clusterCode[normText(c.clusterName)] = c.clusterCode; });
+    return main
+      .filter((v) => v.removedDate)
+      .map((v) => ({ ...v, clusterCode: clusterCode[normText(v.clusterName)] || "" }));
+  },
+};
+
+// MA 23 - Locked Member Details (members whose Locked flag is on)
+MASTER_LAYOUTS["MA 23 - Locked Member Details"] = {
+  sources: MASTER_LAYOUTS["MA 06 - Member Details"].sources,
+  sortBy: "memberCode",
+  columns: [
+    { label: "Sl. No.", serial: true },
+    { label: "Vazhvathram Code", keys: ["vazhvathramCode"] },
+    { label: "Vazhvathram Name", keys: ["vazhvathramName"] },
+    { label: "Member Code", keys: ["memberCode"] },
+    { label: "Member Name", keys: ["memberName"] },
+    { label: "Age", keys: ["age"] },
+    { label: "Joined Date", keys: ["dateOfJoining"] },
+    { label: "Marital Status", keys: ["maritalStatus"] },
+    { label: "Husband Name", keys: ["husbandFatherName"] },
+    { label: "Desig", keys: ["designation"] },
+    { label: "Locked Date", keys: ["lockedDate"] },
+    { label: "Reason", keys: ["lockedReason"] },
+  ],
+  build: (data) => MASTER_LAYOUTS["MA 06 - Member Details"].build(data).filter((m) => m.locked),
+};
+
 const MasterListTable = ({ report, rows }) => {
   const layout = findLayout(report);
   const size = layout && layout.compact ? "12px" : "13px";
