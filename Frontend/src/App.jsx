@@ -5416,7 +5416,8 @@ MASTER_LAYOUTS["MA 07 - Active Member Details"] = {
     .map((c) => (c.label === "Aadhar ID No." ? { ...c, label: "Adhar Id No." } : c))
     .concat([{ label: "Active /Non Active Status", keys: ["status"] }]),
   subtitle: (rows) => [`Total Number of Members : ${rows.length}`],
-      build: (data) => MASTER_LAYOUTS["MA 06 - Member Details"].build(data),
+      build: (data) => MASTER_LAYOUTS["MA 06 - Member Details"].build(data).filter((m) => !m.locked),
+};
 
 // Finds the layout by the exact menu name, or by the report number (for example "MA 07") if the spelling differs.
 const findLayout = (report) =>
