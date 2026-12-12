@@ -6161,6 +6161,35 @@ const MemberLedgerView = ({ ledgers, title, emptyText }) => {
   );
 };
 
+// ---- CASH BOOK: other income heads (shown under A/C No. / Amount) ----
+const CASH_OTHER_HEADS = [
+  ["subsEntFee", "3311"], ["donation", "3321"], ["jothiFund", "1321"], ["riskFund", "1421"], ["drrFund", "1422"],
+  ["specifiedProgFund", "1431"], ["memberLife", "1311"], ["spouseLife", "1312"], ["livestock", "1313"],
+  ["health", "1314"], ["pension", "1315"], ["endowment", "1316"], ["crop", "1317"],
+  ["tataAiaMember", "1318"], ["tataAiaSpouse", "1319"], ["lifeMember", "Life Member"], ["lifeSpouse", "Life Spouse"],
+  ["mutualHealth", "1373"], ["mutualLivestock", "1374"], ["mutualCrop", "1375"],
+  ["funeral", "1376"], ["admin", "1377"], ["nalam", "1361"],
+];
+const cashNum = (v) => Number(String(v ?? "").replace(/,/g, "")) || 0;
+// the other heads of one receipt, as [account code, amount] pairs
+const cashOtherHeads = (r) => {
+  if (r.transactionType === "Member Receipt") {
+    return CASH_OTHER_HEADS.filter(([field]) => cashNum(r[field]) !== 0).map(([field, code]) => [code, cashNum(r[field])]);
+  }
+  const amount = cashNum(r.amount) || cashNum(r.accountAmount);
+  return amount ? [[r.accountNo || "", amount]] : [];
+};
+// the whole receipt: savings, loans and every other head
+const cashReceiptTotal = (r) => {
+  if (r.transactionType === "Member Receipt") {
+    const core = ["regularSavings", "bulletSavings", "specialSavingsAmount", "specialSavingsMoreAmount", "livelihoodLoanSupport1",
+      "serviceCost1", "livelihoodLoanSupport2", "serviceCost2", "housingLoan", "housingServiceCost"]
+      .reduce((sum, f) => sum + cashNum(r[f]), 0);
+    return core + cashOtherHeads(r).reduce((sum, h) => sum + h[1], 0);
+  }
+  return cashOtherHeads(r).reduce((sum, h) => sum + h[1], 0);
+};
+
 const ReportsMenu = ({ reportItems, setPage, openUploadImages }) => {
   const [menuScrollRef, saveMenuScroll] =
     usePersistentMenuScroll("reports");
@@ -13021,8 +13050,12 @@ const totalReceiptsAmount = totalAmount(receipts);
 
 const totalPaymentsAmount = totalAmount(payments);
     
-const closingCash =
-  totalReceiptsAmount - totalPaymentsAmount;
+const allReceiptsTotal = receipts.reduce((sum, r) => sum + cashReceiptTotal(r), 0);
+const otherHeadTotal = (slot) =>
+  receipts.reduce((sum, r) => sum + cashOtherHeads(r).reduce((s, h, i) => s + (i % 2 === slot ? h[1] : 0), 0), 0);
+const amount1Total = otherHeadTotal(0);
+const amount2Total = otherHeadTotal(1);
+const closingCash = openingBalance + allReceiptsTotal - totalPaymentsAmount;
 
 /* =========================================================
    CASH BOOK HEADER INFORMATION
@@ -13096,9 +13129,9 @@ const reportVazhvathramName =
   selectedVazhvathram ||
   "";
 const reportMeetingDate =
-  selectedReportVazhvathramRecord?.meetingDate ||
-  financialToDate ||
-  "";
+  /\d{1,2}[-/]\d{1,2}[-/]\d{4}|\d{4}-\d{2}-\d{2}/.test(String(selectedReportVazhvathramRecord?.meetingDate || ""))
+    ? selectedReportVazhvathramRecord.meetingDate
+    : financialToDate || "";
 
 const reportClusterCode =
   selectedReportClusterRecord?.clusterCode ||
@@ -13403,148 +13436,57 @@ return (
       </span>
     </td>
   </tr>
-
-  {receipts.map((r, index) => (
+                      {receipts.flatMap((r, index) => {
+            const heads = cashOtherHeads(r);
+            const headCells = (pair, key) => [
+              <td key={`${key}a`}>{pair[0] ? pair[0][0] : ""}</td>,
+              <td key={`${key}b`}>{pair[0] ? pair[0][1] : ""}</td>,
+              <td key={`${key}c`}>{pair[1] ? pair[1][0] : ""}</td>,
+              <td key={`${key}d`}>{pair[1] ? pair[1][1] : ""}</td>,
+            ];
+            const lines = [
               <tr key={r.id ?? `receipt-${index}`}>
-  <td>{getMemberName(r)}</td>
-
-  <td>{getReceiptNo(r)}</td>
-
-  <td>{getDate(r)}</td>
-
-  {/* Savings */}
-  <td>
-    {getValue(r, [
-      "regularSavings",
-      "regularSaving",
-      "regSavings",
-    ])}
-  </td>
-
-  <td>
-    {getValue(r, [
-      "specialSavingsAmount",
-    ])}
-  </td>
-
-  <td>
-    {getValue(r, [
-      "specialSavingsMoreAmount",
-    ])}
-  </td>
-
-  {/* Livelihood Loan Support 1 */}
-  <td>
-    {getValue(r, [
-      "livelihoodLoanSupport1",
-      "livelihoodSupport1",
-      "livelihood1",
-      "loanSupport1",
-    ])}
-  </td>
-
-  <td>
-    {getValue(r, [
-      "serviceCost1",
-    ])}
-  </td>
-
-  {/* Livelihood Loan Support 2 */}
-  <td>
-    {getValue(r, [
-      "livelihoodLoanSupport2",
-      "livelihoodSupport2",
-      "livelihood2",
-      "loanSupport2",
-    ])}
-  </td>
-   <td>
-  {getValue(r, [
-    "serviceCost2",
-  ])}
-</td>
-
-<td>
-  {getValue(r, [
-    "accountNo",
-  ])}
-</td>
-
-<td>
-  {getValue(r, [
-    "amount",
-    "accountAmount",
-  ])}
-</td>
-     <td>
-     </td>
-
-     <td>
-     </td>
-
-<td>
-  {Number(getAmount(r) || 0) +
-    Number(getValue(r, ["donation"]) || 0)}
-</td>
- 
-</tr>
-            ))}
-            <tr>
-  <td
-    colSpan="3"
-    style={{
-      fontWeight: "bold",
-      textAlign: "right",
-    }}
-  >
-    Total
-  </td>
-
-  <td style={{ fontWeight: "bold" }}>
-    {regularSavingsTotal}
-  </td>
-
-  <td style={{ fontWeight: "bold" }}>
-    {specialSavingsTotal}
-  </td>
-
-  <td style={{ fontWeight: "bold" }}>
-    {prepaidMoreTotal}
-  </td>
-
-  <td style={{ fontWeight: "bold" }}>
-    {livelihoodSupport1Total}
-  </td>
-
-  <td style={{ fontWeight: "bold" }}>
-    {serviceCost1Total}
-  </td>
-
-  <td style={{ fontWeight: "bold" }}>
-    {livelihoodSupport2Total}
-  </td>
-
-  <td style={{ fontWeight: "bold" }}>
-    {serviceCost2Total}
-  </td>
-
-  <td></td>
-
-  <td style={{ fontWeight: "bold" }}>
-    {accountAmount1Total}
-  </td>
-
-  <td></td>
-
-  <td style={{ fontWeight: "bold" }}>
-    {accountAmount2Total}
-  </td>
-
-  <td style={{ fontWeight: "bold" }}>
-    {totalPaymentsAmount}
-  </td>
-</tr>
-            
+                <td>{getMemberName(r)}</td>
+                <td>{getReceiptNo(r)}</td>
+                <td>{getDate(r)}</td>
+                <td>{getValue(r, ["regularSavings", "regularSaving", "regSavings"])}</td>
+                <td>{getValue(r, ["specialSavingsAmount"])}</td>
+                <td>{getValue(r, ["specialSavingsMoreAmount"])}</td>
+                <td>{getValue(r, ["livelihoodLoanSupport1", "livelihoodSupport1", "livelihood1", "loanSupport1"])}</td>
+                <td>{getValue(r, ["serviceCost1"])}</td>
+                <td>{getValue(r, ["livelihoodLoanSupport2", "livelihoodSupport2", "livelihood2", "loanSupport2"])}</td>
+                <td>{getValue(r, ["serviceCost2"])}</td>
+                {headCells(heads.slice(0, 2), "h")}
+                <td>{cashReceiptTotal(r)}</td>
+              </tr>,
+            ];
+            // a receipt with more than two other heads continues on extra lines, two heads per line
+            for (let k = 2; k < heads.length; k += 2) {
+              lines.push(
+                <tr key={`${r.id ?? index}-more-${k}`}>
+                  <td colSpan="10"></td>
+                  {headCells(heads.slice(k, k + 2), `m${k}`)}
+                  <td></td>
+                </tr>
+              );
+            }
+            return lines;
+          })}
+          <tr>
+            <td colSpan="3" style={{ fontWeight: "bold", textAlign: "right" }}>Total</td>
+            <td style={{ fontWeight: "bold" }}>{regularSavingsTotal}</td>
+            <td style={{ fontWeight: "bold" }}>{specialSavingsTotal}</td>
+            <td style={{ fontWeight: "bold" }}>{prepaidMoreTotal}</td>
+            <td style={{ fontWeight: "bold" }}>{livelihoodSupport1Total}</td>
+            <td style={{ fontWeight: "bold" }}>{serviceCost1Total}</td>
+            <td style={{ fontWeight: "bold" }}>{livelihoodSupport2Total}</td>
+            <td style={{ fontWeight: "bold" }}>{serviceCost2Total}</td>
+            <td></td>
+            <td style={{ fontWeight: "bold" }}>{amount1Total}</td>
+            <td></td>
+            <td style={{ fontWeight: "bold" }}>{amount2Total}</td>
+            <td style={{ fontWeight: "bold" }}>{allReceiptsTotal}</td>
+          </tr>  
           </tbody>
         </table>
 
@@ -13686,7 +13628,7 @@ return (
   Total (
   {transactionLockStatus?.locked ? "Locked" : "Not Locked"})
   <span style={{ float: "right" }}>
-    {closingCash}
+    {totalPaymentsAmount + closingCash}
   </span>
 </div>  
 <div
