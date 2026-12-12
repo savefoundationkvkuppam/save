@@ -6098,12 +6098,12 @@ const buildMemberLedger = ({ members, receipts, payments, from, to, mode }) =>
     })
     .filter(Boolean);
 
-const MemberLedgerView = ({ ledgers, title }) => {
+const MemberLedgerView = ({ ledgers, title, emptyText }) => {
   const cell = { border: "1px solid #333", padding: "2px 4px", fontSize: "12px" };
   const head = { ...cell, textAlign: "center", fontWeight: "bold" };
   const num = { ...cell, textAlign: "right" };
   const shown = (n) => (n ? n : "");
-  if (!ledgers.length) return <p style={{ padding: "16px" }}>No ledger entries found for the selection.</p>;
+    if (!ledgers.length) return <p style={{ padding: "16px" }}>{emptyText || "No ledger entries found for the selection."}</p>;
   const cells = (r, keyPrefix) => [
     <td key={`${keyPrefix}s`} style={num}>{r.kind === "total" ? r.sav : r.showSpl || r.kind === "ob" ? r.sav : shown(r.sav)}</td>,
     <td key={`${keyPrefix}p`} style={num}>{r.kind === "total" ? r.spl : r.showSpl ? r.spl : ""}</td>,
@@ -12615,6 +12615,7 @@ const selectedFinancialMember = memberRecords.find(
       <MemberLedgerView
         ledgers={financialReportResults[0]?.ledgers || []}
         title={financialReportResults[0]?.title || ""}
+        emptyText={financialReportStatus}
       />
     );
   }
