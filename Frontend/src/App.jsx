@@ -11616,7 +11616,7 @@ sourceLabel =
   // ---- Expand every voucher into one row per A/C head --------------------
   // Any part of the voucher total that is not classified goes to
   // "Unclassified" so the report total always equals the voucher totals.
-  const expand = (record, type, lines, dateKey) => {
+    const expand = (record, type, lines, dateKey) => {
     const out = [];
     let used = 0;
     lines.forEach(({ name, code, amount }) => {
@@ -11684,7 +11684,7 @@ sourceLabel =
     ];
   };
 
-  const otherReceiptLines = (r) => {
+    const otherReceiptLines = (r) => {
     let list = r.subLedgerLines;
     if (typeof list === "string") {
       try { list = JSON.parse(list || "[]"); } catch { list = []; }
@@ -11694,6 +11694,7 @@ sourceLabel =
       amount: l.amount,
     }));
     return lines.length ? lines : [{ ...splitCodeName(r.subLedger), amount: r.amount }];
+  };
 
   const otherPaymentLines = (r) => {
     const lines = [];
