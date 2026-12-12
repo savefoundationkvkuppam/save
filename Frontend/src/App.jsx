@@ -6190,6 +6190,39 @@ const cashReceiptTotal = (r) => {
   return cashOtherHeads(r).reduce((sum, h) => sum + h[1], 0);
 };
 
+// ---- CASH BOOK: Payments lines and member labels (like the old report) ----
+const cashMemberLabel = (r, fallback) =>
+  r.memberCode && r.memberName ? `${String(r.memberCode).trim().slice(-2)}-${r.memberName}` : fallback;
+// "Travel Expense - 4411"  ->  "4411 - Travel Expense"
+const cashCodeFirst = (text) => {
+  const t = String(text || "").trim();
+  const m = t.match(/^(.*?)\s*-\s*(\d{4})$/);
+  return m ? `${m[2]} - ${m[1].trim()}` : t;
+};
+const CASH_LOAN_CODES = { "Livelihood Loan Support 1": "2211", "Livelihood Loan Support 2": "2212" };
+// the Payments lines of one payment: an Other Payment gives one line for each sub ledger,
+// a Member Payment of a loan gives "2211 - Livelihood Loan Support 1 18-Divya"
+const cashPaymentLines = (r, { memberLabel, amount, fallbackText }) => {
+  if (r.transactionType === "Other Payment") {
+    const lines = [];
+    for (let i = 1; i <= 8; i += 1) {
+      const a = cashNum(r[`amt${i}`]);
+      if (a && r[`subLed${i}`]) lines.push({ text: cashCodeFirst(r[`subLed${i}`]), amount: a });
+    }
+    if (!lines.length) {
+      const a = cashNum(r.amount) || cashNum(r.total);
+      if (a) lines.push({ text: cashCodeFirst(r.sl || fallbackText || ""), amount: a });
+    }
+    return lines;
+  }
+  const loan = String(r.loanType || "").trim();
+  const code = CASH_LOAN_CODES[loan];
+  const text = loan && loan.toLowerCase() !== "select"
+    ? `${code ? `${code} - ` : ""}${loan} ${memberLabel || ""}`.trim()
+    : fallbackText || memberLabel || "Cash";
+  return [{ text, amount: cashNum(amount) }];
+};
+
 const ReportsMenu = ({ reportItems, setPage, openUploadImages }) => {
   const [menuScrollRef, saveMenuScroll] =
     usePersistentMenuScroll("reports");
@@ -13048,7 +13081,20 @@ const overallReceiptTotal =
 
 const totalReceiptsAmount = totalAmount(receipts);
 
-const totalPaymentsAmount = totalAmount(payments);
+const paymentLines = payments.flatMap((r) =>
+  cashPaymentLines(r, {
+    memberLabel: cashMemberLabel(r, ""),
+    amount: getAmount(r),
+    fallbackText: getPaymentParticular(r),
+  }).map((line, i) => ({
+    ...line,
+    key: `${r.id ?? "p"}-${r.transactionType}-${i}`,
+    recNo: getReceiptNo(r),
+    vrNo: getValue(r, ["voucherNo", "vrNo", "paymentVoucherNo"]),
+    date: getDate(r),
+  }))
+);
+const totalPaymentsAmount = paymentLines.reduce((sum, line) => sum + line.amount, 0);
     
 const allReceiptsTotal = receipts.reduce((sum, r) => sum + cashReceiptTotal(r), 0);
 const otherHeadTotal = (slot) =>
@@ -13525,36 +13571,19 @@ return (
           </thead>
 
           <tbody>
-            {payments.map((r, index) => (
-              <tr key={r.id ?? `payment-${index}`}>
-                <td>{getPaymentParticular(r) || "Cash"}</td>
-                <td>{getReceiptNo(r)}</td>
-                <td>
-                  {getValue(r, [
-                    "voucherNo",
-                    "vrNo",
-                    "paymentVoucherNo",
-                  ])}
-                </td>
-                <td>{getDate(r)}</td>
-                <td>{getAmount(r)}</td>
+              {paymentLines.map((line) => (
+              <tr key={line.key}>
+                <td>{line.text || "Cash"}</td>
+                <td>{line.recNo}</td>
+                <td>{line.vrNo}</td>
+                <td>{line.date}</td>
+                <td>{line.amount}</td>
               </tr>
             ))}
-           <tr>
-  <td
-    colSpan="4"
-    style={{
-      fontWeight: "bold",
-      textAlign: "right",
-    }}
-  >
-    Total
-  </td>
-
-  <td style={{ fontWeight: "bold" }}>
-    {totalAmount(payments)}
-  </td>
-</tr>
+            <tr>
+              <td colSpan="4" style={{ fontWeight: "bold", textAlign: "right" }}>Total</td>
+              <td style={{ fontWeight: "bold" }}>{totalPaymentsAmount}</td>
+            </tr>
           </tbody>
         </table>
 
@@ -13594,7 +13623,7 @@ return (
               <tbody>
                 {journals.map((r, index) => (
                   <tr key={r.id ?? `journal-${index}`}>
-                    <td>{getMemberName(r)}</td>
+                   <td>{cashMemberLabel(r, getMemberName(r))}</td>
                     <td>
                       {getValue(r, [
                         "journalNo",
