@@ -6460,7 +6460,7 @@ useEffect(() => {
           }
 
           body {
-            overflow: hidden;
+            overflow: auto;
           }
 
           .cash-book-report {
@@ -32530,7 +32530,7 @@ const bankOutstanding = dashboardDebtRecords.reduce(
             border: 1px solid #d7e6df;
             border-radius: 18px;
             box-shadow: 0 12px 32px rgba(22, 70, 55, 0.12);
-            overflow: hidden;
+            overflow: auto;
           }
 
           .defunct-group-title {
@@ -32894,7 +32894,7 @@ const bankOutstanding = dashboardDebtRecords.reduce(
             border: 1px solid #d7e6df;
             border-radius: 18px;
             box-shadow: 0 12px 32px rgba(22, 70, 55, 0.12);
-            overflow: hidden;
+            overflow: auto;
           }
 
           .defunct-group-rc-title {
@@ -36475,7 +36475,7 @@ const [selectedInterestRateId, setSelectedInterestRateId] = useState(null);
               border: 1px solid #d7e6df;
               border-radius: 18px;
               box-shadow: 0 12px 32px rgba(22, 70, 55, 0.12);
-              overflow: hidden;
+              overflow: auto;
             }
 
             .unlock-members-title {
