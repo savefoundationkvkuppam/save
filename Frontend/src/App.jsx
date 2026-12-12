@@ -11631,7 +11631,9 @@ sourceLabel =
         amount: amt,
       });
     });
-    const rest = num(record.total) - used;
+    // a voucher without a stored total has nothing left over to classify
+    const hasTotal = String(record.total ?? "").trim() !== "";
+    const rest = hasTotal ? num(record.total) - used : 0;
     if (Math.abs(rest) > 0.004) {
       out.push({
         transactionType: type,
@@ -11687,11 +11689,11 @@ sourceLabel =
     if (typeof list === "string") {
       try { list = JSON.parse(list || "[]"); } catch { list = []; }
     }
-    return (Array.isArray(list) ? list : []).map((l) => ({
+    const lines = (Array.isArray(list) ? list : []).map((l) => ({
       ...splitCodeName(l.subLedger),
       amount: l.amount,
     }));
-  };
+    return lines.length ? lines : [{ ...splitCodeName(r.subLedger), amount: r.amount }];
 
   const otherPaymentLines = (r) => {
     const lines = [];
