@@ -1,6 +1,7 @@
 package com.example.backend;
 
 import com.example.backend.entity.Cluster;
+import com.example.backend.entity.BankAccount;
 import com.example.backend.entity.Member;
 import com.example.backend.entity.MemberJournal;
 import com.example.backend.entity.MemberPayment;
@@ -9,6 +10,7 @@ import com.example.backend.entity.OtherJournal;
 import com.example.backend.entity.OtherPayment;
 import com.example.backend.entity.OtherReceipt;
 import com.example.backend.repository.ClusterRepository;
+import com.example.backend.repository.BankAccountRepository;
 import com.example.backend.repository.MemberJournalRepository;
 import com.example.backend.repository.MemberPaymentRepository;
 import com.example.backend.repository.MemberReceiptRepository;
@@ -44,12 +46,13 @@ public class PearlsService {
     private final MemberJournalRepository memberJournals;
     private final OtherJournalRepository otherJournals;
     private final ClusterRepository clusters;
+    private final BankAccountRepository bankAccounts;
     private final LoanService loans;
 
     public PearlsService(MemberRepository members, MemberReceiptRepository receipts, MemberPaymentRepository payments,
                          OtherReceiptRepository otherReceipts, OtherPaymentRepository otherPayments,
                          MemberJournalRepository memberJournals, OtherJournalRepository otherJournals,
-                         ClusterRepository clusters, LoanService loans) {
+                         ClusterRepository clusters, LoanService loans, BankAccountRepository bankAccounts) {
         this.members = members;
         this.receipts = receipts;
         this.payments = payments;
@@ -59,6 +62,7 @@ public class PearlsService {
         this.otherJournals = otherJournals;
         this.clusters = clusters;
         this.loans = loans;
+        this.bankAccounts = bankAccounts;
     }
 
     // ---------- small helpers ----------
@@ -159,6 +163,25 @@ public class PearlsService {
             if (ok) codes.add(norm(m.getMemberCode()));
         }
 
+                // Other Receipts and Other Payments carry no group, so they are tied to a group through its bank account numbers
+        Set<String> groupKeys = new HashSet<>();
+        Set<String> accountNos = new HashSet<>();
+        if (!federation) {
+            for (Member m : members.findAll()) {
+                if (codes.contains(norm(m.getMemberCode()))) {
+                    groupKeys.add(norm(m.getVazhvathramCode()));
+                    groupKeys.add(norm(m.getVazhvathramName()));
+                }
+            }
+            groupKeys.remove("");
+            for (BankAccount a : bankAccounts.findAll()) {
+                if (groupKeys.contains(norm(a.getVazhvathramCode())) || groupKeys.contains(norm(a.getVazhvathramName()))) {
+                    String no = norm(a.getAccountNumber());
+                    if (!no.isEmpty()) accountNos.add(no);
+                }
+            }
+        }
+
         Books b = new Books(from, asOn);
         b.codes.addAll(codes);
 
@@ -211,8 +234,9 @@ public class PearlsService {
             line(b, d, j.getSubLed6(), j.getType6(), j.getAmt6());
         }
 
-        if (federation) {
+        if (federation || !accountNos.isEmpty()) {
             for (OtherReceipt r : otherReceipts.findAll()) {
+                if (!federation && !accountNos.contains(norm(r.getAccountNo()))) continue;
                 Map<String, Double> c = new LinkedHashMap<>();
                 add(c, codeOf(r.getSubLedger()) == null ? "" : codeOf(r.getSubLedger()), amount(r.getAmount()));
                 String lines = r.getSubLedgerLines() == null ? "" : r.getSubLedgerLines();
@@ -226,6 +250,7 @@ public class PearlsService {
             }
 
             for (OtherPayment p : otherPayments.findAll()) {
+                if (!federation && !accountNos.contains(norm(p.getAccountNo()))) continue;
                 Map<String, Double> d = new LinkedHashMap<>();
                 String c0 = codeOf(p.getSl());
                 if (c0 != null) add(d, c0, amount(p.getAmount()));
@@ -241,6 +266,7 @@ public class PearlsService {
             }
 
             for (OtherJournal j : otherJournals.findAll()) {
+                if (!federation) continue;
                 LocalDate d = parseDate(j.getJournalDate());
                 line(b, d, j.getSubLedgerMain(), j.getDebitCredit(), j.getAmountMain());
                 String rows = j.getRowsJson() == null ? "" : j.getRowsJson();
