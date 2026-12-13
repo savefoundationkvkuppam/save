@@ -6066,7 +6066,88 @@ MASTER_LAYOUTS["OB 01 - Member Confirmation - vazhvathram"] = {
     );
   },
 };
-
+// OB 02 - Balance Sheet as on the day before the financial year starts (one vazhvathram)
+const ob02Params = new URLSearchParams(window.location.search);
+MASTER_LAYOUTS["OB 02 - Balance Sheet - vazhvathram"] = {
+  sources: {
+    tb: `/trial-balance?${new URLSearchParams({
+      level: "Vazhvathram",
+      cluster: ob02Params.get("cluster") || "",
+      vazhvathram: ob02Params.get("vazhvathram") || "",
+      from: CURRENT_FINANCIAL_YEAR.apiStartDate,
+      to: CURRENT_FINANCIAL_YEAR.apiEndDate,
+    }).toString()}`,
+    subs: "/sub-ledgers",
+    vaz: "/vazhvathrams",
+  },
+  sortBy: "code",
+  build: ({ tb, subs, vaz }) => {
+    const names = {};
+    subs.forEach((s) => { names[String(s.slCode).trim()] = String(s.slName || "").trim(); });
+    const label = (code) => (names[code] ? `${code} - ${names[code]}` : code);
+    const wanted = normText(ob02Params.get("vazhvathram") || "");
+    const v = vaz.find((x) => normText(x.vazhvathramName) === wanted || normText(x.vazhvathramCode) === wanted) || {};
+    const liabilities = [];
+    const assets = [];
+    tb.forEach((r) => {
+      const code = String(r.code || "").trim();
+      const open = Number(r.opening) || 0;
+      if (code[0] === "1" && code !== "1012" && open) liabilities.push({ code, text: label(code), amount: Math.round(-open) });
+      if (code[0] === "2" && open) assets.push({ code, text: label(code), amount: Math.round(open) });
+    });
+    ["2111", "2112"].forEach((code) => {
+      if (!assets.find((a) => a.code === code)) assets.push({ code, text: label(code), amount: 0 });
+    });
+    liabilities.sort((a, b) => a.code.localeCompare(b.code));
+    // loans first, then cash and bank, as in the old report
+    assets.sort((a, b) => (a.code.startsWith("22") ? 0 : 1) - (b.code.startsWith("22") ? 0 : 1) || a.code.localeCompare(b.code));
+    const assetTotal = assets.reduce((t, a) => t + a.amount, 0);
+    const otherLiabilities = liabilities.reduce((t, a) => t + a.amount, 0);
+    // the corpus fund is what is left after the other liabilities are taken from the assets
+    const corpus = assetTotal - otherLiabilities;
+    if (corpus) liabilities.unshift({ code: "1012", text: label("1012"), amount: corpus });
+    const start = ledgerDate(CURRENT_FINANCIAL_YEAR.apiStartDate);
+    return [{
+      id: "ob02",
+      asOn: ledgerText(new Date(start.getFullYear(), start.getMonth(), start.getDate() - 1)),
+      vaz: [v.vazhvathramCode, String(v.vazhvathramName || ob02Params.get("vazhvathram") || "").toUpperCase()].filter(Boolean).join("-"),
+      liabilities, assets, assetTotal, liabilityTotal: otherLiabilities + corpus,
+    }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #777", padding: "1px 3px", fontSize: "18px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    const right = { ...cell, textAlign: "right" };
+    const count = Math.max(r.liabilities.length, r.assets.length);
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
+        <h2 style={{ textAlign: "center", margin: "6px 0 0" }}>OB 02 - Balance Sheet as on {r.asOn}</h2>
+        <h2 style={{ textAlign: "center", margin: "0 0 18px" }}>Vazhvathram : {r.vaz}</h2>
+        <table style={{ margin: "0 auto", borderCollapse: "collapse" }}>
+          <thead>
+            <tr><th style={head}>Liabilities</th><th style={head}>Rs.</th><th style={head}>Assets</th><th style={head}>Rs.</th></tr>
+          </thead>
+          <tbody>
+            {Array.from({ length: count }, (_, i) => (
+              <tr key={i}>
+                <td style={cell}>{r.liabilities[i] ? r.liabilities[i].text : ""}</td>
+                <td style={right}>{r.liabilities[i] ? r.liabilities[i].amount : ""}</td>
+                <td style={cell}>{r.assets[i] ? r.assets[i].text : ""}</td>
+                <td style={right}>{r.assets[i] ? r.assets[i].amount : ""}</td>
+              </tr>
+            ))}
+            <tr>
+              <td style={cell}>Total</td><td style={right}>{r.liabilityTotal}</td>
+              <td style={cell}>Total</td><td style={right}>{r.assetTotal}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
 const MasterListPage = ({ report }) => {
   const [rows, setRows] = useState([]);
   const [message, setMessage] = useState("Loading...");
@@ -16694,7 +16775,7 @@ const expenditureRecords = [
           <div className="legacy-report-actions">
             <Button
               onClick={() =>
-                 openingBalanceSelection.startsWith("OB 01")
+                 (openingBalanceSelection.startsWith("OB 01") || openingBalanceSelection.startsWith("OB 02"))
                    ? openResultInNewTab({
                        page: "masterList",
                        type: "all",
