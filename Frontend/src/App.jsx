@@ -5960,6 +5960,113 @@ const MasterListTable = ({ report, rows }) => {
   );
 };
 
+// OB 01 - Opening Member Confirmation: each member's balance on the day before the financial year starts
+const OB01_HEADS = [
+  { key: "sav", label: "Regular Savings 1131" },
+  { key: "spl", label: "Special Savings" },
+  { key: "lls1", label: "Livelihood Sup. 1 Prin. O/S 2211" },
+  { key: "lls2", label: "Livelihood Sup. 2 Prin. O/S 2212" },
+  { key: "hl", label: "Housing Loan Prin. O/S 2213" },
+];
+MASTER_LAYOUTS["OB 01 - Member Confirmation - vazhvathram"] = {
+  sources: {
+    main: "/members",
+    clusters: "/clusters",
+    receipts: "/member-receipts",
+    payments: "/member-payments",
+  },
+  sortBy: "memberCode",
+  build: ({ main, clusters, receipts, payments }) => {
+    const wanted = normText(new URLSearchParams(window.location.search).get("vazhvathram") || "");
+    const start = ledgerDate(CURRENT_FINANCIAL_YEAR.apiStartDate);
+    const bal = {};
+    const get = (code) => {
+      const k = String(code || "").trim();
+      if (!bal[k]) bal[k] = { sav: 0, spl: 0, lls1: 0, lls2: 0, hl: 0 };
+      return bal[k];
+    };
+    receipts.forEach((r) => {
+      const d = ledgerDate(r.receiptDate);
+      if (!d || d >= start) return;
+      const b = get(r.memberCode);
+      const splRaw = r.specialSavingsAmount !== undefined && r.specialSavingsAmount !== null && r.specialSavingsAmount !== ""
+        ? r.specialSavingsAmount : r.specialSavings;
+      b.sav += ledgerNum(r.regularSavings);
+      b.spl += ledgerNum(splRaw);
+      b.lls1 -= ledgerNum(r.livelihoodLoanSupport1);
+      b.lls2 -= ledgerNum(r.livelihoodLoanSupport2);
+      b.hl -= ledgerNum(r.housingLoan);
+    });
+    payments.forEach((r) => {
+      const d = ledgerDate(r.voucherDate);
+      if (!d || d >= start) return;
+      const b = get(r.memberCode);
+      b.sav -= ledgerNum(r.savings);
+      const type = String(r.loanType || "").trim();
+      if (type === "Livelihood Loan Support 1") b.lls1 += ledgerNum(r.loanAmount);
+      if (type === "Livelihood Loan Support 2") b.lls2 += ledgerNum(r.loanAmount);
+      if (type === "Housing Loan") b.hl += ledgerNum(r.loanAmount);
+    });
+    const clusterCode = {};
+    clusters.forEach((c) => { clusterCode[normText(c.clusterName)] = c.clusterCode; });
+    return main
+      .filter((m) => !wanted || normText(m.vazhvathramName) === wanted || normText(m.vazhvathramCode) === wanted)
+      .map((m) => {
+        const b = bal[String(m.memberCode || "").trim()] || { sav: 0, spl: 0, lls1: 0, lls2: 0, hl: 0 };
+        return {
+          ...m,
+          clusterCode: clusterCode[normText(m.clusterName)] || "",
+          sav: b.sav, spl: b.spl,
+          lls1: b.lls1 > 0 ? b.lls1 : 0,
+          lls2: b.lls2 > 0 ? b.lls2 : 0,
+          hl: b.hl > 0 ? b.hl : 0,
+          asOn: ledgerText(new Date(start.getFullYear(), start.getMonth(), start.getDate() - 1)),
+        };
+      });
+  },
+  render: (rows) => {
+    if (!rows.length) return <p style={{ padding: "20px", fontFamily: "Arial, sans-serif" }}>No members found for this vazhvathram.</p>;
+    const sorted = [...rows].sort((a, b) =>
+      String(a.memberCode ?? "").localeCompare(String(b.memberCode ?? ""), undefined, { numeric: true })
+    );
+    const cols = OB01_HEADS.filter((h) => sorted.some((r) => r[h.key]));
+    const cell = { border: "1px solid #333", padding: "1px 3px", fontSize: "15px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    const right = { ...cell, textAlign: "right" };
+    const first = sorted[0];
+    const vaz = [first.vazhvathramCode, first.vazhvathramName].filter(Boolean).join(" - ");
+    const clu = [first.clusterCode, first.clusterName].filter(Boolean).join(" - ");
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
+        <h2 style={{ textAlign: "center", margin: "6px 0 2px" }}>OB 01 - Opening Member Confirmation - Vazhvathram : {vaz}</h2>
+        <div style={{ textAlign: "left", fontSize: "15px", marginBottom: "4px" }}>Cluster : {clu}</div>
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <thead>
+            <tr>
+              <th style={head}>Member<br />Code</th>
+              <th style={head}>Member<br />Name</th>
+              {cols.map((h) => <th key={h.key} style={head}>{h.label}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {sorted.map((r, i) => (
+              <tr key={r.id ?? i}>
+                <td style={cell}>{r.memberCode}</td>
+                <td style={cell}>{String(r.memberName || "").toUpperCase()}</td>
+                {cols.map((h) => <td key={h.key} style={right}>{r[h.key] ? r[h.key] : ""}</td>)}
+              </tr>
+            ))}
+            <tr>
+              <td colSpan={2} style={{ ...head }}>Total</td>
+              {cols.map((h) => <td key={h.key} style={right}>{sorted.reduce((t, r) => t + (r[h.key] || 0), 0)}</td>)}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
 const MasterListPage = ({ report }) => {
   const [rows, setRows] = useState([]);
   const [message, setMessage] = useState("Loading...");
@@ -16587,11 +16694,17 @@ const expenditureRecords = [
           <div className="legacy-report-actions">
             <Button
               onClick={() =>
-                openResultInNewTab({
-                  page: "openingBalance",
-                  type: "all",
-                })
-              }
+                 openingBalanceSelection.startsWith("OB 01")
+                   ? openResultInNewTab({
+                       page: "masterList",
+                       type: "all",
+                       extra: { report: openingBalanceSelection },
+                     })
+                  : openResultInNewTab({
+                      page: "openingBalance",
+                      type: "all",
+                    })
+                 }
               >
               Execute
             </Button>
