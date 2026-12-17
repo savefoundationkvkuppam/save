@@ -6148,6 +6148,106 @@ MASTER_LAYOUTS["OB 02 - Balance Sheet - vazhvathram"] = {
     );
   },
 };
+
+// OB 03 - Programme Support For Poverty Reduction - Bank Details (bank loans taken before the financial year starts)
+MASTER_LAYOUTS["OB 03 - Bank Details - vazhvathram"] = {
+  sources: {
+    oth: "/other-receipts",
+    ba: "/bank-accounts",
+    br: "/branches",
+    vaz: "/vazhvathrams",
+  },
+  sortBy: "date",
+  build: ({ oth, ba, br, vaz }) => {
+    const params = new URLSearchParams(window.location.search);
+    const wanted = normText(params.get("vazhvathram") || "");
+    const start = ledgerDate(CURRENT_FINANCIAL_YEAR.apiStartDate);
+    const asOn = ledgerText(new Date(start.getFullYear(), start.getMonth(), start.getDate() - 1));
+    const v = vaz.find((x) => normText(x.vazhvathramName) === wanted || normText(x.vazhvathramCode) === wanted) || {};
+    const keys = new Set([normText(v.vazhvathramCode), normText(v.vazhvathramName), wanted].filter(Boolean));
+    const accountNos = new Set(
+      ba
+        .filter((a) => keys.has(normText(a.vazhvathramCode)) || keys.has(normText(a.vazhvathramName)))
+        .map((a) => normText(a.accountNumber))
+        .filter(Boolean)
+    );
+    const codeOf = (text) => (String(text || "").match(/\d{4}/) || [""])[0];
+    const lines = (r) => {
+      const out = [{ code: codeOf(r.subLedger), amount: ledgerNum(r.amount) }];
+      try {
+        JSON.parse(r.subLedgerLines || "[]").forEach((l) => out.push({ code: codeOf(l.subLedger), amount: ledgerNum(l.amount) }));
+      } catch (e) { /* ignore */ }
+      return out;
+    };
+    const rows = [];
+    oth.forEach((r) => {
+      const d = ledgerDate(r.receiptDate);
+      if (!d || d >= start) return;
+      if (wanted && !accountNos.has(normText(r.accountNo))) return;
+      lines(r).filter((l) => /^124\d$/.test(l.code) && l.amount).forEach((l) => {
+        const text = String(r.bankBranch || "");
+        const cut = text.indexOf(" - ");
+        const bankName = cut >= 0 ? text.slice(0, cut) : text;
+        const branchName = cut >= 0 ? text.slice(cut + 3) : "";
+        const branch = br.find((b) => normText(b.bankName) === normText(bankName) && normText(b.branchName) === normText(branchName)) || {};
+        rows.push({
+          id: `${r.id}-${l.code}`,
+          date: d.getTime(),
+          cluster: String(params.get("cluster") || "").toUpperCase(),
+          vazCode: v.vazhvathramCode || "",
+          vazName: String(v.vazhvathramName || params.get("vazhvathram") || "").toUpperCase(),
+          bankName: bankName.toUpperCase(),
+          branchName: branchName.toUpperCase(),
+          loanNo: r.loanNo || "",
+          disbDate: ledgerText(d),
+          amount: l.amount,
+          subLedger: l.code,
+          period: r.bankPeriod || "",
+          branchCode: branch.branchCode || "",
+          asOn,
+        });
+      });
+    });
+    rows.sort((a, b) => a.date - b.date);
+    return rows.length ? rows : [{ id: "none", empty: true, name: String(v.vazhvathramName || params.get("vazhvathram") || "").toUpperCase() }];
+  },
+  render: (rows) => {
+    const empty = rows[0] && rows[0].empty;
+    const name = empty ? rows[0].name : rows[0].vazName;
+    const cell = { border: "1px solid #777", padding: "1px 3px", fontSize: "15px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    const heads = ["Sl. No.", "Cluster Name", "Vazhvathram Code", "Vazhvathram Name", "Bank Name", "Branch Name", "Loan Number", "Disbursement Date", "Disbursement amt", "Sub Ledger", "Bank Period", "Branch Code", "O/B Date"];
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
+        <h2 style={{ textAlign: "center", margin: "6px 0 18px" }}>OB 03 - Vazhvathram Name : {name}</h2>
+        <h3 style={{ textAlign: "center", margin: "0 0 30px" }}>Programme Support For Poverty Reduction - Bank Details</h3>
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <thead><tr>{heads.map((h) => <th key={h} style={head}>{h}</th>)}</tr></thead>
+          <tbody>
+            {!empty && rows.map((r, i) => (
+              <tr key={r.id}>
+                <td style={{ ...cell, textAlign: "right" }}>{i + 1}</td>
+                <td style={cell}>{r.cluster}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{r.vazCode}</td>
+                <td style={cell}>{r.vazName}</td>
+                <td style={cell}>{r.bankName}</td>
+                <td style={cell}>{r.branchName}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{r.loanNo}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{r.disbDate}</td>
+                <td style={{ ...cell, textAlign: "right" }}>{r.amount}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{r.subLedger}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{r.period}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{r.branchCode}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{r.asOn}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
 const MasterListPage = ({ report }) => {
   const [rows, setRows] = useState([]);
   const [message, setMessage] = useState("Loading...");
@@ -16775,17 +16875,17 @@ const expenditureRecords = [
           <div className="legacy-report-actions">
             <Button
               onClick={() =>
-                 (openingBalanceSelection.startsWith("OB 01") || openingBalanceSelection.startsWith("OB 02"))
-                   ? openResultInNewTab({
-                       page: "masterList",
-                       type: "all",
-                       extra: { report: openingBalanceSelection },
-                     })
-                  : openResultInNewTab({
+                /^OB 0[123]/.test(openingBalanceSelection)
+                  ? openResultInNewTab({
+                      page: "masterList",
+                      type: "all",
+                      extra: { report: openingBalanceSelection },
+                    })
+                 : openResultInNewTab({
                       page: "openingBalance",
                       type: "all",
                     })
-                 }
+            }
               >
               Execute
             </Button>
