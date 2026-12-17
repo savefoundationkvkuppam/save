@@ -7157,6 +7157,105 @@ MASTER_LAYOUTS["OB 11 - Bank List"] = {
   },
 };
 
+// OB 12 - Opening Programme Support For Poverty Reduction - Federation List (federation loans with principal outstanding at opening)
+MASTER_LAYOUTS["OB 12 - Federation List"] = {
+  sources: {
+    oth: "/other-receipts",
+    pay: "/other-payments",
+    ba: "/bank-accounts",
+    vaz: "/vazhvathrams",
+  },
+  build: ({ oth, pay, ba, vaz }) => {
+    const params = new URLSearchParams(window.location.search);
+    const wanted = normText(params.get("vazhvathram") || "");
+    const start = ledgerDate(CURRENT_FINANCIAL_YEAR.apiStartDate);
+    const v = vaz.find((x) => normText(x.vazhvathramName) === wanted || normText(x.vazhvathramCode) === wanted) || {};
+    const keys = new Set([normText(v.vazhvathramCode), normText(v.vazhvathramName), wanted].filter(Boolean));
+    const accountNos = new Set(
+      ba
+        .filter((a) => keys.has(normText(a.vazhvathramCode)) || keys.has(normText(a.vazhvathramName)))
+        .map((a) => normText(a.accountNumber))
+        .filter(Boolean)
+    );
+    const codeOf = (text) => (String(text || "").match(/\d{4}/) || [""])[0];
+    const recLines = (r) => {
+      const out = [{ code: codeOf(r.subLedger), amount: ledgerNum(r.amount) }];
+      try {
+        JSON.parse(r.subLedgerLines || "[]").forEach((l) => out.push({ code: codeOf(l.subLedger), amount: ledgerNum(l.amount) }));
+      } catch (e) { /* ignore */ }
+      return out;
+    };
+    // principal repaid before the year start, per bank account and loan sub ledger
+    const repaid = {};
+    pay.forEach((p) => {
+      const d = ledgerDate(p.voucherDate);
+      if (!d || d >= start) return;
+      if (!accountNos.has(normText(p.accountNo))) return;
+      for (let i = 1; i <= 8; i += 1) {
+        const code = codeOf(p[`subLed${i}`]);
+        if (/^123\d$/.test(code)) {
+          const k = `${normText(p.accountNo)}|${code}`;
+          repaid[k] = (repaid[k] || 0) + ledgerNum(p[`amt${i}`]);
+        }
+      }
+    });
+    const loans = [];
+    oth.forEach((r) => {
+      const d = ledgerDate(r.receiptDate);
+      if (!d || d >= start) return;
+      if (!accountNos.has(normText(r.accountNo))) return;
+      recLines(r).filter((l) => /^123\d$/.test(l.code) && l.amount).forEach((l) => {
+        loans.push({
+          id: `${r.id}-${l.code}`, date: d.getTime(), account: normText(r.accountNo),
+          disbDate: ledgerText(d), amount: l.amount, subLedger: l.code,
+          period: r.bankPeriod || "", os: l.amount,
+        });
+      });
+    });
+    loans.sort((a, b) => a.date - b.date);
+    // repayments settle the oldest loan of the same account and sub ledger first
+    loans.forEach((l) => {
+      const k = `${l.account}|${l.subLedger}`;
+      const take = Math.min(l.amount, repaid[k] || 0);
+      l.os = l.amount - take;
+      repaid[k] = (repaid[k] || 0) - take;
+    });
+    const name = String(v.vazhvathramName || params.get("vazhvathram") || "").toUpperCase();
+    return loans.length ? loans.map((l) => ({ ...l, name })) : [{ id: "none", empty: true, name }];
+  },
+  render: (rows) => {
+    const empty = rows[0] && rows[0].empty;
+    const name = rows[0] ? rows[0].name : "";
+    const cell = { border: "1px solid #777", padding: "1px 3px", fontSize: "18px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
+        <h2 style={{ textAlign: "center", margin: "6px 0 24px" }}>OB 12 - Vazhvathram Name : {name}</h2>
+        <h3 style={{ textAlign: "center", margin: "0 0 24px" }}>Opening Programme Support For Poverty Reduction - Federation list</h3>
+        <table style={{ borderCollapse: "collapse", margin: "0 auto" }}>
+          <thead>
+            <tr>
+              <th style={head}>Loan Date</th><th style={head}>Loan Amount</th>
+              <th style={head}>Sub<br />Ledger</th><th style={head}>Grp.<br />Period</th><th style={head}>Prn.<br />O/S</th>
+            </tr>
+          </thead>
+          <tbody>
+            {!empty && rows.map((r) => (
+              <tr key={r.id}>
+                <td style={cell}>{r.disbDate}</td>
+                <td style={{ ...cell, textAlign: "right" }}>{r.amount}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{r.subLedger}</td>
+                <td style={{ ...cell, textAlign: "right" }}>{r.period}</td>
+                <td style={{ ...cell, textAlign: "right" }}>{r.os}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
 const MasterListPage = ({ report }) => {
   const [rows, setRows] = useState([]);
   const [message, setMessage] = useState("Loading...");
@@ -17786,7 +17885,7 @@ const expenditureRecords = [
           <div className="legacy-report-actions">
             <Button
               onClick={() =>
-                /^OB (0[1-9]|1[01])/.test(openingBalanceSelection)
+                /^OB (0[1-9]|1[0-2])/.test(openingBalanceSelection)
                   ? openResultInNewTab({
                       page: "masterList",
                       type: "all",
