@@ -6095,9 +6095,6 @@ MASTER_LAYOUTS["OB 02 - Balance Sheet - vazhvathram"] = {
       if (code[0] === "1" && code !== "1012" && open) liabilities.push({ code, text: label(code), amount: Math.round(-open) });
       if (code[0] === "2" && open) assets.push({ code, text: label(code), amount: Math.round(open) });
     });
-    ["2111", "2112"].forEach((code) => {
-      if (!assets.find((a) => a.code === code)) assets.push({ code, text: label(code), amount: 0 });
-    });
     liabilities.sort((a, b) => a.code.localeCompare(b.code));
     // loans first, then cash and bank, as in the old report
     assets.sort((a, b) => (a.code.startsWith("22") ? 0 : 1) - (b.code.startsWith("22") ? 0 : 1) || a.code.localeCompare(b.code));
