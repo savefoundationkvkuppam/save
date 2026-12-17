@@ -5420,9 +5420,13 @@ MASTER_LAYOUTS["MA 07 - Active Member Details"] = {
 };
 
 // Finds the layout by the exact menu name, or by the report number (for example "MA 07") if the spelling differs.
-const findLayout = (report) =>
-  MASTER_LAYOUTS[String(report)] ||
-  MASTER_LAYOUTS[Object.keys(MASTER_LAYOUTS).find((k) => k.slice(0, 5) === String(report).slice(0, 5))];
+const findLayout = (report) => {
+  const text = String(report || "");
+  if (MASTER_LAYOUTS[text]) return MASTER_LAYOUTS[text];
+  const codeOf = (t) => String(t).split(" - ")[0].trim();
+  const key = Object.keys(MASTER_LAYOUTS).find((k) => codeOf(k) === codeOf(text));
+  return MASTER_LAYOUTS[key];
+};
 
 // MA 08 - Member Address
 MASTER_LAYOUTS["MA 08 - Member Address"] = {
@@ -6830,6 +6834,89 @@ MASTER_LAYOUTS["OB 09 - Opening Balance Sheet Difference"] = {
   },
 };
 
+// OB 09A - Difference between Bank Balance in Balance Sheet and Branch wise (bank account) balance
+MASTER_LAYOUTS["OB 09A - Bank Balance Difference"] = {
+  load: async (api) => {
+    const [vazAll, accounts] = await Promise.all([api("/vazhvathrams"), api("/bank-accounts")]);
+    const vazs = (Array.isArray(vazAll) ? vazAll : []).sort(
+      (a, b) =>
+        String(a.clusterName).localeCompare(String(b.clusterName)) ||
+        String(a.vazhvathramCode).localeCompare(String(b.vazhvathramCode), undefined, { numeric: true })
+    );
+    const tbs = [];
+    for (let i = 0; i < vazs.length; i += 6) {
+      const part = await Promise.all(
+        vazs.slice(i, i + 6).map((x) =>
+          api(`/trial-balance?${new URLSearchParams({
+            level: "Vazhvathram",
+            cluster: x.clusterName || "",
+            vazhvathram: x.vazhvathramName || "",
+            from: CURRENT_FINANCIAL_YEAR.apiStartDate,
+            to: CURRENT_FINANCIAL_YEAR.apiEndDate,
+          }).toString()}`).then((rows) => ({ vaz: x, rows: Array.isArray(rows) ? rows : [] }))
+        )
+      );
+      tbs.push(...part);
+    }
+    return { tbs, accounts: Array.isArray(accounts) ? accounts : [] };
+  },
+  build: ({ tbs, accounts }) => {
+    const start = ledgerDate(CURRENT_FINANCIAL_YEAR.apiStartDate);
+    const differences = [];
+    tbs.forEach(({ vaz, rows }) => {
+      const keys = new Set([normText(vaz.vazhvathramCode), normText(vaz.vazhvathramName)].filter(Boolean));
+      const l = Math.round(
+        rows.filter((r) => String(r.code || "").trim() === "2112").reduce((s, r) => s + (Number(r.opening) || 0), 0)
+      );
+      const a = Math.round(
+        accounts
+          .filter((x) => keys.has(normText(x.vazhvathramCode)) || keys.has(normText(x.vazhvathramName)))
+          .filter((x) => { const d = ledgerDate(x.accountDate); return d && d < start; })
+          .reduce((s, x) => s + ledgerNum(x.amount), 0)
+      );
+      if (l !== a) {
+        differences.push({
+          cluster: vaz.clusterName, code: vaz.vazhvathramCode,
+          name: String(vaz.vazhvathramName || ""), l, a, diff: l - a,
+        });
+      }
+    });
+    return [{ id: "ob09a", groups: tbs.length, differences }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #777", padding: "1px 4px", fontSize: "18px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    const right = { ...cell, textAlign: "right" };
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
+        <h2 style={{ textAlign: "center", margin: "6px 0 28px" }}>OB 09A - Difference between Bank Balance in Balance sheet and Branch wise balance</h2>
+        <table style={{ borderCollapse: "collapse", margin: "0 auto" }}>
+          <thead>
+            <tr><th colSpan={6} style={head}>Total Number of Groups : {r.groups}</th></tr>
+            <tr>
+              <th style={head}>Cluster<br />Name</th><th style={head}>Vazhvathram<br />Code</th><th style={head}>Vazhvathram<br />Name</th>
+              <th style={head}>Bank Balance as per Balance Sheet<br />L</th>
+              <th style={head}>Bank Balance as per Branch wise Balance<br />A</th>
+              <th style={head}>Difference<br />L-A</th>
+            </tr>
+          </thead>
+          <tbody>
+            {r.differences.map((d) => (
+              <tr key={d.code}>
+                <td style={{ ...cell, textAlign: "center" }}>{d.cluster}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{d.code}</td>
+                <td style={cell}>{d.name}</td>
+                <td style={right}>{d.l}</td><td style={right}>{d.a}</td><td style={right}>{d.diff}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
 
 const MasterListPage = ({ report }) => {
   const [rows, setRows] = useState([]);
