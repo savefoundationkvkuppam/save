@@ -6626,6 +6626,107 @@ MASTER_LAYOUTS["OB 07 - Consolidation - Income & Expenditure Opening - Cluster"]
   },
 };
 
+// OB 08 - Income & Expenditure opening of every cluster, side by side (federation level)
+MASTER_LAYOUTS["OB 08 - Consolidation - Income & Expenditure Opening - Federation"] = {
+  load: async (api) => {
+    const [clusterAll, subs] = await Promise.all([api("/clusters"), api("/sub-ledgers")]);
+    const cls = (Array.isArray(clusterAll) ? clusterAll : [])
+      .sort((a, b) => String(a.clusterCode).localeCompare(String(b.clusterCode), undefined, { numeric: true }));
+    const tbs = await Promise.all(
+      cls.map((c) =>
+        api(`/trial-balance?${new URLSearchParams({
+          level: "Cluster",
+          cluster: c.clusterName || "",
+          vazhvathram: "",
+          from: CURRENT_FINANCIAL_YEAR.apiStartDate,
+          to: CURRENT_FINANCIAL_YEAR.apiEndDate,
+        }).toString()}`).then((rows) => ({ cluster: c, rows: Array.isArray(rows) ? rows : [] }))
+      )
+    );
+    return { tbs, subs: Array.isArray(subs) ? subs : [] };
+  },
+  build: ({ tbs, subs }) => {
+    const names = {};
+    subs.forEach((s) => { names[String(s.slCode).trim()] = String(s.slName || "").trim(); });
+    const label = (code) => (names[code] ? `${code}-${names[code]}` : code);
+    const cols = tbs.map(({ cluster, rows }) => {
+      const inc = {};
+      const exp = {};
+      rows.forEach((r) => {
+        const code = String(r.code || "").trim();
+        const open = Number(r.opening) || 0;
+        if (code[0] === "3" && open) inc[code] = Math.round(-open);
+        if (code[0] === "4" && open) exp[code] = Math.round(open);
+      });
+      const incTotal = Object.values(inc).reduce((t, n) => t + n, 0);
+      const expTotal = Object.values(exp).reduce((t, n) => t + n, 0);
+      const diff = incTotal - expTotal;
+      return {
+        key: String(cluster.clusterCode || "").slice(-2), inc, exp,
+        excessExp: diff < 0 ? -diff : 0,
+        excessInc: diff > 0 ? diff : 0,
+        total: Math.max(incTotal, expTotal),
+      };
+    });
+    const heads = (kind) => {
+      const set = new Set();
+      cols.forEach((c) => Object.keys(c[kind]).forEach((k) => set.add(k)));
+      return [...set].sort();
+    };
+    return [{ id: "ob08", cols, incHeads: heads("inc"), expHeads: heads("exp"), label }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #777", padding: "1px 2px", fontSize: "14px", whiteSpace: "nowrap" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    const num = { ...cell, textAlign: "right" };
+    const bold = { ...num, fontWeight: "bold" };
+    const section = (kind, heads, excessKey, excessText) => (
+      <>
+        {heads.map((h) => (
+          <tr key={`${kind}${h}`}>
+            <td style={cell}>{r.label(h)}</td>
+            {r.cols.map((c) => <td key={c.key} style={num}>{c[kind][h] || 0}</td>)}
+            <td style={bold}>{r.cols.reduce((t, c) => t + (c[kind][h] || 0), 0)}</td>
+          </tr>
+        ))}
+        {r.cols.some((c) => c[excessKey]) && (
+          <tr>
+            <td style={cell}>{excessText}</td>
+            {r.cols.map((c) => <td key={c.key} style={num}>{c[excessKey] || ""}</td>)}
+            <td style={bold}>{r.cols.reduce((t, c) => t + c[excessKey], 0)}</td>
+          </tr>
+        )}
+        <tr>
+          <td style={{ ...cell, fontWeight: "bold" }}>Total</td>
+          {r.cols.map((c) => <td key={c.key} style={bold}>{c.total}</td>)}
+          <td style={bold}>{r.cols.reduce((t, c) => t + c.total, 0)}</td>
+        </tr>
+      </>
+    );
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
+        <table style={{ borderCollapse: "collapse", margin: "0 auto" }}>
+          <thead>
+            <tr><th colSpan={r.cols.length + 2} style={head}>OB 08 - Consolidation of Vazhvathramwise Accounts at Federation Level - Income &amp; Expenditure Opening</th></tr>
+            <tr>
+              <th rowSpan={2} style={head}>Income</th>
+              <th colSpan={r.cols.length} style={head}>Cluster Code</th>
+              <th rowSpan={2} style={head}>Total</th>
+            </tr>
+            <tr>{r.cols.map((c) => <th key={c.key} style={head}>{c.key}</th>)}</tr>
+          </thead>
+          <tbody>
+            {section("inc", r.incHeads, "excessExp", "Excess of Exp. over Inc.")}
+            {section("exp", r.expHeads, "excessInc", "Excess of Inc. over Exp.")}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
 const MasterListPage = ({ report }) => {
   const [rows, setRows] = useState([]);
   const [message, setMessage] = useState("Loading...");
@@ -17255,7 +17356,7 @@ const expenditureRecords = [
           <div className="legacy-report-actions">
             <Button
               onClick={() =>
-                /^OB 0[1-7]/.test(openingBalanceSelection)
+                /^OB 0[1-8]/.test(openingBalanceSelection)
                   ? openResultInNewTab({
                       page: "masterList",
                       type: "all",
