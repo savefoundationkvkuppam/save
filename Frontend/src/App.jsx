@@ -6245,6 +6245,87 @@ MASTER_LAYOUTS["OB 03 - Bank Details - vazhvathram"] = {
   },
 };
 
+// OB 04 - Income & Expenditure Account, opening balance as on the day before the financial year starts (one vazhvathram)
+const ob04Params = new URLSearchParams(window.location.search);
+MASTER_LAYOUTS["OB 04 - Income & Expenditure Account - vazhvathram"] = {
+  sources: {
+    tb: `/trial-balance?${new URLSearchParams({
+      level: "Vazhvathram",
+      cluster: ob04Params.get("cluster") || "",
+      vazhvathram: ob04Params.get("vazhvathram") || "",
+      from: CURRENT_FINANCIAL_YEAR.apiStartDate,
+      to: CURRENT_FINANCIAL_YEAR.apiEndDate,
+    }).toString()}`,
+    subs: "/sub-ledgers",
+    vaz: "/vazhvathrams",
+  },
+  sortBy: "code",
+  build: ({ tb, subs, vaz }) => {
+    const names = {};
+    subs.forEach((s) => { names[String(s.slCode).trim()] = String(s.slName || "").trim(); });
+    const label = (code) => (names[code] ? `${code} - ${names[code]}` : code);
+    const wanted = normText(ob04Params.get("vazhvathram") || "");
+    const v = vaz.find((x) => normText(x.vazhvathramName) === wanted || normText(x.vazhvathramCode) === wanted) || {};
+    const expenditure = [];
+    const income = [];
+    tb.forEach((r) => {
+      const code = String(r.code || "").trim();
+      const open = Number(r.opening) || 0;
+      if (code[0] === "4" && open) expenditure.push({ code, text: label(code), amount: Math.round(open) });
+      if (code[0] === "3" && open) income.push({ code, text: label(code), amount: Math.round(-open) });
+    });
+    expenditure.sort((a, b) => a.code.localeCompare(b.code));
+    income.sort((a, b) => a.code.localeCompare(b.code));
+    const expTotal = expenditure.reduce((t, a) => t + a.amount, 0);
+    const incTotal = income.reduce((t, a) => t + a.amount, 0);
+    const diff = incTotal - expTotal;
+    if (diff > 0) expenditure.push({ code: "", text: "Excess of Income over Expenditure", amount: diff });
+    if (diff < 0) income.push({ code: "", text: "Excess of Expenditure over Income", amount: -diff });
+    const start = ledgerDate(CURRENT_FINANCIAL_YEAR.apiStartDate);
+    return [{
+      id: "ob04",
+      asOn: ledgerText(new Date(start.getFullYear(), start.getMonth(), start.getDate() - 1)),
+      vaz: [v.vazhvathramCode, String(v.vazhvathramName || ob04Params.get("vazhvathram") || "").toUpperCase()].filter(Boolean).join(" - "),
+      expenditure, income, total: Math.max(expTotal, incTotal),
+    }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #777", padding: "1px 3px", fontSize: "18px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    const right = { ...cell, textAlign: "right" };
+    const count = Math.max(r.expenditure.length, r.income.length);
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
+        <div style={{ textAlign: "center", fontWeight: "bold", fontSize: "20px" }}>OB 04 - Income &amp; Expenditure Account</div>
+        <div style={{ textAlign: "center", fontWeight: "bold", fontSize: "20px" }}>Opening Balance as on {r.asOn}</div>
+        <div style={{ textAlign: "center", fontWeight: "bold", fontSize: "20px", marginBottom: "28px" }}>Vazhvathram : {r.vaz}</div>
+        <table style={{ margin: "0 auto", borderCollapse: "collapse" }}>
+          <thead>
+            <tr><th style={head}>Expenditure</th><th style={head}>Rs.</th><th style={head}>Income</th><th style={head}>Rs.</th></tr>
+          </thead>
+          <tbody>
+            {Array.from({ length: count }, (_, i) => (
+              <tr key={i}>
+                <td style={cell}>{r.expenditure[i] ? r.expenditure[i].text : ""}</td>
+                <td style={right}>{r.expenditure[i] ? r.expenditure[i].amount : ""}</td>
+                <td style={cell}>{r.income[i] ? r.income[i].text : ""}</td>
+                <td style={right}>{r.income[i] ? r.income[i].amount : ""}</td>
+              </tr>
+            ))}
+            <tr>
+              <td style={cell}>Total</td><td style={right}>{r.total}</td>
+              <td style={cell}>Total</td><td style={right}>{r.total}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
+
 const MasterListPage = ({ report }) => {
   const [rows, setRows] = useState([]);
   const [message, setMessage] = useState("Loading...");
@@ -16872,7 +16953,7 @@ const expenditureRecords = [
           <div className="legacy-report-actions">
             <Button
               onClick={() =>
-                /^OB 0[123]/.test(openingBalanceSelection)
+                /^OB 0[1234]/.test(openingBalanceSelection)
                   ? openResultInNewTab({
                       page: "masterList",
                       type: "all",
