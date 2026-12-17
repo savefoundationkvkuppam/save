@@ -6918,6 +6918,139 @@ MASTER_LAYOUTS["OB 09A - Bank Balance Difference"] = {
   },
 };
 
+// OB 10 - Vazhvathram Balance Sheet & Member Confirmation Difference
+const OB10_HEADS = [
+  { key: "sav", label: "Reg. Sav.", code: "1131", sign: -1 },
+  { key: "spl", label: "Spl. Sav.", code: "1132", sign: -1 },
+  { key: "lls1", label: "LH1 Sup.", code: "2211", sign: 1 },
+  { key: "lls2", label: "LH2 Sup.", code: "2212", sign: 1 },
+  { key: "hl", label: "Hou.Ln Sup.", code: "2213", sign: 1 },
+];
+MASTER_LAYOUTS["OB 10 - Balance Sheet & Member Confirmation Difference"] = {
+  load: async (api) => {
+    const [vazAll, members, receipts, payments] = await Promise.all([
+      api("/vazhvathrams"), api("/members"), api("/member-receipts"), api("/member-payments"),
+    ]);
+    const vazs = (Array.isArray(vazAll) ? vazAll : []).sort(
+      (a, b) =>
+        String(a.clusterName).localeCompare(String(b.clusterName)) ||
+        String(a.vazhvathramCode).localeCompare(String(b.vazhvathramCode), undefined, { numeric: true })
+    );
+    const tbs = [];
+    for (let i = 0; i < vazs.length; i += 6) {
+      const part = await Promise.all(
+        vazs.slice(i, i + 6).map((x) =>
+          api(`/trial-balance?${new URLSearchParams({
+            level: "Vazhvathram",
+            cluster: x.clusterName || "",
+            vazhvathram: x.vazhvathramName || "",
+            from: CURRENT_FINANCIAL_YEAR.apiStartDate,
+            to: CURRENT_FINANCIAL_YEAR.apiEndDate,
+          }).toString()}`).then((rows) => ({ vaz: x, rows: Array.isArray(rows) ? rows : [] }))
+        )
+      );
+      tbs.push(...part);
+    }
+    const arr = (v) => (Array.isArray(v) ? v : []);
+    return { tbs, members: arr(members), receipts: arr(receipts), payments: arr(payments) };
+  },
+  build: ({ tbs, members, receipts, payments }) => {
+    const start = ledgerDate(CURRENT_FINANCIAL_YEAR.apiStartDate);
+    const bal = {};
+    const get = (code) => {
+      const k = String(code || "").trim();
+      if (!bal[k]) bal[k] = { sav: 0, spl: 0, lls1: 0, lls2: 0, hl: 0 };
+      return bal[k];
+    };
+    receipts.forEach((r) => {
+      const d = ledgerDate(r.receiptDate);
+      if (!d || d >= start) return;
+      const b = get(r.memberCode);
+      const splRaw = r.specialSavingsAmount !== undefined && r.specialSavingsAmount !== null && r.specialSavingsAmount !== ""
+        ? r.specialSavingsAmount : r.specialSavings;
+      b.sav += ledgerNum(r.regularSavings);
+      b.spl += ledgerNum(splRaw);
+      b.lls1 -= ledgerNum(r.livelihoodLoanSupport1);
+      b.lls2 -= ledgerNum(r.livelihoodLoanSupport2);
+      b.hl -= ledgerNum(r.housingLoan);
+    });
+    payments.forEach((r) => {
+      const d = ledgerDate(r.voucherDate);
+      if (!d || d >= start) return;
+      const b = get(r.memberCode);
+      b.sav -= ledgerNum(r.savings);
+      const type = String(r.loanType || "").trim();
+      if (type === "Livelihood Loan Support 1") b.lls1 += ledgerNum(r.loanAmount);
+      if (type === "Livelihood Loan Support 2") b.lls2 += ledgerNum(r.loanAmount);
+      if (type === "Housing Loan") b.hl += ledgerNum(r.loanAmount);
+    });
+    const seen = new Set();
+    const memberTotals = {};
+    members.forEach((m) => {
+      const mc = String(m.memberCode || "").trim();
+      if (!mc || seen.has(mc)) return;
+      seen.add(mc);
+      const b = bal[mc] || { sav: 0, spl: 0, lls1: 0, lls2: 0, hl: 0 };
+      const k = normText(m.vazhvathramCode) || normText(m.vazhvathramName);
+      if (!memberTotals[k]) memberTotals[k] = { sav: 0, spl: 0, lls1: 0, lls2: 0, hl: 0 };
+      const t = memberTotals[k];
+      t.sav += b.sav; t.spl += b.spl;
+      t.lls1 += b.lls1 > 0 ? b.lls1 : 0;
+      t.lls2 += b.lls2 > 0 ? b.lls2 : 0;
+      t.hl += b.hl > 0 ? b.hl : 0;
+    });
+    const out = tbs.map(({ vaz, rows }) => {
+      const mt = memberTotals[normText(vaz.vazhvathramCode)] || memberTotals[normText(vaz.vazhvathramName)] || {};
+      const row = { id: vaz.vazhvathramCode, code: vaz.vazhvathramCode, name: vaz.vazhvathramName };
+      OB10_HEADS.forEach((h) => {
+        const k = rows.filter((r) => String(r.code || "").trim() === h.code).reduce((s, r) => s + (Number(r.opening) || 0), 0) * h.sign;
+        row[h.key + "K"] = Math.round(k);
+        row[h.key + "M"] = Math.round(mt[h.key] || 0);
+        row[h.key + "D"] = row[h.key + "K"] - row[h.key + "M"];
+      });
+      return row;
+    });
+    return [{ id: "ob10", groups: out.length, list: out }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #777", padding: "1px 4px", fontSize: "16px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    const right = { ...cell, textAlign: "right" };
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
+        <h2 style={{ textAlign: "center", margin: "6px 0 14px" }}>OB 10 - Vazhvathram Balance Sheet & Member Confirmation Difference</h2>
+        <table style={{ borderCollapse: "collapse" }}>
+          <thead>
+            <tr><th colSpan={2 + OB10_HEADS.length * 3} style={{ ...head, textAlign: "right" }}>Total Number of Groups : {r.groups}</th></tr>
+            <tr>
+              <th style={head}>Vazhvathram<br />Code</th><th style={head}>Vazhvathram<br />Name</th>
+              {OB10_HEADS.map((h) => (
+                <React.Fragment key={h.key}>
+                  <th style={head}>Vazhvathram<br />{h.label}</th><th style={head}>Mem.<br />{h.label}</th><th style={head}>Diff.</th>
+                </React.Fragment>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {r.list.map((d) => (
+              <tr key={d.id}>
+                <td style={{ ...cell, textAlign: "center" }}>{d.code}</td><td style={cell}>{d.name}</td>
+                {OB10_HEADS.map((h) => (
+                  <React.Fragment key={h.key}>
+                    <td style={right}>{d[h.key + "K"]}</td><td style={right}>{d[h.key + "M"]}</td><td style={right}>{d[h.key + "D"]}</td>
+                  </React.Fragment>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
 const MasterListPage = ({ report }) => {
   const [rows, setRows] = useState([]);
   const [message, setMessage] = useState("Loading...");
@@ -17547,7 +17680,7 @@ const expenditureRecords = [
           <div className="legacy-report-actions">
             <Button
               onClick={() =>
-                /^OB 0[1-9]/.test(openingBalanceSelection)
+                /^OB (0[1-9]|10)/.test(openingBalanceSelection)
                   ? openResultInNewTab({
                       page: "masterList",
                       type: "all",
