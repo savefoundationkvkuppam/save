@@ -6727,6 +6727,110 @@ MASTER_LAYOUTS["OB 08 - Consolidation - Income & Expenditure Opening - Federatio
   },
 };
 
+// OB 09 - Opening Vazhvathram Balance Sheet Difference (groups whose opening liabilities and assets do not match)
+MASTER_LAYOUTS["OB 09 - Opening Balance Sheet Difference"] = {
+  load: async (api) => {
+    const vazAll = await api("/vazhvathrams");
+    const vazs = (Array.isArray(vazAll) ? vazAll : []).sort(
+      (a, b) =>
+        String(a.clusterName).localeCompare(String(b.clusterName)) ||
+        String(a.vazhvathramCode).localeCompare(String(b.vazhvathramCode), undefined, { numeric: true })
+    );
+    const tbs = [];
+    for (let i = 0; i < vazs.length; i += 6) {
+      const part = await Promise.all(
+        vazs.slice(i, i + 6).map((x) =>
+          api(`/trial-balance?${new URLSearchParams({
+            level: "Vazhvathram",
+            cluster: x.clusterName || "",
+            vazhvathram: x.vazhvathramName || "",
+            from: CURRENT_FINANCIAL_YEAR.apiStartDate,
+            to: CURRENT_FINANCIAL_YEAR.apiEndDate,
+          }).toString()}`).then((rows) => ({ vaz: x, rows: Array.isArray(rows) ? rows : [] }))
+        )
+      );
+      tbs.push(...part);
+    }
+    return { tbs };
+  },
+  build: ({ tbs }) => {
+    const differences = [];
+    const negatives = [];
+    tbs.forEach(({ vaz, rows }) => {
+      let liability = 0;
+      let asset = 0;
+      rows.forEach((r) => {
+        const code = String(r.code || "").trim();
+        const open = Number(r.opening) || 0;
+        if (!open) return;
+        // income and expenditure of earlier years belong to the liability side as accumulated surplus
+        if (code[0] === "1" || code[0] === "3" || code[0] === "4") liability += -open;
+        if (code[0] === "2") asset += open;
+        if (code[0] === "1" && -open < 0) negatives.push({ vaz: vaz.vazhvathramCode, code, amount: Math.round(-open) });
+        if (code[0] === "2" && open < 0) negatives.push({ vaz: vaz.vazhvathramCode, code, amount: Math.round(open) });
+      });
+      const l = Math.round(liability);
+      const a = Math.round(asset);
+      if (l !== a) {
+        differences.push({
+          cluster: vaz.clusterName, code: vaz.vazhvathramCode,
+          name: String(vaz.vazhvathramName || "").toUpperCase(), l, a, diff: l - a,
+        });
+      }
+    });
+    return [{ id: "ob09", groups: tbs.length, differences, negatives }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #777", padding: "1px 4px", fontSize: "18px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    const right = { ...cell, textAlign: "right" };
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
+        <h2 style={{ textAlign: "center", margin: "6px 0 28px" }}>OB 09 - Opening Vazhvathram Balance Sheet Difference</h2>
+        <table style={{ borderCollapse: "collapse", margin: "0 auto 46px" }}>
+          <thead>
+            <tr><th colSpan={6} style={head}>Total Number of Groups : {r.groups}</th></tr>
+            <tr>
+              <th style={head}>Cluster<br />Name</th><th style={head}>Vazhvathram<br />Code</th><th style={head}>Vazhvathram<br />Name</th>
+              <th style={head}>Liability<br />L</th><th style={head}>Asset<br />A</th><th style={head}>Difference<br />L-A</th>
+            </tr>
+          </thead>
+          <tbody>
+            {r.differences.map((d) => (
+              <tr key={d.code}>
+                <td style={cell}>{d.cluster}</td><td style={cell}>{d.code}</td><td style={cell}>{d.name}</td>
+                <td style={right}>{d.l}</td><td style={right}>{d.a}</td><td style={right}>{d.diff}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <table style={{ borderCollapse: "collapse", margin: "0 auto" }}>
+          <thead>
+            <tr><th colSpan={3} style={{ ...cell, textAlign: "center", fontWeight: "normal" }}>Negative amount in Opening Balance Sheet</th></tr>
+            <tr>
+              <th style={{ ...cell, fontWeight: "normal", textAlign: "center" }}>Vaz. Code</th>
+              <th style={{ ...cell, fontWeight: "normal", textAlign: "center" }}>A/c. Code</th>
+              <th style={{ ...cell, fontWeight: "normal", textAlign: "center" }}>amt</th>
+            </tr>
+          </thead>
+          <tbody>
+            {r.negatives.map((n, i) => (
+              <tr key={i}>
+                <td style={{ ...cell, textAlign: "center" }}>{n.vaz}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{n.code}</td>
+                <td style={right}>{n.amount}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
+
 const MasterListPage = ({ report }) => {
   const [rows, setRows] = useState([]);
   const [message, setMessage] = useState("Loading...");
@@ -17356,7 +17460,7 @@ const expenditureRecords = [
           <div className="legacy-report-actions">
             <Button
               onClick={() =>
-                /^OB 0[1-8]/.test(openingBalanceSelection)
+                /^OB 0[1-9]/.test(openingBalanceSelection)
                   ? openResultInNewTab({
                       page: "masterList",
                       type: "all",
