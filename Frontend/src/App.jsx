@@ -149,13 +149,14 @@ const filterMembersForResult = (records) => {
 };
 
   const [rows, setRows] = useState([]);
+  const [clusterCodes, setClusterCodes] = useState({});
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
   const loadResult = async () => {
     try {
       setLoading(true);
-      // =====================================================
+// =====================================================
 // DEBT LIST
 // =====================================================
 if (resultPage === "debt") {
@@ -976,7 +977,28 @@ if (resultPage === "taluk") {
           memberRecords
         );
 
-        setRows(filterMembersForResult(memberRecords));
+                const clusterList = await apiRequest("/clusters");
+        setClusterCodes(
+          Object.fromEntries(
+            (Array.isArray(clusterList) ? clusterList : []).map((c) => [
+              String(c.clusterName || "").trim().toLowerCase(),
+              c.clusterCode,
+            ])
+          )
+        );
+        const seenMembers = new Set();
+        setRows(
+          filterMembersForResult(memberRecords)
+            .filter((m) => {
+              const k = String(m.memberCode || "").trim();
+              if (!k || seenMembers.has(k)) return false;
+              seenMembers.add(k);
+              return true;
+            })
+            .sort((a, b) =>
+              String(a.memberCode).localeCompare(String(b.memberCode), undefined, { numeric: true })
+            )
+        );
         return;
       }
      setRows([]);
@@ -2347,7 +2369,7 @@ if (resultPage === "member") {
             fontSize: "18px",
           }}
         >
-          Member Details of Vazhvathram: {vazhvathram || "All"}
+                    Member Details of Vazhvathram: {rows[0] ? [rows[0].vazhvathramCode, rows[0].vazhvathramName].filter(Boolean).join(" - ") : (vazhvathram || "All")}
         </h2>
       </div>
 
@@ -2363,11 +2385,7 @@ if (resultPage === "member") {
         }}
       >
         <span>
-          Federation : SAVE Foundation
-        </span>
-
-        <span>
-          Cluster : {cluster || "All"}
+          Cluster : {rows[0] ? [clusterCodes[String(rows[0].clusterName || "").trim().toLowerCase()], rows[0].clusterName].filter(Boolean).join(" - ") : (cluster || "All")}
         </span>
       </div>
 
@@ -2423,7 +2441,7 @@ if (resultPage === "member") {
                 </th>
 
                 <th style={resultTableHeaderStyle}>
-                  Age as<br />on 2026
+                   Age as<br />on {Number(CURRENT_FINANCIAL_YEAR.apiStartDate.slice(0, 4))}
                 </th>
 
                 <th style={resultTableHeaderStyle}>
@@ -2491,7 +2509,7 @@ if (resultPage === "member") {
 
                 const calculatedAge =
                   yearOfBirth
-                    ? new Date().getFullYear() -
+                    ? Number(CURRENT_FINANCIAL_YEAR.apiStartDate.slice(0, 4)) -
                       Number(yearOfBirth)
                     : "";
 
@@ -2530,9 +2548,11 @@ if (resultPage === "member") {
                     </td>
 
                     <td style={resultTableCellStyle}>
-                      {record.dateOfJoining ||
-                        record.date ||
-                        ""}
+                      {(() => {
+                        const s = String(record.dateOfJoining || record.date || "");
+                        const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+                        return m ? `${m[3]}-${m[2]}-${m[1]}` : s;
+                      })()}
                     </td>
 
                     <td style={resultTableCellStyle}>
@@ -2609,6 +2629,11 @@ if (resultPage === "member") {
               })}
             </tbody>
           </table>
+          <div style={{ textAlign: "center", fontWeight: "bold", fontSize: "16px", marginTop: "18px" }}>
+            Active Member(s) : {rows.filter((r) => String(r.withdraw || r.withdrawStatus || "N").toUpperCase() !== "Y").length},
+            {" "}Withdrawn Member(s) : {rows.filter((r) => String(r.withdraw || r.withdrawStatus || "").toUpperCase() === "Y").length},
+            {" "}Locked Member(s) : {rows.filter((r) => r.locked).length}
+          </div>
         </div>
       )}
     </div>
