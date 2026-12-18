@@ -7256,6 +7256,111 @@ MASTER_LAYOUTS["OB 12 - Federation List"] = {
   },
 };
 
+// OB 13 - Member Repayment performance for LH 1 (cluster wise, federation level)
+MASTER_LAYOUTS["OB 13 - Member Repayment Performance"] = {
+  load: async (api) => {
+    const end = ledgerDate(CURRENT_FINANCIAL_YEAR.apiEndDate);
+    const asOnDate = end && end < new Date() ? end : new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    const asOn = `${asOnDate.getFullYear()}-${pad(asOnDate.getMonth() + 1)}-${pad(asOnDate.getDate())}`;
+    const [clusters, members, loans] = await Promise.all([
+      api("/clusters"), api("/members"), api(`/loans/overview?asOn=${asOn}&overdueOnly=false`),
+    ]);
+    const arr = (v) => (Array.isArray(v) ? v : []);
+    return { clusters: arr(clusters), members: arr(members), loans: arr(loans) };
+  },
+  build: ({ clusters, members, loans }) => {
+    const memberInfo = {};
+    members.forEach((m) => {
+      const k = String(m.memberCode || "").trim();
+      if (k && !memberInfo[k]) memberInfo[k] = m;
+    });
+    const sorted = [...clusters].sort((a, b) =>
+      String(a.clusterCode).localeCompare(String(b.clusterCode), undefined, { numeric: true })
+    );
+    const rows = sorted.map((c, i) => ({
+      id: c.id ?? i, sl: i + 1,
+      label: `${String(c.clusterCode || "").slice(-2)}-${c.clusterName || ""}`,
+      key: normText(c.clusterName),
+      full: 0, part: 0, defGroups: new Set(), defMems: 0, defOd: 0, defOs: 0,
+      intMems: 0, intAmt: 0, osMems: 0, osAmt: 0,
+    }));
+    const byKey = {};
+    rows.forEach((r) => { byKey[r.key] = r; });
+    loans
+      .filter((l) => String(l.loanType || "").trim() === "Livelihood Loan Support 1" && Number(l.outstanding) > 0.005)
+      .forEach((l) => {
+        const m = memberInfo[String(l.memberCode || "").trim()];
+        const r = m && byKey[normText(m.clusterName)];
+        if (!r) return;
+        r.osMems += 1;
+        r.osAmt += Number(l.outstanding) || 0;
+        if (Number(l.overdueAmount) > 0.005) r.part += 1; else r.full += 1;
+        if (Number(l.overdueDays) > 90 && Number(l.overdueAmount) > 0.005) {
+          r.defMems += 1;
+          r.defOd += Number(l.overdueAmount) || 0;
+          r.defOs += Number(l.outstanding) || 0;
+          r.defGroups.add(normText(m.vazhvathramCode || m.vazhvathramName));
+        }
+        if (Number(l.interestDue) > 0.005) {
+          r.intMems += 1;
+          r.intAmt += Number(l.interestDue) || 0;
+        }
+      });
+    const start = ledgerDate(CURRENT_FINANCIAL_YEAR.apiStartDate);
+    const end = ledgerDate(CURRENT_FINANCIAL_YEAR.apiEndDate);
+    const list = rows.map((r) => ({
+      ...r, defGroups: r.defGroups.size,
+      defOd: Math.round(r.defOd), defOs: Math.round(r.defOs), intAmt: Math.round(r.intAmt), osAmt: Math.round(r.osAmt),
+    }));
+    return [{ id: "ob13", list, year: `${start ? start.getFullYear() : ""} - ${end ? end.getFullYear() : ""}` }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #777", padding: "1px 4px", fontSize: "16px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    const right = { ...cell, textAlign: "right" };
+    const sum = (k) => r.list.reduce((t, x) => t + (x[k] || 0), 0);
+    const keys = ["full", "part", "defGroups", "defMems", "defOd", "defOs", "intMems", "intAmt", "osMems", "osAmt"];
+    const show = (x, k) => (x.osMems ? x[k] : "");
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
+        <table style={{ borderCollapse: "collapse", width: "100%" }}>
+          <thead>
+            <tr><th colSpan={12} style={head}>OB 13 - Member Repayment performance for LH 1 - Year : {r.year}</th></tr>
+            <tr>
+              <th rowSpan={2} style={head}>Sl.<br />No.</th><th rowSpan={2} style={head}>Cluster</th>
+              <th colSpan={2} style={head}>No. of<br />members</th>
+              <th colSpan={4} style={head}>Principal overdue &amp; Loan O/S<br />for &gt;3 months defaulters</th>
+              <th colSpan={2} style={head}>Interest<br />Overdue</th>
+              <th colSpan={2} style={head}>Total Loan O/S</th>
+            </tr>
+            <tr>
+              <th style={head}>100%</th><th style={head}>&lt;100%</th>
+              <th style={head}>Grps.</th><th style={head}>Mems.</th><th style={head}>Principal O/D</th><th style={head}>Loan O/S</th>
+              <th style={head}>Mems.</th><th style={head}>Amount</th>
+              <th style={head}>Mems.</th><th style={head}>Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {r.list.map((x) => (
+              <tr key={x.id}>
+                <td style={right}>{x.sl}</td><td style={cell}>{x.label}</td>
+                {keys.map((k) => <td key={k} style={right}>{show(x, k)}</td>)}
+              </tr>
+            ))}
+            <tr>
+              <td colSpan={2} style={head}>Total</td>
+              {keys.map((k) => <td key={k} style={right}>{sum(k)}</td>)}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
 const MasterListPage = ({ report }) => {
   const [rows, setRows] = useState([]);
   const [message, setMessage] = useState("Loading...");
@@ -17885,7 +17990,7 @@ const expenditureRecords = [
           <div className="legacy-report-actions">
             <Button
               onClick={() =>
-                /^OB (0[1-9]|1[0-2])/.test(openingBalanceSelection)
+                /^OB (0[1-9]|1[0-3])/.test(openingBalanceSelection)
                   ? openResultInNewTab({
                       page: "masterList",
                       type: "all",
