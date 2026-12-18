@@ -32073,7 +32073,7 @@ const bankOutstanding = dashboardDebtRecords.reduce(
                   deleteGenDetail();
                 } else if (item === "List") {
                   openResultInNewTab({
-                    page: "genDetail",
+                    page: "member",
                     type: "all",
                   });
                 } else if (item === "Family") {
