@@ -7361,6 +7361,140 @@ MASTER_LAYOUTS["OB 13 - Member Repayment Performance"] = {
   },
 };
 
+// LI01 - Receipt List (member receipts of the selected Vazhvathram between two dates)
+const LI01_HEADS = [
+  ["Regular Savings", "regularSavings", "1131"],
+  ["Bullet Savings", "bulletSavings", "1133"],
+  ["Special Savings", "specialSavingsAmount", "1132"],
+  ["Special Savings More", "specialSavingsMoreAmount", "1132"],
+  ["Livelihood Loan Support 1", "livelihoodLoanSupport1", "2211"],
+  ["Service Cost - Livelihood Loan Support 1", "serviceCost1", "3111"],
+  ["Livelihood Loan Support 2", "livelihoodLoanSupport2", "2212"],
+  ["Service Cost - Livelihood Loan Support 2", "serviceCost2", "3112"],
+  ["Housing Loan", "housingLoan", "2213"],
+  ["Housing Service Cost", "housingServiceCost", "3113"],
+  ["Donation", "donation", "3320"],
+  ["Jothi Fund", "jothiFund", ""],
+  ["Risk Fund", "riskFund", ""],
+  ["DRR Fund", "drrFund", ""],
+  ["Subscription / Entrance Fee", "subsEntFee", "3311"],
+  ["Specified Programme Fund", "specifiedProgFund", ""],
+  ["Member Life", "memberLife", ""],
+  ["Spouse Life", "spouseLife", ""],
+  ["Livestock", "livestock", ""],
+  ["Health", "health", ""],
+  ["Pension", "pension", ""],
+  ["Endowment", "endowment", ""],
+  ["Crop", "crop", ""],
+  ["Tata AIA Member", "tataAiaMember", ""],
+  ["Tata AIA Spouse", "tataAiaSpouse", ""],
+  ["Life Member", "lifeMember", ""],
+  ["Life Spouse", "lifeSpouse", ""],
+  ["Mutual Health", "mutualHealth", ""],
+  ["Mutual Livestock", "mutualLivestock", ""],
+  ["Mutual Crop", "mutualCrop", ""],
+  ["Funeral", "funeral", ""],
+  ["Admin", "admin", ""],
+  ["Nalam", "nalam", ""],
+];
+MASTER_LAYOUTS["LI01 - Receipt List"] = {
+  sources: {
+    main: "/member-receipts",
+    members: "/members",
+    vaz: "/vazhvathrams",
+  },
+  build: ({ main, members, vaz }) => {
+    const params = new URLSearchParams(window.location.search);
+    const wanted = normText(params.get("vazhvathram") || "");
+    const from = ledgerDate(params.get("from") || CURRENT_FINANCIAL_YEAR.apiStartDate);
+    const to = ledgerDate(params.get("to") || CURRENT_FINANCIAL_YEAR.apiEndDate);
+    const v = vaz.find((x) => normText(x.vazhvathramName) === wanted || normText(x.vazhvathramCode) === wanted) || {};
+    const mine = new Map();
+    members.forEach((m) => {
+      const k = normText(m.memberCode);
+      if (!k || mine.has(k)) return;
+      if (!wanted || normText(m.vazhvathramName) === wanted || normText(m.vazhvathramCode) === wanted) mine.set(k, m);
+    });
+    const blocks = main
+      .filter((r) => {
+        const d = ledgerDate(r.receiptDate);
+        return d && (!from || d >= from) && (!to || d <= to) && mine.has(normText(r.memberCode));
+      })
+      .sort((a, b) =>
+        ledgerDate(a.receiptDate) - ledgerDate(b.receiptDate) ||
+        ledgerNum(a.receiptNo) - ledgerNum(b.receiptNo)
+      )
+      .map((r, i) => {
+        const entries = LI01_HEADS.map(([label, field, code]) => ({
+          label: code ? `${code}-${label}` : label,
+          amount: ledgerNum(r[field]),
+        })).filter((e) => e.amount !== 0);
+        if (!entries.length && ledgerNum(r.total) > 0) entries.push({ label: r.accountType || "Member Receipt", amount: ledgerNum(r.total) });
+        const m = mine.get(normText(r.memberCode)) || {};
+        return {
+          id: r.id ?? i, sl: i + 1, date: ledgerText(ledgerDate(r.receiptDate)), no: r.receiptNo,
+          member: `${r.memberCode || ""}-${String(m.memberName || r.memberName || "").toUpperCase()}`,
+          type: r.cash || "", by: r.enteredBy || "", entries,
+          total: entries.reduce((t, e) => t + e.amount, 0),
+        };
+      });
+    return [{
+      id: "li01", blocks, grand: blocks.reduce((t, b) => t + b.total, 0),
+      from: from ? ledgerText(from) : "", to: to ? ledgerText(to) : "",
+      vaz: [v.vazhvathramCode, String(v.vazhvathramName || params.get("vazhvathram") || "").toUpperCase()].filter(Boolean).join(" - "),
+    }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #333", padding: "2px 4px", fontSize: "16px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
+        <div style={{ textAlign: "center", fontWeight: "bold", fontSize: "17px" }}>Receipts details from {r.from} to {r.to}</div>
+        <div style={{ textAlign: "center", fontWeight: "bold", fontSize: "17px", marginBottom: "4px" }}>Vazhvathram : {r.vaz}</div>
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <thead>
+            <tr>
+              <th style={head}>Record<br />Number</th><th style={head}>Receipt<br />Date</th><th style={head}>Receipt<br />Number</th>
+              <th style={head}>Member/Vazhvathram Code</th><th style={head}>Account Head</th><th style={head}>Amount</th>
+              <th style={head}>Receipt<br />Type</th><th style={head}>Entered<br />By</th>
+            </tr>
+          </thead>
+          <tbody>
+            {r.blocks.map((b) => (
+              <React.Fragment key={b.id}>
+                {b.entries.map((e, k) => (
+                  <tr key={k}>
+                    <td style={{ ...cell, textAlign: "center" }}>{k === 0 ? b.sl : ""}</td>
+                    <td style={{ ...cell, textAlign: "center" }}>{k === 0 ? b.date : ""}</td>
+                    <td style={{ ...cell, textAlign: "center" }}>{k === 0 ? b.no : ""}</td>
+                    <td style={cell}>{k === 0 ? b.member : ""}</td>
+                    <td style={cell}>{e.label}</td>
+                    <td style={{ ...cell, textAlign: "right" }}>{e.amount}</td>
+                    <td style={{ ...cell, textAlign: "center" }}>{k === 0 ? b.type : ""}</td>
+                    <td style={{ ...cell, textAlign: "center" }}>{k === 0 ? b.by : ""}</td>
+                  </tr>
+                ))}
+                <tr>
+                  <td colSpan={5} style={{ ...cell, textAlign: "center" }}>Total</td>
+                  <td style={{ ...cell, textAlign: "right" }}>{b.total}</td>
+                  <td colSpan={2} style={cell} />
+                </tr>
+                <tr><td colSpan={8} style={{ height: "14px", border: "1px solid #333" }} /></tr>
+              </React.Fragment>
+            ))}
+            <tr>
+              <td colSpan={5} style={{ ...head }}>Grand Total</td>
+              <td style={{ ...cell, textAlign: "right" }}>{r.grand}</td>
+              <td colSpan={2} style={cell} />
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
 const MasterListPage = ({ report }) => {
   const [rows, setRows] = useState([]);
   const [message, setMessage] = useState("Loading...");
@@ -42697,7 +42831,21 @@ window.open(reportUrl.toString(), "_blank");
           />
         </div>
         <div className="center-action">
-          <button type="button" onClick={executeTransactionList} disabled={transactionListLoading}>
+          <button type="button"
+            onClick={() =>
+              /^LI01/.test(selectedTransactionList)
+                ? openResultInNewTab({
+                    page: "masterList",
+                    type: "all",
+                    extra: {
+                      report: selectedTransactionList,
+                      from: transactionListFromDate,
+                      to: transactionListToDate,
+                    },
+                  })
+                : executeTransactionList()
+            }
+            disabled={transactionListLoading}>
             {transactionListLoading ? "Loading..." : "Execute"}
           </button>
         </div>
