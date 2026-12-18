@@ -7463,7 +7463,7 @@ MASTER_LAYOUTS["LI01 - Receipt List"] = {
           </thead>
           <tbody>
             {r.blocks.map((b) => (
-              <React.Fragment key={b.id}>
+              <Fragment key={b.id}>
                 {b.entries.map((e, k) => (
                   <tr key={k}>
                     <td style={{ ...cell, textAlign: "center" }}>{k === 0 ? b.sl : ""}</td>
@@ -7482,7 +7482,7 @@ MASTER_LAYOUTS["LI01 - Receipt List"] = {
                   <td colSpan={2} style={cell} />
                 </tr>
                 <tr><td colSpan={8} style={{ height: "14px", border: "1px solid #333" }} /></tr>
-              </React.Fragment>
+              </Fragment>
             ))}
             <tr>
               <td colSpan={5} style={{ ...head }}>Grand Total</td>
