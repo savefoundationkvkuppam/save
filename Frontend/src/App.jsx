@@ -23729,6 +23729,59 @@ try {
       setTransactionListLoading(false);
     }
   };
+    // Dates that exist in the database for the selected list (used by the From / To drop-downs)
+  const getTransactionListDates = () => {
+    const name = selectedTransactionList;
+    let raw = [];
+    if (name.startsWith("LI01")) {
+      raw = filterTransactionsByContext(memberReceiptRecords).map((r) => r.receiptDate);
+    } else if (name.includes("Receipt")) {
+      raw = [
+        ...filterTransactionsByContext(memberReceiptRecords).map((r) => r.receiptDate),
+        ...otherReceiptRecords.map((r) => r.receiptDate),
+      ];
+    } else if (name.includes("Payment")) {
+      raw = [
+        ...filterTransactionsByContext(memberPaymentRecords).map((r) => r.voucherDate),
+        ...otherPaymentRecords.map((r) => r.voucherDate),
+      ];
+    } else if (name.includes("Journal")) {
+      raw = [
+        ...memberJournalRecords.filter((r) => isMemberInCurrentContext(r.member)).map((r) => r.date),
+        ...otherJournalRecords.map((r) => r.journalDate),
+      ];
+    } else if (name.includes("Fixed Deposit")) {
+      raw = fixedDepositRecords.map((r) => r.fdDate);
+    }
+    const pad2 = (n) => String(n).padStart(2, "0");
+    const seen = new Map();
+    raw.forEach((value) => {
+      const d = parseTransactionListDate(value);
+      if (!d) return;
+      seen.set(`${pad2(d.getDate())}-${pad2(d.getMonth() + 1)}-${d.getFullYear()}`, d.getTime());
+    });
+    return Array.from(seen.entries()).sort((a, b) => a[1] - b[1]).map(([text]) => text);
+  };
+
+  // When the list (or its data) changes, start with the first and last dates that exist
+  useEffect(() => {
+    const dates = getTransactionListDates();
+    if (dates.length) {
+      setTransactionListFromDate(dates[0]);
+      setTransactionListToDate(dates[dates.length - 1]);
+    }
+  }, [
+    selectedTransactionList,
+    memberReceiptRecords,
+    otherReceiptRecords,
+    memberPaymentRecords,
+    otherPaymentRecords,
+    memberJournalRecords,
+    otherJournalRecords,
+    fixedDepositRecords,
+    selectedCluster,
+    selectedVazhvathram,
+  ]);
 
   // =========================================================
   // TRANSACTIONS / ATTENDANCE
@@ -42814,21 +42867,27 @@ window.open(reportUrl.toString(), "_blank");
             <option key={option} value={option}>{option}</option>
           ))}
         </select>
-        <div className="legacy-form-row">
+                <div className="legacy-form-row">
           <label>From Date</label>
-          <input
+          <select
             value={transactionListFromDate}
             onChange={(event) => setTransactionListFromDate(event.target.value)}
-            placeholder="dd-mm-yyyy"
-          />
+          >
+            {getTransactionListDates().map((d) => (
+              <option key={d} value={d}>{d}</option>
+            ))}
+          </select>
         </div>
         <div className="legacy-form-row">
           <label>To Date</label>
-          <input
+          <select
             value={transactionListToDate}
             onChange={(event) => setTransactionListToDate(event.target.value)}
-            placeholder="dd-mm-yyyy"
-          />
+          >
+            {getTransactionListDates().map((d) => (
+              <option key={d} value={d}>{d}</option>
+            ))}
+          </select>
         </div>
         <div className="center-action">
           <button type="button"
