@@ -23770,15 +23770,13 @@ try {
       setTransactionListFromDate(dates[0]);
       setTransactionListToDate(dates[dates.length - 1]);
     }
-  }, [
+    }, [
     selectedTransactionList,
     memberReceiptRecords,
     otherReceiptRecords,
     memberPaymentRecords,
     otherPaymentRecords,
     memberJournalRecords,
-    otherJournalRecords,
-    fixedDepositRecords,
     selectedCluster,
     selectedVazhvathram,
   ]);
