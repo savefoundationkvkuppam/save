@@ -4494,8 +4494,8 @@ const ConfirmationReceiptsPanel = ({ cluster, vazhvathram }) => {
     setMonth("");
     if (!vazhvathram) return;
     let cancelled = false;
-    Promise.all([apiRequest("/members"), apiRequest("/member-receipts")])
-      .then(([members, receipts]) => {
+    Promise.all([apiRequest("/members"), apiRequest("/member-receipts"), apiRequest("/member-journals")])
+      .then(([members, receipts, journals]) => {
         if (cancelled) return;
         const codes = new Set(
           (Array.isArray(members) ? members : [])
@@ -4506,6 +4506,11 @@ const ConfirmationReceiptsPanel = ({ cluster, vazhvathram }) => {
         (Array.isArray(receipts) ? receipts : []).forEach((r) => {
           const d = parseDate(r.receiptDate);
           if (d && codes.has(norm(r.memberCode))) found.add(`${d.getFullYear()}-${pad(d.getMonth() + 1)}`);
+        (Array.isArray(journals) ? journals : []).forEach((j) => {
+          const d = parseDate(j.date);
+          const who = norm(j.member);
+          if (d && (codes.has(who) || codes.has(who.split(/[\s-]+/)[0]))) found.add(`${d.getFullYear()}-${pad(d.getMonth() + 1)}`);
+        });
         });
         const list = Array.from(found).sort().reverse();
         setMonths(list);
@@ -4523,10 +4528,11 @@ const ConfirmationReceiptsPanel = ({ cluster, vazhvathram }) => {
     setMessage("");
     setResult(null);
     try {
-      const [members, receipts, vazList] = await Promise.all([
+      const [members, receipts, vazList, journals] = await Promise.all([
         apiRequest("/members"),
         apiRequest("/member-receipts"),
         apiRequest("/vazhvathrams"),
+        apiRequest("/member-journals"),
       ]);
       const vaz =
         (Array.isArray(vazList) ? vazList : []).find(
@@ -4568,8 +4574,34 @@ const ConfirmationReceiptsPanel = ({ cluster, vazhvathram }) => {
           };
         });
 
-      setResult({ vaz, from, to, blocks, grand: blocks.reduce((t, b) => t + b.total, 0) });
-      if (blocks.length === 0) setMessage("No receipts found for this vazhvathram in this month.");
+      const journalBlocks = (Array.isArray(journals) ? journals : [])
+        .filter((j) => {
+          const d = parseDate(j.date);
+          const who = norm(j.member);
+          return d && d >= from && d <= to && (mine.has(who) || mine.has(who.split(/[\s-]+/)[0]));
+        })
+        .sort((a, b) => parseDate(a.date) - parseDate(b.date) || String(a.jrNo).localeCompare(String(b.jrNo)))
+        .map((j) => {
+          const entries = [1, 2, 3, 4, 5, 6]
+            .map((n) => ({ label: String(j[`subLed${n}`] || "").trim(), type: String(j[`type${n}`] || ""), amount: num(j[`amt${n}`]) }))
+            .filter((e) => e.label && e.amount !== 0)
+            .map((e) => ({ label: `${e.label} (${/cr/i.test(e.type) ? "Cr" : "Dr"})`, amount: e.amount }));
+          const who = norm(j.member);
+          const member = mine.get(who) || mine.get(who.split(/[\s-]+/)[0]);
+          return {
+            id: `j${j.id}`,
+            date: fmt(parseDate(j.date)),
+            no: j.jrNo,
+            member: `${j.member || ""}-${(member && member.memberName) || ""}`,
+            type: "Journal",
+            by: "",
+            entries,
+            total: entries.filter((e) => e.label.endsWith("(Cr)")).reduce((t, e) => t + e.amount, 0),
+          };
+        });
+      const all = [...blocks, ...journalBlocks];
+      setResult({ vaz, from, to, blocks: all, grand: blocks.reduce((t, b) => t + b.total, 0) });
+      if (all.length === 0) setMessage("No receipts found for this vazhvathram in this month.");
     } catch (error) {
       setMessage(`Unable to load Confirmation data. ${error.message}`);
     } finally {
@@ -25275,7 +25307,11 @@ if (nextMeetingDate && attendanceDate && nextMeetingDate <= attendanceDate) {
     "April", "May", "June", "July", "August", "September",
     "October", "November", "December", "January", "February", "March",
   ];
-  const [autoJournalLockCode] = useState("0010101");
+  const autoJournalLockCode = String(
+    (vazhvathramRecords.find(
+      (r) => String(r.vazhvathramName || "").trim().toLowerCase() === String(selectedVazhvathram || "").trim().toLowerCase()
+    ) || {}).vazhvathramCode || ""
+  );
   const [autoJournalLockMonth, setAutoJournalLockMonth] = useState("April");
   const [autoJournalLockPassword, setAutoJournalLockPassword] = useState("");
   const [autoJournalLockStatus, setAutoJournalLockStatus] = useState(null);
@@ -25321,7 +25357,7 @@ useEffect(() => {
 
     loadLatestAttendanceDate();
   }
-}, [page, autoJournalLockMonth]);
+}, [page, autoJournalLockMonth, autoJournalLockCode]);
 
 
   const lockAutoJournal = async () => {
@@ -25331,18 +25367,26 @@ useEffect(() => {
     }
 
     try {
+      if (!autoJournalLockCode) {
+        alert("Select the Cluster and Vazhvathram in the top menu first.");
+        return;
+      }
       setAutoJournalLockLoading(true);
+      const fyYear = ["January", "February", "March"].includes(autoJournalLockMonth)
+        ? CURRENT_FINANCIAL_YEAR.apiEndDate.slice(0, 4)
+        : CURRENT_FINANCIAL_YEAR.apiStartDate.slice(0, 4);
       const saved = await apiRequest("/auto-journal-locks/lock", {
         method: "POST",
         body: JSON.stringify({
           vazhvathramCode: autoJournalLockCode,
           month: autoJournalLockMonth,
+          year: fyYear,
           password: autoJournalLockPassword,
         }),
       });
       setAutoJournalLockStatus(saved);
       setAutoJournalLockPassword("");
-      alert(`Auto Journal locked for ${autoJournalLockMonth}.`);
+      alert(`Auto Journal locked for ${autoJournalLockMonth}.\n${saved.summary || ""}`);
     } catch (error) {
       console.error("Auto Journal Lock save error:", error);
       alert(`Unable to lock auto journal.\n${error.message}`);
