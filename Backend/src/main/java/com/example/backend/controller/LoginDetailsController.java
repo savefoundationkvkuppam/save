@@ -98,7 +98,19 @@ public class LoginDetailsController {
         fails.remove(id);
         audit("LOGIN", id, 200);
         LoginDetails user = found.get();
+        java.time.LocalDate today = java.time.LocalDate.now();
+        java.time.LocalDate changedOn;
+        try {
+            changedOn = java.time.LocalDate.parse(user.getPasswordChangedOn());
+        } catch (Exception e) {
+            changedOn = today;                       // existing users: their 3 months start now
+            user.setPasswordChangedOn(today.toString());
+            repository.save(user);
+        }
+        long passwordAge = java.time.temporal.ChronoUnit.DAYS.between(changedOn, today);
         Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("passwordExpired", passwordAge >= 90);
+        body.put("passwordDaysLeft", Math.max(0, 90 - passwordAge));
         body.put("token", tokens.issue(user.getUserId(), user.getRole()));
         body.put("user", user);
         return ResponseEntity.ok(body);
@@ -157,8 +169,12 @@ public class LoginDetailsController {
             audit("PASSWORD_CHANGE_FAILED", id, 401);
             return ResponseEntity.status(401).body("Current password is wrong.");
         }
+        if (newPassword.equals(oldPassword)) {
+            return ResponseEntity.badRequest().body("New password must be different from the current password.");
+        }
         LoginDetails user = found.get();
         user.setPassword(ENCODER.encode(newPassword));
+        user.setPasswordChangedOn(java.time.LocalDate.now().toString());
         repository.save(user);
         fails.remove(id);
         audit("PASSWORD_CHANGED", id, 200);
@@ -181,6 +197,8 @@ public class LoginDetailsController {
         }
         LoginDetails user = found.get();
         user.setPassword(ENCODER.encode(newPassword));
+        repository.save(user);
+        user.setPasswordChangedOn(java.time.LocalDate.now().toString());
         repository.save(user);
         fails.remove(user.getUserId() == null ? "" : user.getUserId().trim());
         audit("PASSWORD_RESET", user.getUserId() + " by " + http.getAttribute("authUser"), 200);
