@@ -16,8 +16,16 @@ public class AutoJournalLock {
     private String passwordHash;
 
     private boolean locked;
+    private String year;
+
+    @Transient
+    private String summary;
 
     public AutoJournalLock() {}
+    public String getYear() { return year; }
+    public void setYear(String value) { year = value; }
+    public String getSummary() { return summary; }
+    public void setSummary(String value) { summary = value; }
 
     public Long getId() { return id; }
     public String getVazhvathramCode() { return vazhvathramCode; }
