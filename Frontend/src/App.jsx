@@ -4425,56 +4425,17 @@ const ResetRequestsPanel = () => {
     </>
   );
 };
+
 const ConfirmationReceiptsPanel = ({ cluster, vazhvathram }) => {
-  const [month, setMonth] = useState("");
-  const [months, setMonths] = useState([]);
+  const [dates, setDates] = useState([]);
+  const [asOn, setAsOn] = useState("");
   const [result, setResult] = useState(null);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
-  // Account heads in the order shown on the page. Add a code as the third value when you know it.
-  const HEADS = [
-    ["Regular Savings", "regularSavings", "1131"],
-    ["Bullet Savings", "bulletSavings", ""],
-    ["Special Savings", "specialSavingsAmount", ""],
-    ["Special Savings More", "specialSavingsMoreAmount", ""],
-    ["Livelihood Loan Support 1", "livelihoodLoanSupport1", "2211"],
-    ["Service Cost - Livelihood Loan Support 1", "serviceCost1", "3111"],
-    ["Livelihood Loan Support 2", "livelihoodLoanSupport2", ""],
-    ["Service Cost - Livelihood Loan Support 2", "serviceCost2", ""],
-    ["Housing Loan", "housingLoan", ""],
-    ["Housing Service Cost", "housingServiceCost", ""],
-    ["Donation", "donation", ""],
-    ["Jothi Fund", "jothiFund", ""],
-    ["Risk Fund", "riskFund", ""],
-    ["DRR Fund", "drrFund", ""],
-    ["Subscription / Entrance Fee", "subsEntFee", "3311"],
-    ["Specified Programme Fund", "specifiedProgFund", ""],
-    ["Member Life", "memberLife", ""],
-    ["Spouse Life", "spouseLife", ""],
-    ["Livestock", "livestock", ""],
-    ["Health", "health", ""],
-    ["Pension", "pension", ""],
-    ["Endowment", "endowment", ""],
-    ["Crop", "crop", ""],
-    ["Tata AIA Member", "tataAiaMember", ""],
-    ["Tata AIA Spouse", "tataAiaSpouse", ""],
-    ["Life Member", "lifeMember", ""],
-    ["Life Spouse", "lifeSpouse", ""],
-    ["Mutual Health", "mutualHealth", ""],
-    ["Mutual Livestock", "mutualLivestock", ""],
-    ["Mutual Crop", "mutualCrop", ""],
-    ["Funeral", "funeral", ""],
-    ["Admin", "admin", ""],
-    ["Nalam", "nalam", ""],
-  ];
-
   const pad = (n) => String(n).padStart(2, "0");
-  const fmt = (d) => `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}`;
-  const monthLabel = (ym) => {
-    const [y, m] = ym.split("-").map(Number);
-    return new Date(y, m - 1, 1).toLocaleString("en-IN", { month: "long", year: "numeric" });
-  };
+  const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const dmy = (d) => `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}`;
   const num = (v) => Number(String(v ?? "").replace(/,/g, "")) || 0;
   const norm = (x) => String(x ?? "").trim().toLowerCase();
   const parseDate = (v) => {
@@ -4485,123 +4446,144 @@ const ConfirmationReceiptsPanel = ({ cluster, vazhvathram }) => {
     if (m) return new Date(+m[3], +m[2] - 1, +m[1]);
     return null;
   };
+  const codeOf = (t) => { const m = String(t || "").match(/\b(\d{4})\b/); return m ? m[1] : ""; };
+  const memberKey = (text, mine) => {
+    const w = norm(text);
+    if (mine.has(w)) return w;
+    const first = w.split(/[\s-]+/)[0];
+    return mine.has(first) ? first : "";
+  };
+  const LOAN = "Livelihood Loan Support 1";
 
-  // Clear the old result when the top menu selection changes.
-    useEffect(() => {
+  const groupMembers = (members) =>
+    (Array.isArray(members) ? members : []).filter(
+      (m) => (!cluster || norm(m.clusterName) === norm(cluster)) && norm(m.vazhvathramName) === norm(vazhvathram)
+    );
+
+  // The date drop-down is filled with the dates found in this group's own records.
+  useEffect(() => {
     setResult(null);
     setMessage("");
-    setMonths([]);
-    setMonth("");
+    setDates([]);
+    setAsOn("");
     if (!vazhvathram) return;
     let cancelled = false;
-    Promise.all([apiRequest("/members"), apiRequest("/member-receipts"), apiRequest("/member-journals")])
-      .then(([members, receipts, journals]) => {
+    Promise.all([
+      apiRequest("/members"), apiRequest("/member-receipts"),
+      apiRequest("/member-payments"), apiRequest("/member-journals"),
+    ])
+      .then(([members, receipts, payments, journals]) => {
         if (cancelled) return;
-        const codes = new Set(
-          (Array.isArray(members) ? members : [])
-            .filter((m) => (!cluster || norm(m.clusterName) === norm(cluster)) && norm(m.vazhvathramName) === norm(vazhvathram))
-            .map((m) => norm(m.memberCode))
-        );
+        const mine = new Map();
+        groupMembers(members).forEach((m) => mine.set(norm(m.memberCode), m));
         const found = new Set();
-        (Array.isArray(receipts) ? receipts : []).forEach((r) => {
-          const d = parseDate(r.receiptDate);
-          if (d && codes.has(norm(r.memberCode))) found.add(`${d.getFullYear()}-${pad(d.getMonth() + 1)}`);
-        (Array.isArray(journals) ? journals : []).forEach((j) => {
-          const d = parseDate(j.date);
-          const who = norm(j.member);
-          if (d && (codes.has(who) || codes.has(who.split(/[\s-]+/)[0]))) found.add(`${d.getFullYear()}-${pad(d.getMonth() + 1)}`);
-        });
-        });
+        const add = (v) => { const d = parseDate(v); if (d) found.add(iso(d)); };
+        (Array.isArray(receipts) ? receipts : []).forEach((r) => { if (mine.has(norm(r.memberCode))) add(r.receiptDate); });
+        (Array.isArray(payments) ? payments : []).forEach((p) => { if (mine.has(norm(p.memberCode))) add(p.voucherDate); });
+        (Array.isArray(journals) ? journals : []).forEach((j) => { if (memberKey(j.member, mine)) add(j.date); });
         const list = Array.from(found).sort().reverse();
-        setMonths(list);
-        setMonth(list[0] || "");
-        if (list.length === 0) setMessage("No receipts have been entered for this vazhvathram yet.");
+        setDates(list);
+        setAsOn(list[0] || "");
       })
-      .catch(() => { if (!cancelled) setMessage("Could not load the months."); });
+      .catch(() => { if (!cancelled) setMessage("Could not load the dates."); });
     return () => { cancelled = true; };
   }, [cluster, vazhvathram]);
 
   const run = async () => {
     if (!vazhvathram) { setMessage("Choose a Vazhvathram in the top menu."); return; }
-    if (!/^\d{4}-\d{2}$/.test(month)) { setMessage("Choose a month."); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(asOn)) { setMessage("Choose a date."); return; }
     setLoading(true);
     setMessage("");
     setResult(null);
     try {
-      const [members, receipts, vazList, journals] = await Promise.all([
-        apiRequest("/members"),
-        apiRequest("/member-receipts"),
-        apiRequest("/vazhvathrams"),
-        apiRequest("/member-journals"),
+      const [members, receipts, payments, journals, vazList, clusterList, loans] = await Promise.all([
+        apiRequest("/members"), apiRequest("/member-receipts"), apiRequest("/member-payments"),
+        apiRequest("/member-journals"), apiRequest("/vazhvathrams"), apiRequest("/clusters"),
+        apiRequest(`/loans/overview?asOn=${asOn}&overdueOnly=false`),
       ]);
       const vaz =
         (Array.isArray(vazList) ? vazList : []).find(
           (x) => norm(x.vazhvathramName) === norm(vazhvathram) && (!cluster || norm(x.clusterName) === norm(cluster))
         ) || { vazhvathramCode: "", vazhvathramName: vazhvathram };
-
-      const [y, mo] = month.split("-").map(Number);
-      const from = new Date(y, mo - 1, 1);
-      const to = new Date(y, mo, 0);
+      const clus = (Array.isArray(clusterList) ? clusterList : []).find((c) => norm(c.clusterName) === norm(cluster)) || {};
+      const asOnDate = parseDate(asOn);
 
       const mine = new Map();
-      (Array.isArray(members) ? members : []).forEach((m) => {
-        const okCluster = !cluster || norm(m.clusterName) === norm(cluster);
-        if (okCluster && norm(m.vazhvathramName) === norm(vazhvathram)) mine.set(norm(m.memberCode), m);
+      groupMembers(members).forEach((m) => { if (!mine.has(norm(m.memberCode))) mine.set(norm(m.memberCode), m); });
+
+      const savings = new Map();
+      const bump = (k, v) => savings.set(k, (savings.get(k) || 0) + v);
+      (Array.isArray(receipts) ? receipts : []).forEach((r) => {
+        const d = parseDate(r.receiptDate);
+        const k = norm(r.memberCode);
+        if (d && d <= asOnDate && mine.has(k)) bump(k, num(r.regularSavings));
+      });
+      (Array.isArray(payments) ? payments : []).forEach((p) => {
+        const d = parseDate(p.voucherDate);
+        const k = norm(p.memberCode);
+        if (d && d <= asOnDate && mine.has(k)) bump(k, -num(p.savings));
+      });
+      (Array.isArray(journals) ? journals : []).forEach((j) => {
+        const d = parseDate(j.date);
+        const k = memberKey(j.member, mine);
+        if (!d || d > asOnDate || !k) return;
+        for (let n = 1; n <= 6; n++) {
+          if (codeOf(j[`subLed${n}`]) !== "1131") continue;
+          const a = num(j[`amt${n}`]);
+          bump(k, /cr/i.test(String(j[`type${n}`] || "")) ? a : -a);
+        }
       });
 
-      const blocks = (Array.isArray(receipts) ? receipts : [])
-        .filter((r) => {
-          const d = parseDate(r.receiptDate);
-          return d && d >= from && d <= to && mine.has(norm(r.memberCode));
-        })
-        .sort((a, b) => parseDate(a.receiptDate) - parseDate(b.receiptDate) || num(a.receiptNo) - num(b.receiptNo))
-        .map((r) => {
-          const entries = HEADS.map(([label, field, code]) => ({
-            label: code ? `${code}-${label}` : label,
-            amount: num(r[field]),
-          })).filter((e) => e.amount !== 0);
-          if (entries.length === 0 && num(r.total) > 0) entries.push({ label: r.accountType || "Member Receipt", amount: num(r.total) });
-          const member = mine.get(norm(r.memberCode));
-          return {
-            id: r.id,
-            date: fmt(parseDate(r.receiptDate)),
-            no: r.receiptNo,
-            member: `${r.memberCode || ""}-${(member && member.memberName) || r.memberName || ""}`,
-            type: r.cash || "",
-            by: r.enteredBy || "",
-            entries,
-            total: entries.reduce((t, e) => t + e.amount, 0),
-          };
-        });
+      const loanDate = new Map();
+      (Array.isArray(payments) ? payments : []).forEach((p) => {
+        const d = parseDate(p.voucherDate);
+        const k = norm(p.memberCode);
+        if (!d || d > asOnDate || !mine.has(k) || norm(p.loanType) !== norm(LOAN) || num(p.loanAmount) <= 0) return;
+        if (!loanDate.get(k) || d > loanDate.get(k)) loanDate.set(k, d);
+      });
+      const loanRow = new Map();
+      (Array.isArray(loans) ? loans : []).forEach((l) => {
+        if (norm(l.loanType) === norm(LOAN)) loanRow.set(norm(l.memberCode), l);
+      });
 
-      const journalBlocks = (Array.isArray(journals) ? journals : [])
-        .filter((j) => {
-          const d = parseDate(j.date);
-          const who = norm(j.member);
-          return d && d >= from && d <= to && (mine.has(who) || mine.has(who.split(/[\s-]+/)[0]));
-        })
-        .sort((a, b) => parseDate(a.date) - parseDate(b.date) || String(a.jrNo).localeCompare(String(b.jrNo)))
-        .map((j) => {
-          const entries = [1, 2, 3, 4, 5, 6]
-            .map((n) => ({ label: String(j[`subLed${n}`] || "").trim(), type: String(j[`type${n}`] || ""), amount: num(j[`amt${n}`]) }))
-            .filter((e) => e.label && e.amount !== 0)
-            .map((e) => ({ label: `${e.label} (${/cr/i.test(e.type) ? "Cr" : "Dr"})`, amount: e.amount }));
-          const who = norm(j.member);
-          const member = mine.get(who) || mine.get(who.split(/[\s-]+/)[0]);
+      const rows = Array.from(mine.values())
+        .sort((a, b) => String(a.memberCode).localeCompare(String(b.memberCode), undefined, { numeric: true }))
+        .map((m, i) => {
+          const k = norm(m.memberCode);
+          const l = loanRow.get(k);
+          const hasSav = savings.has(k);
           return {
-            id: `j${j.id}`,
-            date: fmt(parseDate(j.date)),
-            no: j.jrNo,
-            member: `${j.member || ""}-${(member && member.memberName) || ""}`,
-            type: "Journal",
-            by: "",
-            entries,
-            total: entries.filter((e) => e.label.endsWith("(Cr)")).reduce((t, e) => t + e.amount, 0),
+            sl: i + 1,
+            code: m.memberCode,
+            name: m.memberName,
+            sav: hasSav ? Math.round(savings.get(k)) : null,
+            date: l && loanDate.get(k) ? dmy(loanDate.get(k)) : "",
+            principal: l ? Math.round(l.outstanding) : null,
+            sc: l ? Math.round(l.interestDue) : null,
           };
         });
-      const all = [...blocks, ...journalBlocks];
-      setResult({ vaz, from, to, blocks: all, grand: blocks.reduce((t, b) => t + b.total, 0) });
-      if (all.length === 0) setMessage("No receipts found for this vazhvathram in this month.");
+      // Negative amounts are shown in the rows but are not added into the totals.
+      const total = (key) => rows.reduce((t, r) => t + (r[key] !== null && r[key] > 0 ? r[key] : 0), 0);
+
+      let notPassed = false;
+      try {
+        const locks = await apiRequest("/auto-journal-locks");
+        const monthName = asOnDate.toLocaleString("en-US", { month: "long" });
+        notPassed = !(Array.isArray(locks) ? locks : []).some(
+          (x) =>
+            norm(x.vazhvathramCode) === norm(vaz.vazhvathramCode) &&
+            norm(x.month) === norm(monthName) &&
+            x.locked !== false &&
+            (!x.year || String(x.year) === String(asOnDate.getFullYear()))
+        );
+      } catch (e) {
+        notPassed = false;
+      }
+
+      setResult({
+        vaz, clus, asOn: dmy(asOnDate), rows, notPassed,
+        totals: { sav: total("sav"), principal: total("principal"), sc: total("sc") },
+      });
     } catch (error) {
       setMessage(`Unable to load Confirmation data. ${error.message}`);
     } finally {
@@ -4610,6 +4592,8 @@ const ConfirmationReceiptsPanel = ({ cluster, vazhvathram }) => {
   };
 
   const cell = { border: "1px solid #333", padding: "4px" };
+  const right = { ...cell, textAlign: "right" };
+  const show = (v) => (v === null || v === undefined ? "" : v);
 
   return (
     <div style={{ fontFamily: "Times New Roman, serif" }}>
@@ -4618,60 +4602,68 @@ const ConfirmationReceiptsPanel = ({ cluster, vazhvathram }) => {
         <span>{cluster || "-"} / {vazhvathram || "-"}</span>
       </div>
       <div className="legacy-report-row">
-        <strong>Month</strong>
-        <select value={month} onChange={(e) => { setMonth(e.target.value); setResult(null); }}>
-          {months.length === 0 && <option value="">No data</option>}
-          {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
+        <strong>Date</strong>
+        <select value={asOn} onChange={(e) => { setAsOn(e.target.value); setResult(null); }}>
+          {dates.length === 0 && <option value="">Select</option>}
+          {dates.map((d) => <option key={d} value={d}>{dmy(parseDate(d))}</option>)}
         </select>
       </div>
       <div className="legacy-report-actions">
-            <button disabled={loading || !month} onClick={run}>{loading ? "Loading..." : "Execute"}</button>
+        <button disabled={loading || !asOn} onClick={run}>{loading ? "Loading..." : "Execute"}</button>
       </div>
       {message && <div style={{ marginTop: "10px", fontWeight: "bold", textAlign: "center" }}>{message}</div>}
 
-      {result && result.blocks.length > 0 && (
+      {result && (
         <div style={{ marginTop: "14px", overflowX: "auto" }}>
-          <div style={{ textAlign: "center", fontWeight: "bold" }}>
-            Receipts details from {fmt(result.from)} to {fmt(result.to)}
+          {result.notPassed && (
+            <div style={{ textAlign: "center", color: "#e00000", fontWeight: "bold", fontSize: "26px" }}>
+              Monthly Auto Journal Not Passed.
+            </div>
+          )}
+          <div style={{ textAlign: "center", fontWeight: "bold" }}>Member Confirmation - Date : {result.asOn}</div>
+          <div style={{ textAlign: "center", fontWeight: "bold", marginBottom: "6px" }}>
+            Vazhvathram : {result.vaz.vazhvathramCode ? `${result.vaz.vazhvathramCode} - ` : ""}{String(result.vaz.vazhvathramName || "").toUpperCase()}
           </div>
-          <div style={{ textAlign: "center", fontWeight: "bold", marginBottom: "8px" }}>
-            Vazhvathram : {result.vaz.vazhvathramCode ? `${result.vaz.vazhvathramCode} - ` : ""}{result.vaz.vazhvathramName}
+          <div style={{ textAlign: "right", fontSize: "13px" }}>
+            Cluster : {result.clus.clusterCode ? `${result.clus.clusterCode} - ` : ""}{cluster}
           </div>
           <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
             <thead>
               <tr>
-                {["Record Number", "Receipt Date", "Receipt Number", "Member/Vazhvathram Code", "Account Head", "Amount", "Receipt Type", "Entered By"].map((h) => (
-                  <th key={h} style={{ ...cell, textAlign: "center" }}>{h}</th>
-                ))}
+                <th rowSpan={2} style={{ ...cell, textAlign: "center" }}>Sl. No.</th>
+                <th rowSpan={2} style={{ ...cell, textAlign: "center" }}>Member Code</th>
+                <th rowSpan={2} style={{ ...cell, textAlign: "center" }}>Member Name</th>
+                <th style={{ ...cell, textAlign: "center" }}>Regular Savings</th>
+                <th colSpan={3} style={{ ...cell, textAlign: "center" }}>Livelihood Support 1</th>
+                <th rowSpan={2} style={{ ...cell, textAlign: "center", minWidth: "140px" }}>Signature</th>
+              </tr>
+              <tr>
+                <th style={{ ...cell, textAlign: "center" }}>1131</th>
+                <th style={{ ...cell, textAlign: "center" }}>Date</th>
+                <th style={{ ...cell, textAlign: "center" }}>Principal O/S<br />2211</th>
+                <th style={{ ...cell, textAlign: "center" }}>S.C. O/S<br />3111</th>
               </tr>
             </thead>
             <tbody>
-              {result.blocks.map((b, i) => (
-                <Fragment key={b.id ?? i}>
-                  {b.entries.map((e, k) => (
-                    <tr key={k}>
-                      <td style={{ ...cell, textAlign: "center" }}>{k === 0 ? b.no : ""}</td>
-                      <td style={{ ...cell, textAlign: "center" }}>{k === 0 ? b.date : ""}</td>
-                      <td style={{ ...cell, textAlign: "center" }}>{k === 0 ? b.no : ""}</td>
-                      <td style={cell}>{k === 0 ? b.member : ""}</td>
-                      <td style={cell}>{e.label}</td>
-                      <td style={{ ...cell, textAlign: "right" }}>{e.amount.toFixed(2)}</td>
-                      <td style={{ ...cell, textAlign: "center" }}>{k === 0 ? b.type : ""}</td>
-                      <td style={{ ...cell, textAlign: "center" }}>{k === 0 ? b.by : ""}</td>
-                    </tr>
-                  ))}
-                  <tr>
-                    <td colSpan={5} style={{ ...cell, textAlign: "right", fontWeight: "bold" }}>Total</td>
-                    <td style={{ ...cell, textAlign: "right", fontWeight: "bold" }}>{b.total.toFixed(2)}</td>
-                    <td colSpan={2} style={cell} />
-                  </tr>
-                  <tr><td colSpan={8} style={{ height: "10px", border: "none" }} /></tr>
-                </Fragment>
+              {result.rows.map((r) => (
+                <tr key={r.code}>
+                  <td style={right}>{r.sl}</td>
+                  <td style={{ ...cell, textAlign: "center" }}>{r.code}</td>
+                  <td style={cell}>{r.name}</td>
+                  <td style={right}>{show(r.sav)}</td>
+                  <td style={{ ...cell, textAlign: "center" }}>{r.date}</td>
+                  <td style={right}>{show(r.principal)}</td>
+                  <td style={right}>{show(r.sc)}</td>
+                  <td style={cell} />
+                </tr>
               ))}
               <tr>
-                <td colSpan={5} style={{ ...cell, textAlign: "right", fontWeight: "bold" }}>Grand Total</td>
-                <td style={{ ...cell, textAlign: "right", fontWeight: "bold" }}>{result.grand.toFixed(2)}</td>
-                <td colSpan={2} style={cell} />
+                <td colSpan={3} style={{ ...cell, textAlign: "center", fontWeight: "bold" }}>Total</td>
+                <td style={{ ...right, fontWeight: "bold" }}>{result.totals.sav}</td>
+                <td style={cell} />
+                <td style={{ ...right, fontWeight: "bold" }}>{result.totals.principal}</td>
+                <td style={{ ...right, fontWeight: "bold" }}>{result.totals.sc}</td>
+                <td style={cell} />
               </tr>
             </tbody>
           </table>
@@ -4680,6 +4672,7 @@ const ConfirmationReceiptsPanel = ({ cluster, vazhvathram }) => {
     </div>
   );
 };
+
 const GradingPearlsPanel = ({ cluster, vazhvathram }) => {
   const MONTHS = ["April", "May", "June", "July", "August", "September", "October", "November", "December", "January", "February", "March"];
   const [level, setLevel] = useState("Federation");
