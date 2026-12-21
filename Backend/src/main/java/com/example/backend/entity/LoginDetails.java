@@ -15,12 +15,16 @@ public class LoginDetails {
     private String role;
     private String dataEntryEdit;
     private String program;
+    private String passwordChangedOn;
     private String userId;
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String password;
 
     public LoginDetails() {
     }
+    
+    public String getPasswordChangedOn() { return passwordChangedOn; }
+    public void setPasswordChangedOn(String passwordChangedOn) { this.passwordChangedOn = passwordChangedOn; }
 
     public Long getId() {
         return id;
