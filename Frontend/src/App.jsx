@@ -4147,7 +4147,7 @@ const AuditBackupPanel = () => {
   );
 };
 
-const PasswordPanel = () => {
+const PasswordPanel = ({ onChanged }) => {
   const myUserId = sessionStorage.getItem("saveUserId") || "";
   const adminRoles = ["ict team", "ceo login", "cfo login"];
   const isAdmin = adminRoles.includes((sessionStorage.getItem("saveRole") || "").trim().toLowerCase());
@@ -4170,6 +4170,7 @@ const PasswordPanel = () => {
         body: JSON.stringify({ userId: myUserId, oldPassword, newPassword }),
       });
       setMessage(typeof text === "string" ? text : "Password changed.");
+      if (onChanged) onChanged();
       setOldPassword(""); setNewPassword(""); setConfirmPassword("");
     } catch (error) {
       setMessage(error.message);
@@ -19406,9 +19407,31 @@ function App() {
     };
   }, []);
 
+  const [branchMaster, setBranchMaster] = useState([]);
+  useEffect(() => {
+    apiRequest("/branches")
+      .then((rows) => setBranchMaster(Array.isArray(rows) ? rows : []))
+      .catch(() => setBranchMaster([]));
+  }, []);
   const bankBranches = [
-    "UNION BANK OF INDIA - KV KUPPAM",
-  ];
+    ...new Set(
+      branchMaster
+        .map((b) => `${String(b.bankName || "").trim()} - ${String(b.branchName || "").trim()}`)
+        .filter((text) => text !== " - ")
+    ),
+  ].sort();
+  // Account numbers of the selected Vazhvathram, narrowed by SB / Loan type and by bank, branch
+  const accountOptions = (accountType, bankBranch) => {
+    const group = String(selectedVazhvathram || "").trim().toLowerCase();
+    const type = String(accountType || "").trim().toLowerCase();
+    const kind = type.startsWith("sb") ? "sb" : type.startsWith("loan") ? "loan" : "";
+    return (bankAccountRecords || []).filter((a) => {
+      if (group && String(a.vazhvathramName || "").trim().toLowerCase() !== group) return false;
+      if (kind && !String(a.accountType || "").trim().toLowerCase().startsWith(kind)) return false;
+      if (bankBranch && `${String(a.bankName || "").trim()} - ${String(a.branchName || "").trim()}`.toLowerCase() !== String(bankBranch).trim().toLowerCase()) return false;
+      return true;
+    });
+  };
   // =========================================================
   // COMMON / LOGIN
   // =========================================================
@@ -25994,8 +26017,8 @@ try {
 
   const resetBankAccountForm = () => {
     setBankAccountData({
-      bankName: "CANARA BANK",
-      branchName: "VELLORE",
+      bankName: "",
+      branchName: "",
       accountType: "Select A/c Type",
       accountNumber: "",
       accountDate: "",
@@ -26046,6 +26069,14 @@ try {
   };
 
   const handleBankAccountSave = async () => {
+  if (!branchMaster.some((b) => String(b.bankName || "").trim() === String(bankAccountData.bankName || "").trim() && String(b.branchName || "").trim() === String(bankAccountData.branchName || "").trim())) {
+    alert("Select the Bank and Branch from the list. If it is missing, add it under Master > Bank and Branch first.");
+    return;
+  }
+  if (!["SB A/C", "Loan A/C"].includes(bankAccountData.accountType)) {
+    alert("Select SB A/C or Loan A/C.");
+    return;
+  }
   try {
     let saved;
 
@@ -27235,12 +27266,17 @@ const handleAuditorAdd = () => {
           const result = JSON.parse(data);
           sessionStorage.setItem("saveToken", result.token || "");
           sessionStorage.setItem("saveRole", (result.user && result.user.role) || "");
+          if (result.passwordExpired) sessionStorage.setItem("savePwdExpired", "1");
+          else sessionStorage.removeItem("savePwdExpired");
+          if (!result.passwordExpired && result.passwordDaysLeft <= 7) {
+            alert(`Your password expires in ${result.passwordDaysLeft} day(s). Please change it under Pwd - Others.`);
+          }
         } catch (parseError) {
           console.error("Login response was not JSON", parseError);
         }
         sessionStorage.setItem("saveUserId", userId);
         alert("Login successful!");
-        setPage("attention");
+        setPage(sessionStorage.getItem("savePwdExpired") === "1" ? "forcePassword" : "attention");
       } else {
         alert(data || "Invalid UserID or Password");
       }
@@ -29650,6 +29686,15 @@ useEffect(() => {
   // ATTENTION PAGE
   // =========================================================
 
+  if (page === "forcePassword") {
+    return (
+      <div className="legacy-report-card" style={{ maxWidth: "520px", margin: "60px auto" }}>
+        <div className="legacy-report-title">Your password is more than 3 months old. Please change it to continue.</div>
+        <PasswordPanel onChanged={() => { sessionStorage.removeItem("savePwdExpired"); setPage("attention"); }} />
+      </div>
+    );
+  }
+  
   if (page === "attention") {
     return (
       <div className="attention-page">
@@ -41251,12 +41296,21 @@ if (page.startsWith("report:")) {
           <label>Branch</label>
           <select value={memberReceiptForm.branch} onChange={(e) => updateMemberReceiptField("branch", e.target.value)}>
             <option value="">Select Branch</option>
-            <option>UNION BANK KV KUPPAM</option>
+            {bankBranches.map((item) => <option key={item} value={item}>{item}</option>)}
           </select>
           <label>Acct No</label>
-          <select value={memberReceiptForm.accountNo} onChange={(e) => updateMemberReceiptField("accountNo", e.target.value)}>
+          <select
+            value={memberReceiptForm.accountNo}
+            onChange={(e) => {
+              const acc = accountOptions("", "").find((a) => a.accountNumber === e.target.value);
+              updateMemberReceiptField("accountNo", e.target.value);
+              if (acc) updateMemberReceiptField("branch", `${acc.bankName} - ${acc.branchName}`);
+            }}
+          >
             <option value="">Select Account</option>
-            <option>1001</option>
+            {accountOptions(memberReceiptForm.accountType, memberReceiptForm.branch).map((a) => (
+              <option key={a.id} value={a.accountNumber}>{a.accountNumber} ({a.accountType})</option>
+            ))}
           </select>
           <label>Chq No</label>
           <input className="short" value={memberReceiptForm.chequeNo} onChange={(e) => updateMemberReceiptField("chequeNo", e.target.value)} />
@@ -41694,10 +41748,6 @@ if (page.startsWith("report:")) {
       "Donations Received - 3321", "Programme Support Loss Provision - 3331"
     ];
 
-    const bankBranches = [
-      "UNION BANK OF INDIA - KV KUPPAM",
-    ];
-
     const updateOtherReceiptField = (field, value) => {
       setOtherReceiptForm((previous) => ({ ...previous, [field]: value }));
     };
@@ -41842,7 +41892,7 @@ if (!otherReceiptForm.subLedger.trim()) {
         <div className="legacy-form-row"><label>Receipt Date</label><input placeholder="dd-mm-yyyy" value={otherReceiptForm.receiptDate} onChange={(e) => updateOtherReceiptField("receiptDate", e.target.value)} /></div>
         <div className="legacy-grid-row compact"><label>Receipt Type</label><select value={otherReceiptForm.receiptType} onChange={(e) => updateOtherReceiptField("receiptType", e.target.value)}><option>Cash</option><option>Bank</option></select><label>Acct Type</label><select value={otherReceiptForm.accountType} onChange={(e) => updateOtherReceiptField("accountType", e.target.value)}><option>Select A/c Type</option><option>SB A/C</option><option>Loan A/C</option></select></div>
         <div className="legacy-form-row"><label>Bank and Branch</label><select value={otherReceiptForm.bankBranch} onChange={(e) => updateOtherReceiptField("bankBranch", e.target.value)}><option value="">Select Bank, Branch</option>{bankBranches.map((item) => <option key={item}>{item}</option>)}</select></div>
-        <div className="legacy-grid-row compact"><label>Account No and Cheque No</label><select value={otherReceiptForm.accountNo} onChange={(e) => updateOtherReceiptField("accountNo", e.target.value)}><option value="">Select Account</option><option>1001</option></select><label>Cheque No</label><input value={otherReceiptForm.chequeNo} onChange={(e) => updateOtherReceiptField("chequeNo", e.target.value)} /></div>
+        <div className="legacy-grid-row compact"><label>Account No and Cheque No</label><select value={otherReceiptForm.accountNo} onChange={(e) => { const acc = accountOptions("", "").find((a) => a.accountNumber === e.target.value); updateOtherReceiptField("accountNo", e.target.value); if (acc) updateOtherReceiptField("bankBranch", `${acc.bankName} - ${acc.branchName}`); }}><option value="">Select Account</option>{accountOptions(otherReceiptForm.accountType, otherReceiptForm.bankBranch).map((a) => <option key={a.id} value={a.accountNumber}>{a.accountNumber} ({a.accountType})</option>)}</select><label>Cheque No</label><input value={otherReceiptForm.chequeNo} onChange={(e) => updateOtherReceiptField("chequeNo", e.target.value)} /></div>
         <div className="legacy-form-row"><label>Sub Ledger</label><select value={otherReceiptForm.subLedger} onChange={(e) => updateOtherReceiptField("subLedger", e.target.value)}><option value="">Select Sub Ledger</option>{subLedgerOptions.map((item) => <option key={item}>{item}</option>)}</select></div>
         <div className="legacy-grid-row compact"><label>Amount</label><input value={otherReceiptForm.amount} onChange={(e) => updateOtherReceiptField("amount", e.target.value)} /><select value={otherReceiptForm.more} onChange={(e) => updateOtherReceiptField("more", e.target.value)}><option>No</option><option>Yes</option></select></div>
         <div className="legacy-form-row"><label>Linkage Branch</label><select value={otherReceiptForm.linkageBranch} onChange={(e) => updateOtherReceiptField("linkageBranch", e.target.value)}><option value="">Select Linkage Branch</option>{bankBranches.map((item) => <option key={item}>{item}</option>)}</select></div>
@@ -41938,7 +41988,7 @@ if (!otherReceiptForm.subLedger.trim()) {
 
         <div className="legacy-grid-row compact">
           <label>Account No.</label>
-          <select value={memberPaymentForm.accountNo} onChange={(e) => updateMemberPaymentField("accountNo", e.target.value)}><option value="">Select Acct No.</option></select>
+          <select value={memberPaymentForm.accountNo} onChange={(e) => { const acc = accountOptions("", "").find((a) => a.accountNumber === e.target.value); updateMemberPaymentField("accountNo", e.target.value); if (acc) updateMemberPaymentField("bankBranch", `${acc.bankName} - ${acc.branchName}`); }}><option value="">Select Acct No.</option>{accountOptions(memberPaymentForm.accountType, memberPaymentForm.bankBranch).map((a) => <option key={a.id} value={a.accountNumber}>{a.accountNumber} ({a.accountType})</option>)}</select>
           <label>Cheque No.</label>
           <input value={memberPaymentForm.chequeNo} onChange={(e) => updateMemberPaymentField("chequeNo", e.target.value)} disabled={memberPaymentForm.voucherType === "Cash"} />
         </div>
@@ -42215,10 +42265,19 @@ if (!otherReceiptForm.subLedger.trim()) {
 
         <div className="legacy-grid-row compact">
           <label>Account No.</label>
-          <input
+          <select
             value={otherPaymentForm.accountNo}
-            onChange={(e) => updateOtherPaymentField("accountNo", e.target.value)}
-          />
+            onChange={(e) => {
+              const acc = accountOptions("", "").find((a) => a.accountNumber === e.target.value);
+              updateOtherPaymentField("accountNo", e.target.value);
+              if (acc) updateOtherPaymentField("bankBranch", `${acc.bankName} - ${acc.branchName}`);
+            }}
+          >
+            <option value="">Select Acct No.</option>
+            {accountOptions(otherPaymentForm.accountType, otherPaymentForm.bankBranch).map((a) => (
+              <option key={a.id} value={a.accountNumber}>{a.accountNumber} ({a.accountType})</option>
+            ))}
+          </select>
           <label>Cheque No.</label>
           <input
             value={otherPaymentForm.chequeNo}
@@ -46905,8 +46964,8 @@ Cr. Interest on Bank Loan - Adjustments (3213) ............... Rs.500
         <div className="content master-content bank-account-content">
           <h1>Vazhvathram Bank Account Details</h1>
           <div className="master-form bank-account-form">
-            <div className="master-row"><label>Bank Name</label><select value={bankAccountData.bankName} onChange={e=>updateData(setBankAccountData,"bankName",e.target.value)}><option>Central Bank of India</option><option>Union Bank of India</option><option>Canara Bank</option></select></div>
-            <div className="master-row"><label>Branch Name</label><select value={bankAccountData.branchName} onChange={e=>updateData(setBankAccountData,"branchName",e.target.value)}><option>Vellore</option><option>KV KUPPAM</option></select></div>
+            <div className="master-row"><label>Bank Name</label><select value={bankAccountData.bankName} onChange={(e) => setBankAccountData((p) => ({ ...p, bankName: e.target.value, branchName: "" }))}><option value="">Select Bank</option>{[...new Set(branchMaster.map((b) => String(b.bankName || "").trim()).filter(Boolean))].sort().map((name) => <option key={name} value={name}>{name}</option>)}</select></div>
+            <div className="master-row"><label>Branch Name</label><select value={bankAccountData.branchName} onChange={(e) => updateData(setBankAccountData, "branchName", e.target.value)}><option value="">Select Branch</option>{branchMaster.filter((b) => String(b.bankName || "").trim() === String(bankAccountData.bankName || "").trim()).map((b) => <option key={b.id} value={b.branchName}>{b.branchName}</option>)}</select></div>
             <div className="master-row"><label>SB A/C or Loan A/C</label><select value={bankAccountData.accountType} onChange={e=>updateData(setBankAccountData,"accountType",e.target.value)}><option>Select A/c Type</option><option>SB A/C</option><option>Loan A/C</option></select></div>
             <div className="master-row"><label>Account Number</label><input value={bankAccountData.accountNumber} onChange={e=>updateData(setBankAccountData,"accountNumber",e.target.value)} /></div>
             <div className="master-row"><label>Account Date</label><input type="date" value={bankAccountData.accountDate} onChange={e=>updateData(setBankAccountData,"accountDate",e.target.value)} /></div>
