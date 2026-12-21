@@ -16,9 +16,12 @@ import java.util.Map;
 @CrossOrigin(origins = "http://localhost:5173")
 public class AutoJournalLockController {
     private final AutoJournalLockRepository repository;
+    private final com.example.backend.AutoJournalService autoJournal;
 
-    public AutoJournalLockController(AutoJournalLockRepository repository) {
+    public AutoJournalLockController(AutoJournalLockRepository repository,
+                                     com.example.backend.AutoJournalService autoJournal) {
         this.repository = repository;
+        this.autoJournal = autoJournal;
     }
 
     @GetMapping
@@ -49,12 +52,24 @@ public class AutoJournalLockController {
         AutoJournalLock lock = repository.findByVazhvathramCodeAndMonth(code, month)
                 .orElseGet(AutoJournalLock::new);
 
+        int year;
+        Map<String, Object> posted;
+        try {
+            year = Integer.parseInt(String.valueOf(request.get("year")).trim());
+            posted = autoJournal.post(code, month, year);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Month and year are required"));
+        }
+
         lock.setVazhvathramCode(code);
         lock.setMonth(month);
+        lock.setYear(String.valueOf(year));
         lock.setPasswordHash(sha256(password));
         lock.setLocked(true);
 
-        return ResponseEntity.ok(repository.save(lock));
+        AutoJournalLock saved = repository.save(lock);
+        saved.setSummary(String.valueOf(posted.get("message")));
+        return ResponseEntity.ok(saved);
     }
 
     @DeleteMapping("/{id}")
@@ -73,6 +88,12 @@ public class AutoJournalLockController {
             return ResponseEntity.status(401).body(Map.of("error", "Invalid password"));
         }
 
+        try {
+            if (lock.getYear() != null && !lock.getYear().isBlank()) {
+                autoJournal.remove(lock.getVazhvathramCode(), lock.getMonth(), Integer.parseInt(lock.getYear().trim()));
+            }
+        } catch (IllegalArgumentException ignored) {
+        }
         repository.deleteById(id);
         return ResponseEntity.noContent().build();
     }
