@@ -20,6 +20,7 @@ public class FixedDeposit {
     private String maturityDate;
     private String maturityAmount;
     private String closedDate;
+    private String vazhvathramCode;
 
     public FixedDeposit() {}
 
@@ -46,4 +47,6 @@ public class FixedDeposit {
     public void setMaturityAmount(String v) { maturityAmount = v; }
     public String getClosedDate() { return closedDate; }
     public void setClosedDate(String v) { closedDate = v; }
+    public String getVazhvathramCode() { return vazhvathramCode; }
+    public void setVazhvathramCode(String v) { vazhvathramCode = v; }
 }
