@@ -24072,10 +24072,7 @@ try {
       if (!d) return;
       seen.set(`${pad2(d.getDate())}-${pad2(d.getMonth() + 1)}-${d.getFullYear()}`, d.getTime());
     });
-    const sorted = Array.from(seen.entries()).sort((a, b) => a[1] - b[1]).map(([text]) => text);
-    if (sorted.length) return sorted;
-    // No records yet: offer the financial year start and end so the drop-downs are never empty
-    return [CURRENT_FINANCIAL_YEAR.apiStartDate, CURRENT_FINANCIAL_YEAR.apiEndDate].map((s) => s.split("-").reverse().join("-"));
+    return Array.from(seen.entries()).sort((a, b) => a[1] - b[1]).map(([text]) => text);
   };
 
   // When the list (or its data) changes, start with the first and last dates that exist
