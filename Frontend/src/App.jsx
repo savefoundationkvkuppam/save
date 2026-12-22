@@ -7502,7 +7502,7 @@ MASTER_LAYOUTS["LI01 - Receipt List"] = {
     const head = { ...cell, textAlign: "center", fontWeight: "bold" };
     return (
       <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
-        <div style={{ textAlign: "center", fontWeight: "bold", fontSize: "17px" }}>Receipts details from {r.from} to {r.to}</div>
+        <div style={{ textAlign: "center", fontWeight: "bold", fontSize: "17px" }}>{r.title || "Receipts details"} from {r.from} to {r.to}</div>
         <div style={{ textAlign: "center", fontWeight: "bold", fontSize: "17px", marginBottom: "4px" }}>Vazhvathram : {r.vaz}</div>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead>
@@ -8014,6 +8014,44 @@ MASTER_LAYOUTS["LI06 - Bank Loan List"] = {
         </table>
       </div>
     );
+  },
+};
+
+// LI08 - Receipt Edit List - Before Locking (receipts of the selected Vazhvathram in months that are not locked yet)
+MASTER_LAYOUTS["LI08 - Receipt Edit List - Before Locking"] = {
+  ...MASTER_LAYOUTS["LI01 - Receipt List"],
+  load: async (api) => {
+    const base = MASTER_LAYOUTS["LI01 - Receipt List"].sources;
+    const pairs = await Promise.all(
+      Object.entries(base).map(async ([name, url]) => {
+        const data = await api(url);
+        return [name, Array.isArray(data) ? data : []];
+      })
+    );
+    const data = Object.fromEntries(pairs);
+    const wanted = normText(new URLSearchParams(window.location.search).get("vazhvathram") || "");
+    const v = data.vaz.find((x) => normText(x.vazhvathramName) === wanted || normText(x.vazhvathramCode) === wanted) || {};
+    const names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    data.locked = new Set();
+    await Promise.all(
+      names.map(async (month) => {
+        try {
+          const s = await api(`/transaction-locks/status?vazhvathramCode=${encodeURIComponent(v.vazhvathramCode || "")}&month=${month}`);
+          if (s && s.locked) data.locked.add(month);
+        } catch (e) { /* no lock saved for this month */ }
+      })
+    );
+    return data;
+  },
+  build: (data) => {
+    const names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const open = data.main.filter((r) => {
+      const d = ledgerDate(r.receiptDate);
+      return d && !data.locked.has(names[d.getMonth()]);
+    });
+    return MASTER_LAYOUTS["LI01 - Receipt List"]
+      .build({ ...data, main: open })
+      .map((r) => ({ ...r, title: "Copy of Receipt Details Before Modification (Before Locking)" }));
   },
 };
 
@@ -25520,7 +25558,11 @@ if (nextMeetingDate && attendanceDate && nextMeetingDate <= attendanceDate) {
     "April", "May", "June", "July", "August", "September",
     "October", "November", "December", "January", "February", "March",
   ];
-  const [transactionLockCode] = useState("001");
+  const transactionLockCode = String(
+    (vazhvathramRecords.find(
+      (r) => String(r.vazhvathramName || "").trim().toLowerCase() === String(selectedVazhvathram || "").trim().toLowerCase()
+    ) || {}).vazhvathramCode || ""
+  );
   const [transactionLockMonth, setTransactionLockMonth] = useState("April");
   const [transactionLockPassword, setTransactionLockPassword] = useState("");
   const [transactionLockStatus, setTransactionLockStatus] = useState(null);
@@ -25545,7 +25587,7 @@ if (nextMeetingDate && attendanceDate && nextMeetingDate <= attendanceDate) {
     if (page === "transactionLock") {
       loadTransactionLockStatus();
     }
-  }, [page, transactionLockMonth]);
+    }, [page, transactionLockMonth, transactionLockCode]);
 
   const lockTransactions = async () => {
     if (!String(transactionLockPassword || "").trim()) {
@@ -43535,7 +43577,7 @@ window.open(reportUrl.toString(), "_blank");
         <div className="center-action">
           <button type="button"
             onClick={() =>
-              /^LI0[1-7]/.test(selectedTransactionList)
+              /^LI0[1-8]/.test(selectedTransactionList)
                 ? openResultInNewTab({
                     page: "masterList",
                     type: "all",
