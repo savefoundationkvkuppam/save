@@ -21,10 +21,12 @@ public class TransactionLockController {
     @GetMapping("/status")
     public ResponseEntity<TransactionLock> getStatus(
             @RequestParam String vazhvathramCode,
-            @RequestParam String month) {
-        return repository.findTopByVazhvathramCodeAndMonthOrderByIdDesc(vazhvathramCode, month)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+            @RequestParam String month,
+            @RequestParam(required = false) String clusterName) {
+        java.util.Optional<TransactionLock> found = isBlank(clusterName)
+                ? repository.findTopByVazhvathramCodeAndMonthOrderByIdDesc(vazhvathramCode, month)
+                : repository.findTopByVazhvathramCodeAndClusterNameAndMonthOrderByIdDesc(vazhvathramCode, clusterName.trim(), month);
+        return found.map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
     }
 
     @PostMapping("/lock")
@@ -36,9 +38,11 @@ public class TransactionLockController {
             return ResponseEntity.badRequest().body("Please enter password");
         }
 
-        TransactionLock lock = repository
-                .findTopByVazhvathramCodeAndMonthOrderByIdDesc(request.vazhvathramCode, request.month)
+        TransactionLock lock = (isBlank(request.clusterName)
+                ? repository.findTopByVazhvathramCodeAndMonthOrderByIdDesc(request.vazhvathramCode, request.month)
+                : repository.findTopByVazhvathramCodeAndClusterNameAndMonthOrderByIdDesc(request.vazhvathramCode, request.clusterName.trim(), request.month))
                 .orElseGet(TransactionLock::new);
+        lock.setClusterName(isBlank(request.clusterName) ? null : request.clusterName.trim());
 
         lock.setVazhvathramCode(request.vazhvathramCode.trim());
         lock.setMonth(request.month.trim());
@@ -73,5 +77,7 @@ public class TransactionLockController {
         public String password;
         public String attendanceDate;
         public String receiptDate;
+        public String clusterName;
     }
+    
 }
