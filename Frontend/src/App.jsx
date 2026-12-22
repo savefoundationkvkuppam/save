@@ -25050,8 +25050,9 @@ if (nextMeetingDate && attendanceDate && nextMeetingDate <= attendanceDate) {
 
   // Fixed Deposit transaction
   const emptyFixedDeposit = {
-    bank: "CANARA BANK",
-    branch: "VELLORE",
+    vazhvathramCode: "",
+    bank: "",
+    branch: "",
     receiptNumber: "",
     fdNumber: "",
     fdDate: "",
@@ -25101,15 +25102,29 @@ if (nextMeetingDate && attendanceDate && nextMeetingDate <= attendanceDate) {
     return () => { cancelled = true; };
   }, []);
 
+    const fixedDepositGroupCode = String(
+    (vazhvathramRecords.find(
+      (r) => String(r.vazhvathramName || "").trim().toLowerCase() === String(selectedVazhvathram || "").trim().toLowerCase()
+    ) || {}).vazhvathramCode || ""
+  );
+
   const saveFixedDeposit = async () => {
+    if (!fixedDepositGroupCode) {
+      alert("Select the Cluster and Vazhvathram in the top menu first.");
+      return;
+    }
     if (!String(fixedDepositForm.receiptNumber || "").trim()) {
       alert("Please enter the Receipt Number");
+      return;
+    }
+    if (!fixedDepositForm.bank || !fixedDepositForm.branch) {
+      alert("Select the Bank and Branch.");
       return;
     }
 
     try {
       setFixedDepositLoading(true);
-      const payload = { ...fixedDepositForm };
+      const payload = { ...fixedDepositForm, vazhvathramCode: fixedDepositGroupCode };
       let saved;
 
       if (selectedFixedDepositId) {
@@ -43030,13 +43045,35 @@ window.open(reportUrl.toString(), "_blank");
         </div>
 
         <div className="legacy-form-row">
+          <label>Vazhvathram</label>
+          <input value={fixedDepositGroupCode ? `${fixedDepositGroupCode} - ${selectedVazhvathram}` : ""} disabled />
+        </div>
+
+        <div className="legacy-form-row">
+          <label>Bank</label>
+          <select
+            value={fixedDepositForm.bank}
+            onChange={(e) => setFixedDepositForm((p) => ({ ...p, bank: e.target.value, branch: "" }))}
+            disabled={!isEditingFixedDeposit}
+          >
+            <option value="">Select Bank</option>
+            {[...new Set(branchMaster.map((b) => String(b.bankName || "").trim()).filter(Boolean))].sort().map((name) => (
+              <option key={name} value={name}>{name}</option>
+            ))}
+          </select>
+        </div>
+
+        <div className="legacy-form-row">
           <label>Branch</label>
           <select
             value={fixedDepositForm.branch}
             onChange={(e) => updateFixedDepositField("branch", e.target.value)}
             disabled={!isEditingFixedDeposit}
           >
-            <option>VELLORE</option>
+            <option value="">Select Branch</option>
+            {branchMaster
+              .filter((b) => String(b.bankName || "").trim() === String(fixedDepositForm.bank || "").trim())
+              .map((b) => <option key={b.id} value={b.branchName}>{b.branchName}</option>)}
           </select>
         </div>
 
