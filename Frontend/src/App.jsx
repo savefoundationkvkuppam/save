@@ -7780,6 +7780,114 @@ MASTER_LAYOUTS["LI07 - Fixed Deposit List"] = {
   },
 };
 
+// LI03 - Journal List (member journals of the selected Vazhvathram between two dates)
+MASTER_LAYOUTS["LI03 - Journal List"] = {
+  sources: {
+    mj: "/member-journals",
+    members: "/members",
+    vaz: "/vazhvathrams",
+  },
+  build: ({ mj, members, vaz }) => {
+    const params = new URLSearchParams(window.location.search);
+    const wanted = normText(params.get("vazhvathram") || "");
+    const from = ledgerDate(params.get("from") || CURRENT_FINANCIAL_YEAR.apiStartDate);
+    const to = ledgerDate(params.get("to") || CURRENT_FINANCIAL_YEAR.apiEndDate);
+    const v = vaz.find((x) => normText(x.vazhvathramName) === wanted || normText(x.vazhvathramCode) === wanted) || {};
+    const mine = new Map();
+    members.forEach((m) => {
+      const k = normText(m.memberCode);
+      if (!k || mine.has(k)) return;
+      if (!wanted || normText(m.vazhvathramName) === wanted || normText(m.vazhvathramCode) === wanted) mine.set(k, m);
+    });
+    const splitCodeName = (text) => {
+      const t = String(text || "").trim();
+      const m = t.match(/^(.*?)[\s-]*-\s*(\d{3,5})\s*$/);
+      return m ? { name: m[1].trim(), code: m[2] } : { name: t, code: "" };
+    };
+    const memberOf = (text) => {
+      const w = normText(text);
+      if (mine.has(w)) return mine.get(w);
+      return mine.get(w.split(/[\s-]+/)[0]) || null;
+    };
+    const list = [];
+    mj.forEach((j) => {
+      const d = ledgerDate(j.date);
+      const m = memberOf(j.member);
+      if (!d || !m || (from && d < from) || (to && d > to)) return;
+      const entries = [];
+      for (let i = 1; i <= 6; i += 1) {
+        const l = splitCodeName(j[`subLed${i}`]);
+        const amount = ledgerNum(j[`amt${i}`]);
+        if (amount && (l.name || l.code)) {
+          entries.push({
+            label: l.code ? `${l.code}-${l.name}` : l.name,
+            drcr: /cr/i.test(String(j[`type${i}`] || "")) ? "Cr" : "Dr",
+            amount,
+          });
+        }
+      }
+      list.push({
+        key: `j${j.id}`, date: d, no: j.jrNo,
+        member: `${m.memberCode || ""}-${String(m.memberName || "").toUpperCase()}`,
+        entries,
+      });
+    });
+    list.sort((a, b) => a.date - b.date || String(a.no).localeCompare(String(b.no)));
+    const blocks = list.map((b, i) => ({ ...b, sl: i + 1, date: ledgerText(b.date) }));
+    const sum = (drcr) =>
+      blocks.reduce((t, b) => t + b.entries.filter((e) => e.drcr === drcr).reduce((s, e) => s + e.amount, 0), 0);
+    return [{
+      id: "li03", blocks, credit: sum("Cr"), debit: sum("Dr"),
+      from: from ? ledgerText(from) : "", to: to ? ledgerText(to) : "",
+      vaz: [v.vazhvathramCode, String(v.vazhvathramName || params.get("vazhvathram") || "").toUpperCase()].filter(Boolean).join(" - "),
+    }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #000", padding: "2px 4px", fontSize: "16px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
+        <div style={{ textAlign: "center", fontWeight: "bold", fontSize: "17px" }}>Journal details from {r.from} to {r.to}</div>
+        <div style={{ textAlign: "center", fontWeight: "bold", fontSize: "17px", marginBottom: "10px" }}>Vazhvathram : {r.vaz}</div>
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <thead>
+            <tr>
+              <th style={head}>Record<br />Number</th><th style={head}>Journal<br />Date</th><th style={head}>Journal<br />Number</th>
+              <th style={head}>Member/Vazhvathram Code</th><th style={head}>Account Head</th><th style={head}>Dr/Cr</th>
+              <th style={head}>Amount</th><th style={head}>Entered<br />By</th>
+            </tr>
+          </thead>
+          <tbody>
+            {r.blocks.map((b) => (
+              <Fragment key={b.key}>
+                {b.entries.map((e, k) => (
+                  <tr key={k}>
+                    <td style={{ ...cell, textAlign: "center" }}>{k === 0 ? b.sl : ""}</td>
+                    <td style={{ ...cell, textAlign: "center" }}>{k === 0 ? b.date : ""}</td>
+                    <td style={{ ...cell, textAlign: "center" }}>{k === 0 ? b.no : ""}</td>
+                    <td style={cell}>{k === 0 ? b.member : ""}</td>
+                    <td style={cell}>{e.label}</td>
+                    <td style={{ ...cell, textAlign: "center" }}>{e.drcr}</td>
+                    <td style={{ ...cell, textAlign: "right" }}>{e.amount}</td>
+                    <td style={cell} />
+                  </tr>
+                ))}
+              </Fragment>
+            ))}
+            <tr>
+              <td colSpan={4} style={{ ...cell, textAlign: "right", fontWeight: "bold" }}>Credit Total : {r.credit}</td>
+              <td colSpan={3} style={{ ...cell, textAlign: "right", fontWeight: "bold" }}>Debit Total : {r.debit}</td>
+              <td style={cell} />
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
 const MasterListPage = ({ report }) => {
   const [rows, setRows] = useState([]);
   const [message, setMessage] = useState("Loading...");
@@ -43273,7 +43381,7 @@ window.open(reportUrl.toString(), "_blank");
         <div className="center-action">
           <button type="button"
             onClick={() =>
-              /^LI0[127]/.test(selectedTransactionList)
+              /^LI0[1237]/.test(selectedTransactionList)
                 ? openResultInNewTab({
                     page: "masterList",
                     type: "all",
