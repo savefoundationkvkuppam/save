@@ -7695,6 +7695,91 @@ MASTER_LAYOUTS["LI02 - Payment List"] = {
   },
 };
 
+// LI07 - Fixed Deposit List (fixed deposits of the selected Vazhvathram between two dates)
+MASTER_LAYOUTS["LI07 - Fixed Deposit List"] = {
+  sources: {
+    fd: "/fixed-deposits",
+    br: "/branches",
+    vaz: "/vazhvathrams",
+  },
+  build: ({ fd, br, vaz }) => {
+    const params = new URLSearchParams(window.location.search);
+    const wanted = normText(params.get("vazhvathram") || "");
+    const from = ledgerDate(params.get("from") || CURRENT_FINANCIAL_YEAR.apiStartDate);
+    const to = ledgerDate(params.get("to") || CURRENT_FINANCIAL_YEAR.apiEndDate);
+    const v = vaz.find((x) => normText(x.vazhvathramName) === wanted || normText(x.vazhvathramCode) === wanted) || {};
+    const code = normText(v.vazhvathramCode);
+    const show = (text) => {
+      const d = ledgerDate(text);
+      return d ? ledgerText(d) : "";
+    };
+    const rows = fd
+      .filter((r) => {
+        const d = ledgerDate(r.fdDate);
+        return code && normText(r.vazhvathramCode) === code && d && (!from || d >= from) && (!to || d <= to);
+      })
+      .sort((a, b) => ledgerDate(a.fdDate) - ledgerDate(b.fdDate))
+      .map((r) => {
+        const branch = br.find(
+          (b) => normText(b.bankName) === normText(r.bank) && normText(b.branchName) === normText(r.branch)
+        ) || {};
+        return {
+          id: r.id,
+          branchCode: branch.branchCode || "",
+          fdNumber: r.fdNumber || "",
+          fdDate: show(r.fdDate),
+          amount: r.fdAmount || "",
+          rate: r.interestRate || "",
+          interest: r.interestAmount || "",
+          maturityDate: show(r.maturityDate),
+          maturityAmount: r.maturityAmount || "",
+          closedDate: show(r.closedDate),
+        };
+      });
+    return [{
+      id: "li07", rows,
+      from: from ? ledgerText(from) : "", to: to ? ledgerText(to) : "",
+      vaz: String(v.vazhvathramName || params.get("vazhvathram") || "").toUpperCase(),
+    }];
+  },
+  render: (list) => {
+    const r = list[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #666", padding: "3px 5px", fontSize: "16px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
+        <h2 style={{ textAlign: "center", margin: "6px 0" }}>Vazhvathram Name : {r.vaz}</h2>
+        <h3 style={{ textAlign: "center", margin: "6px 0 18px" }}>Fixed Deposit Details from {r.from} to {r.to}</h3>
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <thead>
+            <tr>
+              <th style={head}>Branch Code</th><th style={head}>F.D. Number</th><th style={head}>F.D.<br />Date</th>
+              <th style={head}>F.D.<br />Amount</th><th style={head}>Intr<br />Rate</th><th style={head}>Intr<br />Amount</th>
+              <th style={head}>Maturity<br />Date</th><th style={head}>Maturity<br />Amount</th><th style={head}>Closed<br />Date</th>
+            </tr>
+          </thead>
+          <tbody>
+            {r.rows.map((x) => (
+              <tr key={x.id}>
+                <td style={{ ...cell, textAlign: "center" }}>{x.branchCode}</td>
+                <td style={cell}>{x.fdNumber}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{x.fdDate}</td>
+                <td style={{ ...cell, textAlign: "right" }}>{x.amount}</td>
+                <td style={{ ...cell, textAlign: "right" }}>{x.rate}</td>
+                <td style={{ ...cell, textAlign: "right" }}>{x.interest}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{x.maturityDate}</td>
+                <td style={{ ...cell, textAlign: "right" }}>{x.maturityAmount}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{x.closedDate}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
 const MasterListPage = ({ report }) => {
   const [rows, setRows] = useState([]);
   const [message, setMessage] = useState("Loading...");
@@ -43183,7 +43268,7 @@ window.open(reportUrl.toString(), "_blank");
         <div className="center-action">
           <button type="button"
             onClick={() =>
-              /^LI0[12]/.test(selectedTransactionList)
+              /^LI0[127]/.test(selectedTransactionList)
                 ? openResultInNewTab({
                     page: "masterList",
                     type: "all",
