@@ -14,6 +14,7 @@ public class TransactionLock {
     private String month;
     private String attendanceDate;
     private String receiptDate;
+    private String clusterName;
     private boolean locked;
     private LocalDateTime lockedAt;
 
@@ -31,6 +32,8 @@ public class TransactionLock {
     public void setAttendanceDate(String value) { attendanceDate = value; }
     public String getReceiptDate() { return receiptDate; }
     public void setReceiptDate(String value) { receiptDate = value; }
+    public String getClusterName() { return clusterName; }
+    public void setClusterName(String value) { clusterName = value; }
     public boolean isLocked() { return locked; }
     public void setLocked(boolean value) { locked = value; }
     public LocalDateTime getLockedAt() { return lockedAt; }
