@@ -8009,7 +8009,6 @@ MASTER_LAYOUTS["LI06 - Bank Loan List"] = {
                 <td style={{ ...cell, textAlign: "center" }}>{x.branchCode}</td>
                 <td style={{ ...cell, textAlign: "center" }}>{r.asOn}</td>
               </tr>
-              </tr>
             ))}
           </tbody>
         </table>
