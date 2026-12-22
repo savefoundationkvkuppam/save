@@ -8182,6 +8182,85 @@ const LockStatusBar = () => {
   );
 };
 
+// LOCK01 - Status of Data Lock (Clu. Report on the Lock page): Locked / Not Locked for the selected month, group by group
+MASTER_LAYOUTS["LOCK01 - Status of Data Lock"] = {
+  load: async (api) => {
+    const params = new URLSearchParams(window.location.search);
+    const month = params.get("month") || "";
+    const cluster = normText(params.get("cluster") || "");
+    const [vaz, clus] = await Promise.all([api("/vazhvathrams"), api("/clusters")]);
+    const groups = (Array.isArray(vaz) ? vaz : []).filter((v) => !cluster || normText(v.clusterName) === cluster);
+    const rows = await Promise.all(
+      groups.map(async (v) => {
+        let locked = false;
+        try {
+          const s = await api(
+            `/transaction-locks/status?vazhvathramCode=${encodeURIComponent(v.vazhvathramCode || "")}&clusterName=${encodeURIComponent(v.clusterName || "")}&month=${encodeURIComponent(month)}`
+          );
+          locked = !!(s && s.locked);
+        } catch (e) { /* no lock saved for this month */ }
+        return { v, locked };
+      })
+    );
+    return { rows, clus: Array.isArray(clus) ? clus : [], month };
+  },
+  build: ({ rows, clus, month }) => {
+    const names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const idx = names.indexOf(month);
+    const year = idx >= 0 && idx <= 2 ? CURRENT_FINANCIAL_YEAR.apiEndDate.slice(0, 4) : CURRENT_FINANCIAL_YEAR.apiStartDate.slice(0, 4);
+    const monthYear = idx >= 0 ? `${String(idx + 1).padStart(2, "0")}/${year}` : month;
+    const list = rows
+      .map(({ v, locked }) => {
+        const c = clus.find((x) => normText(x.clusterName) === normText(v.clusterName)) || {};
+        return {
+          id: `${v.clusterName}-${v.vazhvathramCode}-${v.vazhvathramName}`,
+          sortKey: Number(String(v.vazhvathramCode || "").replace(/\D/g, "")) || 0,
+          cluster: `${c.clusterCode ? `${c.clusterCode}-` : ""}${v.clusterName || ""}`,
+          group: `${v.vazhvathramCode ? `${v.vazhvathramCode}-` : ""}${v.vazhvathramName || ""}`,
+          locked,
+        };
+      })
+      .sort((a, b) => a.sortKey - b.sortKey);
+    return [{
+      id: "lock01", monthYear, list,
+      lockedTotal: list.filter((r) => r.locked).length,
+      openTotal: list.filter((r) => !r.locked).length,
+    }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #777", padding: "3px 4px", fontSize: "15px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
+        <table style={{ margin: "0 auto", borderCollapse: "collapse", minWidth: "490px" }}>
+          <tbody>
+            <tr><td colSpan={4} style={{ ...head, fontSize: "20px" }}>Status of Data Lock</td></tr>
+            <tr><td colSpan={4} style={head}>Month/Year : {r.monthYear}</td></tr>
+            <tr>
+              <td style={head}>Cluster</td><td style={head}>Vazhvathram</td><td style={head}>Locked</td><td style={head}>Not Locked</td>
+            </tr>
+            {r.list.map((x) => (
+              <tr key={x.id}>
+                <td style={cell}>{x.cluster}</td>
+                <td style={cell}>{x.group}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{x.locked ? 1 : ""}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{x.locked ? "" : 1}</td>
+              </tr>
+            ))}
+            <tr>
+              <td colSpan={2} style={head}>Total</td>
+              <td style={head}>{r.lockedTotal}</td>
+              <td style={head}>{r.openTotal}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
 const MasterListPage = ({ report }) => {
   const [rows, setRows] = useState([]);
   const [message, setMessage] = useState("Loading...");
@@ -43834,7 +43913,7 @@ window.open(reportUrl.toString(), "_blank");
           </button>
         </div>
         <div className="center-action">
-          <button onClick={() => alert(`Cluster report requested for ${transactionLockMonth}.`)}>Clu. Report</button>
+          <button onClick={() => openResultInNewTab({ page: "masterList", type: "all", extra: { report: "LOCK01 - Status of Data Lock", month: transactionLockMonth } })}>Clu. Report</button>
           <button onClick={() => alert(`Federation report requested for ${transactionLockMonth}.`)}>Fed Report</button>
         </div>
         <div style={{ textAlign: "center", marginTop: "8px", fontWeight: "bold", color: transactionLockStatus?.locked ? "#b00020" : "#1b5e20" }}>
