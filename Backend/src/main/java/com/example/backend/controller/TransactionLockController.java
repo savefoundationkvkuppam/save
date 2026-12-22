@@ -28,6 +28,11 @@ public class TransactionLockController {
                 : repository.findTopByVazhvathramCodeAndClusterNameAndMonthOrderByIdDesc(vazhvathramCode, clusterName.trim(), month);
         return found.map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
     }
+    
+    @GetMapping("/month")
+    public java.util.List<TransactionLock> byMonth(@RequestParam String month) {
+        return repository.findByMonth(month);
+    }
 
     @PostMapping("/lock")
     public ResponseEntity<?> lock(@RequestBody LockRequest request) {
