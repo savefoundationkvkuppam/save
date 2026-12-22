@@ -43814,14 +43814,6 @@ window.open(reportUrl.toString(), "_blank");
           <strong>Last Entered<br/>Receipt Date<br/>{receiptLastEntered}</strong>
         </div>
         <div className="legacy-form-row">
-          <label>Cluster</label>
-          <input value={selectedCluster || ""} readOnly />
-        </div>
-        <div className="legacy-form-row">
-          <label>Vazhvathram</label>
-          <input value={transactionLockCode ? `${transactionLockCode} - ${selectedVazhvathram}` : ""} readOnly />
-        </div>
-        <div className="legacy-form-row">
           <label>Month</label>
           <select value={transactionLockMonth} onChange={(event) => setTransactionLockMonth(event.target.value)}>
             {transactionLockMonths.map((month) => <option key={month}>{month}</option>)}
