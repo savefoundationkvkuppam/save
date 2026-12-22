@@ -7849,14 +7849,14 @@ MASTER_LAYOUTS["LI03 - Journal List"] = {
     const head = { ...cell, textAlign: "center", fontWeight: "bold" };
     return (
       <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
-        <div style={{ textAlign: "center", fontWeight: "bold", fontSize: "17px" }}>Journal details from {r.from} to {r.to}</div>
+        <div style={{ textAlign: "center", fontWeight: "bold", fontSize: "17px" }}>Journal details from {r.from} to {r.to}{r.suffix || ""}</div>
         <div style={{ textAlign: "center", fontWeight: "bold", fontSize: "17px", marginBottom: "10px" }}>Vazhvathram : {r.vaz}</div>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead>
             <tr>
               <th style={head}>Record<br />Number</th><th style={head}>Journal<br />Date</th><th style={head}>Journal<br />Number</th>
               <th style={head}>Member/Vazhvathram Code</th><th style={head}>Account Head</th><th style={head}>Dr/Cr</th>
-              <th style={head}>Amount</th><th style={head}>Entered<br />By</th>
+              <th style={head}>{r.amtLabel || "Amount"}</th><th style={head}>Entered<br />By</th>
             </tr>
           </thead>
           <tbody>
@@ -7885,6 +7885,17 @@ MASTER_LAYOUTS["LI03 - Journal List"] = {
         </table>
       </div>
     );
+  },
+};
+
+// LI04 - Manual Journal List (same as LI03, leaving out the Auto Journals)
+MASTER_LAYOUTS["LI04 - Manual Journal List"] = {
+  ...MASTER_LAYOUTS["LI03 - Journal List"],
+  build: (data) => {
+    const manual = (data.mj || []).filter((j) => !String(j.jrNo || "").startsWith("AUTO-"));
+    return MASTER_LAYOUTS["LI03 - Journal List"]
+      .build({ ...data, mj: manual })
+      .map((r) => ({ ...r, id: "li04", suffix: " Other than Auto Journals", amtLabel: "amt" }));
   },
 };
 
@@ -43401,7 +43412,7 @@ window.open(reportUrl.toString(), "_blank");
         <div className="center-action">
           <button type="button"
             onClick={() =>
-              /^LI0[1237]/.test(selectedTransactionList)
+              /^LI0[12347]/.test(selectedTransactionList)
                 ? openResultInNewTab({
                     page: "masterList",
                     type: "all",
