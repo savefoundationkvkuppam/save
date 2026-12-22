@@ -7974,6 +7974,10 @@ MASTER_LAYOUTS["LI06 - Bank Loan List"] = {
       id: "li06", rows,
       from: from ? ledgerText(from) : "", to: to ? ledgerText(to) : "",
       name: String(v.vazhvathramName || params.get("vazhvathram") || "").toUpperCase(),
+      asOn: (() => {
+        const s = ledgerDate(CURRENT_FINANCIAL_YEAR.apiStartDate);
+        return ledgerText(new Date(s.getFullYear(), s.getMonth(), s.getDate() - 1));
+      })(),
     }];
   },
   render: (list) => {
@@ -7981,10 +7985,10 @@ MASTER_LAYOUTS["LI06 - Bank Loan List"] = {
     if (!r) return null;
     const cell = { border: "1px solid #777", padding: "1px 3px", fontSize: "15px" };
     const head = { ...cell, textAlign: "center", fontWeight: "bold" };
-    const heads = ["Sl. No.", "Cluster Name", "Vazhvathram Code", "Vazhvathram Name", "Bank Name", "Branch Name", "Loan Number", "Disbursement Date", "Disbursement amt", "Sub Ledger", "Bank Period", "Branch Code"];
+    const heads = ["Sl. No.", "Cluster Name", "Vazhvathram Code", "Vazhvathram Name", "Bank Name", "Branch Name", "Loan Number", "Disbursement Date", "Disbursement amt", "Sub Ledger", "Bank Period", "Branch Code", "O/B Date"];
     return (
       <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
-        <h2 style={{ textAlign: "center", margin: "6px 0 18px" }}>Vazhvathram Name : {r.name}</h2>
+        <h2 style={{ textAlign: "center", margin: "6px 0 18px" }}>OB 03 - Vazhvathram Name : {r.name}</h2>
         <h3 style={{ textAlign: "center", margin: "0 0 30px" }}>Programme Support For Poverty Reduction - Bank Details from {r.from} to {r.to}</h3>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead><tr>{heads.map((h) => <th key={h} style={head}>{h}</th>)}</tr></thead>
@@ -8003,6 +8007,8 @@ MASTER_LAYOUTS["LI06 - Bank Loan List"] = {
                 <td style={{ ...cell, textAlign: "center" }}>{x.subLedger}</td>
                 <td style={{ ...cell, textAlign: "center" }}>{x.period}</td>
                 <td style={{ ...cell, textAlign: "center" }}>{x.branchCode}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{r.asOn}</td>
+              </tr>
               </tr>
             ))}
           </tbody>
