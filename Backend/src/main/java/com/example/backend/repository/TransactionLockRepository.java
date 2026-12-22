@@ -9,4 +9,5 @@ public interface TransactionLockRepository extends JpaRepository<TransactionLock
     Optional<TransactionLock> findTopByVazhvathramCodeAndMonthOrderByIdDesc(String vazhvathramCode, String month);
 
     Optional<TransactionLock> findTopByVazhvathramCodeAndClusterNameAndMonthOrderByIdDesc(String vazhvathramCode, String clusterName, String month);
+        java.util.List<TransactionLock> findByMonth(String month);
 }
