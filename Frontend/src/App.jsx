@@ -43029,21 +43029,7 @@ window.open(reportUrl.toString(), "_blank");
     return transactionShell(
       <div className="legacy-transaction-form fixed-deposit-form small-panel">
         <div className="legacy-title">Fixed Deposit</div>
-
-        <div className="legacy-form-row">
-          <label>Bank</label>
-          <select
-            value={fixedDepositForm.bank}
-            onChange={(e) => updateFixedDepositField("bank", e.target.value)}
-            disabled={!isEditingFixedDeposit}
-          >
-            <option>CENTRAL BANK OF INDIA</option>
-            <option>UNION BANK OF INDIA</option>
-            <option>CANARA BANK</option>
-            <option>UNION BANK KV KUPPAM</option>
-          </select>
-        </div>
-
+        
         <div className="legacy-form-row">
           <label>Vazhvathram</label>
           <input value={fixedDepositGroupCode ? `${fixedDepositGroupCode} - ${selectedVazhvathram}` : ""} disabled />
