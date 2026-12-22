@@ -24161,10 +24161,7 @@ try {
         ...otherPaymentRecords.map((r) => r.voucherDate),
       ];
     } else if (name.includes("Journal")) {
-      raw = [
-        ...memberJournalRecords.filter((r) => isMemberInCurrentContext(r.member)).map((r) => r.date),
-        ...otherJournalRecords.map((r) => r.journalDate),
-      ];
+            raw = memberJournalRecords.filter((r) => isMemberInCurrentContext(r.member)).map((r) => r.date);
     } else if (name.includes("Fixed Deposit")) {
       const groupCode = String(
         (vazhvathramRecords.find(
