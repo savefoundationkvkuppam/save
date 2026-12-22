@@ -24058,7 +24058,12 @@ try {
         ...otherJournalRecords.map((r) => r.journalDate),
       ];
     } else if (name.includes("Fixed Deposit")) {
-      raw = fixedDepositRecords.map((r) => r.fdDate);
+      const groupCode = String(
+        (vazhvathramRecords.find(
+          (r) => String(r.vazhvathramName || "").trim().toLowerCase() === String(selectedVazhvathram || "").trim().toLowerCase()
+        ) || {}).vazhvathramCode || ""
+      );
+      raw = fixedDepositRecords.filter((r) => String(r.vazhvathramCode || "") === groupCode).map((r) => r.fdDate);
     }
     const pad2 = (n) => String(n).padStart(2, "0");
     const seen = new Map();
@@ -24067,7 +24072,10 @@ try {
       if (!d) return;
       seen.set(`${pad2(d.getDate())}-${pad2(d.getMonth() + 1)}-${d.getFullYear()}`, d.getTime());
     });
-    return Array.from(seen.entries()).sort((a, b) => a[1] - b[1]).map(([text]) => text);
+    const sorted = Array.from(seen.entries()).sort((a, b) => a[1] - b[1]).map(([text]) => text);
+    if (sorted.length) return sorted;
+    // No records yet: offer the financial year start and end so the drop-downs are never empty
+    return [CURRENT_FINANCIAL_YEAR.apiStartDate, CURRENT_FINANCIAL_YEAR.apiEndDate].map((s) => s.split("-").reverse().join("-"));
   };
 
   // When the list (or its data) changes, start with the first and last dates that exist
