@@ -8129,6 +8129,59 @@ MASTER_LAYOUTS["LI10 - Journal Edit List - Before Locking"] = {
   },
 };
 
+// Shows "Locked" / "Not Locked" for every month in the report's date range (Cluster + Vazhvathram from the report address)
+const LockStatusBar = () => {
+  const [items, setItems] = useState([]);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const from = ledgerDate(params.get("from") || "");
+    const to = ledgerDate(params.get("to") || "");
+    const wanted = normText(params.get("vazhvathram") || "");
+    if (!from || !to || !wanted) return undefined;
+    let cancelled = false;
+    (async () => {
+      try {
+        const list = await apiRequest("/vazhvathrams");
+        const v = (Array.isArray(list) ? list : []).find(
+          (x) => normText(x.vazhvathramName) === wanted || normText(x.vazhvathramCode) === wanted
+        );
+        if (!v) return;
+        const names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+        const months = [];
+        const d = new Date(from.getFullYear(), from.getMonth(), 1);
+        while (d <= to && months.length < 12) {
+          months.push(names[d.getMonth()]);
+          d.setMonth(d.getMonth() + 1);
+        }
+        const result = await Promise.all(
+          months.map(async (month) => {
+            try {
+              const s = await apiRequest(
+                `/transaction-locks/status?vazhvathramCode=${encodeURIComponent(v.vazhvathramCode || "")}&clusterName=${encodeURIComponent(params.get("cluster") || "")}&month=${month}`
+              );
+              return [month, !!(s && s.locked)];
+            } catch (e) {
+              return [month, false];
+            }
+          })
+        );
+        if (!cancelled) setItems(result);
+      } catch (e) { /* no status to show */ }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+  if (!items.length) return null;
+  return (
+    <div style={{ textAlign: "right", padding: "4px 10px 0", fontFamily: "'Times New Roman', serif", fontSize: "14px", fontWeight: "bold", background: "#fff" }}>
+      {items.map(([month, locked]) => (
+        <span key={month} style={{ marginLeft: "14px", color: locked ? "#b00020" : "#1b5e20" }}>
+          {month} : {locked ? "Locked" : "Not Locked"}
+        </span>
+      ))}
+    </div>
+  );
+};
+
 const MasterListPage = ({ report }) => {
   const [rows, setRows] = useState([]);
   const [message, setMessage] = useState("Loading...");
@@ -8151,7 +8204,12 @@ const MasterListPage = ({ report }) => {
       .catch((error) => setMessage(`Unable to load ${report}. ${error.message}`));
   }, [report]);
   if (message) return <p style={{ padding: "20px", fontFamily: "Arial, sans-serif" }}>{message}</p>;
-  return <MasterListTable report={report} rows={rows} />;
+    return (
+    <>
+      <LockStatusBar />
+      <MasterListTable report={report} rows={rows} />
+    </>
+  );
 };
 
 // ---- MEMBER LEDGER (FR07, FR08, FR09) ----
@@ -22748,6 +22806,7 @@ if (!cancelled) {
     }, [selectedCluster, selectedVazhvathram]);
 
   const saveMemberReceipt = async () => {
+    if (!(await assertMonthOpen(memberReceiptForm.receiptDate))) return;
     if (!memberReceiptForm.receiptDate.trim()) {
       alert("Please enter Receipt Date.");
       return;
@@ -22848,6 +22907,7 @@ try {
 };
 
   const deleteMemberReceipt = async (record) => {
+    if (!(await assertMonthOpen(record?.receiptDate))) return;
     if (!record?.id) return;
 
     if (!window.confirm(`Delete receipt ${record.receiptNo || ""}?`)) {
@@ -23101,6 +23161,7 @@ const updateOtherPaymentField = (field, value) => {
   }, []);
 
   const saveOtherPayment = async () => {
+    if (!(await assertMonthOpen(otherPaymentForm.voucherDate))) return;
     if (!otherPaymentForm.voucherDate.trim()) {
   alert("Please enter Voucher Date.");
   return;
@@ -23195,6 +23256,7 @@ const payload = {
   };
 
   const deleteOtherPayment = async (record) => {
+    if (!(await assertMonthOpen(record?.voucherDate))) return;
     if (!record?.id) return;
 
     if (!window.confirm(`Delete Other Payment voucher ${record.voucherNo || ""}?`)) {
@@ -23286,6 +23348,7 @@ return () => {
 }, [selectedCluster, selectedVazhvathram]);
 
   const saveMemberPayment = async () => {
+    if (!(await assertMonthOpen(memberPaymentForm.voucherDate))) return;
     if (!memberPaymentForm.voucherDate.trim()) {
       alert("Please enter Voucher Date.");
       return;
@@ -23392,6 +23455,7 @@ const selectMemberPayment = (record) => {
 };
 
   const deleteMemberPayment = async (record) => {
+    if (!(await assertMonthOpen(record?.voucherDate))) return;
     if (!record?.id) return;
     if (!window.confirm(`Delete voucher ${record.voucherNo || ""}?`)) return;
 
@@ -24060,6 +24124,7 @@ useEffect(() => {
   }, [selectedCluster, selectedVazhvathram]);
 
   const saveMemberJournal = async () => {
+    if (!(await assertMonthOpen(memberJournalForm.date))) return;
     if (!String(memberJournalForm.date || "").trim()) {
       alert("Please enter Journal Date.");
       return;
@@ -24168,6 +24233,7 @@ try {
 };
 
   const deleteMemberJournal = async (record) => {
+    if (!(await assertMonthOpen(record?.date))) return;
     if (!record?.id) return;
 
     if (!window.confirm(`Delete Journal Voucher ${record.jrNo || ""}?`)) {
@@ -25637,6 +25703,26 @@ if (nextMeetingDate && attendanceDate && nextMeetingDate <= attendanceDate) {
       (r) => String(r.vazhvathramName || "").trim().toLowerCase() === String(selectedVazhvathram || "").trim().toLowerCase()
     ) || {}).vazhvathramCode || ""
   );
+
+    // Stops adding, changing or deleting a voucher whose month is locked for the selected Cluster and Vazhvathram
+  const assertMonthOpen = async (dateText) => {
+    const text = String(dateText || "").trim();
+    const m = text.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/) || text.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    const names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const monthName = m ? names[Number(m[2]) - 1] : "";
+    if (!transactionLockCode || !monthName) return true;
+    try {
+      const s = await apiRequest(
+        `/transaction-locks/status?vazhvathramCode=${encodeURIComponent(transactionLockCode)}&clusterName=${encodeURIComponent(selectedCluster || "")}&month=${monthName}`
+      );
+      if (s && s.locked) {
+        alert(`${monthName} is locked for this Cluster and Vazhvathram. Entries cannot be added, changed or deleted.`);
+        return false;
+      }
+    } catch (e) { /* no lock saved for this month */ }
+    return true;
+  };
+  
   const [transactionLockMonth, setTransactionLockMonth] = useState("April");
   const [transactionLockPassword, setTransactionLockPassword] = useState("");
   const [transactionLockStatus, setTransactionLockStatus] = useState(null);
@@ -25645,7 +25731,7 @@ if (nextMeetingDate && attendanceDate && nextMeetingDate <= attendanceDate) {
   const loadTransactionLockStatus = async (month = transactionLockMonth) => {
     try {
       const data = await apiRequest(
-        `/transaction-locks/status?vazhvathramCode=${encodeURIComponent(transactionLockCode)}&month=${encodeURIComponent(month)}`
+        `/transaction-locks/status?vazhvathramCode=${encodeURIComponent(transactionLockCode)}&clusterName=${encodeURIComponent(selectedCluster || "")}&month=${encodeURIComponent(month)}`
       );
       setTransactionLockStatus(data);
     } catch (error) {
@@ -25661,7 +25747,7 @@ if (nextMeetingDate && attendanceDate && nextMeetingDate <= attendanceDate) {
     if (page === "transactionLock") {
       loadTransactionLockStatus();
     }
-    }, [page, transactionLockMonth, transactionLockCode]);
+    }, [page, transactionLockMonth, transactionLockCode, selectedCluster]);
 
   const lockTransactions = async () => {
     if (!String(transactionLockPassword || "").trim()) {
@@ -25675,6 +25761,7 @@ if (nextMeetingDate && attendanceDate && nextMeetingDate <= attendanceDate) {
         method: "POST",
         body: JSON.stringify({
           vazhvathramCode: transactionLockCode,
+          clusterName: selectedCluster || "",
           month: transactionLockMonth,
           password: transactionLockPassword,
           attendanceDate: attendanceDate || "not entered",
@@ -25996,6 +26083,7 @@ useEffect(() => {
   }, []);
 
   const saveOtherJournal = async () => {
+    if (!(await assertMonthOpen(otherJournalData.journalDate))) return;
     if (!String(otherJournalData.journalDate || "").trim()) {
   alert("Please enter Journal Date.");
   return;
@@ -26140,6 +26228,7 @@ try {
   };
 
   const deleteOtherJournal = async (record) => {
+    if (!(await assertMonthOpen(record?.journalDate))) return;
     if (!record?.id) return;
 
     if (
@@ -42287,6 +42376,7 @@ if (page.startsWith("report:")) {
     ].reduce((sum, value) => sum + (Number(value) || 0), 0);
 
     const saveOtherReceiptLocal = async () => {
+      if (!(await assertMonthOpen(otherReceiptForm.receiptDate))) return;
       if (!otherReceiptForm.receiptDate.trim()) {
   alert("Please enter Receipt Date.");
   return;
@@ -42386,6 +42476,7 @@ if (!otherReceiptForm.subLedger.trim()) {
     };
 
     const deleteOtherReceipt = async (record) => {
+      if (!(await assertMonthOpen(record?.receiptDate))) return;
       if (!record?.id) return;
       if (!window.confirm(`Delete receipt ${record.receiptNo || ""}?`)) return;
       try {
@@ -43723,8 +43814,12 @@ window.open(reportUrl.toString(), "_blank");
           <strong>Last Entered<br/>Receipt Date<br/>{receiptLastEntered}</strong>
         </div>
         <div className="legacy-form-row">
-          <label>Vazhvathram Code</label>
-          <input value={transactionLockCode} readOnly />
+          <label>Cluster</label>
+          <input value={selectedCluster || ""} readOnly />
+        </div>
+        <div className="legacy-form-row">
+          <label>Vazhvathram</label>
+          <input value={transactionLockCode ? `${transactionLockCode} - ${selectedVazhvathram}` : ""} readOnly />
         </div>
         <div className="legacy-form-row">
           <label>Month</label>
@@ -43750,11 +43845,9 @@ window.open(reportUrl.toString(), "_blank");
           <button onClick={() => alert(`Cluster report requested for ${transactionLockMonth}.`)}>Clu. Report</button>
           <button onClick={() => alert(`Federation report requested for ${transactionLockMonth}.`)}>Fed Report</button>
         </div>
-        {transactionLockStatus?.locked && (
-          <div style={{ textAlign: "center", marginTop: "8px", fontWeight: "bold" }}>
-            Locked for {transactionLockStatus.month}
-          </div>
-        )}
+        <div style={{ textAlign: "center", marginTop: "8px", fontWeight: "bold", color: transactionLockStatus?.locked ? "#b00020" : "#1b5e20" }}>
+          {transactionLockMonth} : {transactionLockStatus?.locked ? "Locked" : "Not Locked"}
+        </div>
       </div>
     );
   }
