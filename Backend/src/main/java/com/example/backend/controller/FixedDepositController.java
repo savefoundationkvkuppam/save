@@ -50,6 +50,7 @@ public class FixedDepositController {
             existing.setMaturityDate(updated.getMaturityDate());
             existing.setMaturityAmount(updated.getMaturityAmount());
             existing.setClosedDate(updated.getClosedDate());
+            existing.setVazhvathramCode(updated.getVazhvathramCode());
             return ResponseEntity.ok(repository.save(existing));
         }).orElse(ResponseEntity.notFound().build());
     }
