@@ -7849,7 +7849,7 @@ MASTER_LAYOUTS["LI03 - Journal List"] = {
     const head = { ...cell, textAlign: "center", fontWeight: "bold" };
     return (
       <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
-        <div style={{ textAlign: "center", fontWeight: "bold", fontSize: "17px" }}>{r.titlePrefix || "Journal"} details from {r.from} to {r.to}{r.suffix || ""}</div>
+        <div style={{ textAlign: "center", fontWeight: "bold", fontSize: "17px" }}>{r.title ? r.title : `${r.titlePrefix || "Journal"} details`} from {r.from} to {r.to}{r.suffix || ""}</div>
         <div style={{ textAlign: "center", fontWeight: "bold", fontSize: "17px", marginBottom: "10px" }}>Vazhvathram : {r.vaz}</div>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead>
@@ -8089,6 +8089,43 @@ MASTER_LAYOUTS["LI09 - Payment Edit List - Before Locking"] = {
     return MASTER_LAYOUTS["LI02 - Payment List"]
       .build({ ...data, mp: data.mp.filter(isOpen), op: data.op.filter(isOpen) })
       .map((r) => ({ ...r, title: "Copy of Payment Voucher Details Before Modification (Before Locking)" }));
+  },
+};
+// LI10 - Journal Edit List - Before Locking (member journals of the selected Vazhvathram in months that are not locked yet)
+MASTER_LAYOUTS["LI10 - Journal Edit List - Before Locking"] = {
+  ...MASTER_LAYOUTS["LI03 - Journal List"],
+  load: async (api) => {
+    const base = MASTER_LAYOUTS["LI03 - Journal List"].sources;
+    const pairs = await Promise.all(
+      Object.entries(base).map(async ([name, url]) => {
+        const data = await api(url);
+        return [name, Array.isArray(data) ? data : []];
+      })
+    );
+    const data = Object.fromEntries(pairs);
+    const wanted = normText(new URLSearchParams(window.location.search).get("vazhvathram") || "");
+    const v = data.vaz.find((x) => normText(x.vazhvathramName) === wanted || normText(x.vazhvathramCode) === wanted) || {};
+    const names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    data.locked = new Set();
+    await Promise.all(
+      names.map(async (month) => {
+        try {
+          const s = await api(`/transaction-locks/status?vazhvathramCode=${encodeURIComponent(v.vazhvathramCode || "")}&month=${month}`);
+          if (s && s.locked) data.locked.add(month);
+        } catch (e) { /* no lock saved for this month */ }
+      })
+    );
+    return data;
+  },
+  build: (data) => {
+    const names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const open = data.mj.filter((j) => {
+      const d = ledgerDate(j.date);
+      return d && !data.locked.has(names[d.getMonth()]);
+    });
+    return MASTER_LAYOUTS["LI03 - Journal List"]
+      .build({ ...data, mj: open })
+      .map((r) => ({ ...r, title: "Copy of Journal Voucher Details Before Modification (Before Locking)" }));
   },
 };
 
@@ -43614,7 +43651,7 @@ window.open(reportUrl.toString(), "_blank");
         <div className="center-action">
           <button type="button"
             onClick={() =>
-              /^LI0[1-9]/.test(selectedTransactionList)
+              /^LI(0[1-9]|10)/.test(selectedTransactionList)
                 ? openResultInNewTab({
                     page: "masterList",
                     type: "all",
