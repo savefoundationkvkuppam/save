@@ -24144,30 +24144,53 @@ try {
       setTransactionListLoading(false);
     }
   };
-    // Dates that exist in the database for the selected list (used by the From / To drop-downs)
+  // Dates that exist in the database for the selected list (used by the From / To drop-downs)
   const getTransactionListDates = () => {
     const name = selectedTransactionList;
+    const group = String(selectedVazhvathram || "").trim().toLowerCase();
+    const groupCode = String(
+      (vazhvathramRecords.find((r) => String(r.vazhvathramName || "").trim().toLowerCase() === group) || {}).vazhvathramCode || ""
+    );
+    // Bank account numbers of the selected Vazhvathram (other receipts / payments are tied to a group only through these)
+    const accountNos = new Set(
+      (bankAccountRecords || [])
+        .filter((a) => String(a.vazhvathramName || "").trim().toLowerCase() === group)
+        .map((a) => String(a.accountNumber || "").trim().toLowerCase())
+        .filter(Boolean)
+    );
+    const onGroupAccount = (r) => accountNos.has(String(r.accountNo || "").trim().toLowerCase());
+    const codeOf = (text) => { const m = String(text || "").match(/\b(\d{4})\b/); return m ? m[1] : ""; };
     let raw = [];
     if (name.startsWith("LI01")) {
       raw = filterTransactionsByContext(memberReceiptRecords).map((r) => r.receiptDate);
+    } else if (name.startsWith("LI06")) {
+      raw = otherReceiptRecords
+        .filter((r) => onGroupAccount(r))
+        .filter((r) => {
+          const lines = Array.isArray(r.subLedgerLines) ? r.subLedgerLines : [];
+          return [r.subLedger, ...lines.map((l) => l.subLedger)].some((t) => {
+            const c = codeOf(t);
+            return c === "1221" || c.startsWith("124");
+          });
+        })
+        .map((r) => r.receiptDate);
     } else if (name.includes("Receipt")) {
       raw = [
         ...filterTransactionsByContext(memberReceiptRecords).map((r) => r.receiptDate),
-        ...otherReceiptRecords.map((r) => r.receiptDate),
+        ...otherReceiptRecords.filter((r) => onGroupAccount(r)).map((r) => r.receiptDate),
       ];
     } else if (name.includes("Payment")) {
       raw = [
         ...filterTransactionsByContext(memberPaymentRecords).map((r) => r.voucherDate),
-        ...otherPaymentRecords.map((r) => r.voucherDate),
+        ...otherPaymentRecords.filter((r) => onGroupAccount(r)).map((r) => r.voucherDate),
       ];
     } else if (name.includes("Journal")) {
-            raw = memberJournalRecords.filter((r) => isMemberInCurrentContext(r.member)).map((r) => r.date);
+      const isAuto = (r) => String(r.jrNo || "").startsWith("AUTO-");
+      raw = memberJournalRecords
+        .filter((r) => isMemberInCurrentContext(r.member))
+        .filter((r) => (name.startsWith("LI05") ? isAuto(r) : name.startsWith("LI04") ? !isAuto(r) : true))
+        .map((r) => r.date);
     } else if (name.includes("Fixed Deposit")) {
-      const groupCode = String(
-        (vazhvathramRecords.find(
-          (r) => String(r.vazhvathramName || "").trim().toLowerCase() === String(selectedVazhvathram || "").trim().toLowerCase()
-        ) || {}).vazhvathramCode || ""
-      );
       raw = fixedDepositRecords.filter((r) => String(r.vazhvathramCode || "") === groupCode).map((r) => r.fdDate);
     }
     const pad2 = (n) => String(n).padStart(2, "0");
