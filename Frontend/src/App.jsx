@@ -7643,7 +7643,7 @@ MASTER_LAYOUTS["LI02 - Payment List"] = {
     const head = { ...cell, textAlign: "center", fontWeight: "bold" };
     return (
       <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
-        <div style={{ textAlign: "center", fontWeight: "bold", fontSize: "17px" }}>Payment Voucher details from {r.from} to {r.to}</div>
+        <div style={{ textAlign: "center", fontWeight: "bold", fontSize: "17px" }}>{r.title || "Payment Voucher details"} from {r.from} to {r.to}</div>
         <div style={{ textAlign: "center", fontWeight: "bold", fontSize: "17px", marginBottom: "4px" }}>Vazhvathram : {r.vaz}</div>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead>
@@ -8052,6 +8052,43 @@ MASTER_LAYOUTS["LI08 - Receipt Edit List - Before Locking"] = {
     return MASTER_LAYOUTS["LI01 - Receipt List"]
       .build({ ...data, main: open })
       .map((r) => ({ ...r, title: "Copy of Receipt Details Before Modification (Before Locking)" }));
+  },
+};
+// LI09 - Payment Edit List - Before Locking (payment vouchers of the selected Vazhvathram in months that are not locked yet)
+MASTER_LAYOUTS["LI09 - Payment Edit List - Before Locking"] = {
+  ...MASTER_LAYOUTS["LI02 - Payment List"],
+  load: async (api) => {
+    const base = MASTER_LAYOUTS["LI02 - Payment List"].sources;
+    const pairs = await Promise.all(
+      Object.entries(base).map(async ([name, url]) => {
+        const data = await api(url);
+        return [name, Array.isArray(data) ? data : []];
+      })
+    );
+    const data = Object.fromEntries(pairs);
+    const wanted = normText(new URLSearchParams(window.location.search).get("vazhvathram") || "");
+    const v = data.vaz.find((x) => normText(x.vazhvathramName) === wanted || normText(x.vazhvathramCode) === wanted) || {};
+    const names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    data.locked = new Set();
+    await Promise.all(
+      names.map(async (month) => {
+        try {
+          const s = await api(`/transaction-locks/status?vazhvathramCode=${encodeURIComponent(v.vazhvathramCode || "")}&month=${month}`);
+          if (s && s.locked) data.locked.add(month);
+        } catch (e) { /* no lock saved for this month */ }
+      })
+    );
+    return data;
+  },
+  build: (data) => {
+    const names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const isOpen = (r) => {
+      const d = ledgerDate(r.voucherDate);
+      return d && !data.locked.has(names[d.getMonth()]);
+    };
+    return MASTER_LAYOUTS["LI02 - Payment List"]
+      .build({ ...data, mp: data.mp.filter(isOpen), op: data.op.filter(isOpen) })
+      .map((r) => ({ ...r, title: "Copy of Payment Voucher Details Before Modification (Before Locking)" }));
   },
 };
 
@@ -43577,7 +43614,7 @@ window.open(reportUrl.toString(), "_blank");
         <div className="center-action">
           <button type="button"
             onClick={() =>
-              /^LI0[1-8]/.test(selectedTransactionList)
+              /^LI0[1-9]/.test(selectedTransactionList)
                 ? openResultInNewTab({
                     page: "masterList",
                     type: "all",
