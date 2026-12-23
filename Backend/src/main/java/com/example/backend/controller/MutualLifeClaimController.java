@@ -56,6 +56,7 @@ public class MutualLifeClaimController {
         target.setMemberName(source.getMemberName());
         target.setClaimNo(source.getClaimNo());
         target.setInsurerName(source.getInsurerName());
+        target.setMemberId(source.getMemberId());
         target.setClaimReceivedDate(source.getClaimReceivedDate());
         target.setBenefitType(source.getBenefitType());
         target.setBenefitAmount(source.getBenefitAmount());
