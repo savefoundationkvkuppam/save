@@ -8368,6 +8368,72 @@ MASTER_LAYOUTS["LOCK03 - Monthly Auto Journal Lock Status - Month Wise"] = {
   },
 };
 
+// DIS01 - List of Members for whom details not entered (DIS -> Not Entered)
+MASTER_LAYOUTS["DIS01 - Members Details Not Entered"] = {
+  load: async (api) => {
+    const params = new URLSearchParams(window.location.search);
+    const section = params.get("section") || "";
+    const cluster = normText(params.get("cluster") || "");
+    const group = normText(params.get("vazhvathram") || "");
+    const endpoints = {
+      "Family Member": "/family-members", "Livelihood": "/livelihoods", "Other Income": "/other-incomes",
+      "Migration": "/migrations", "Livestock": "/livestocks", "Housing": "/housings", "Land": "/lands",
+      "Assets": "/assets", "Debt": "/debts", "Savings": "/savings", "Bank Account": "/bank-accounts",
+      "Health": "/healths", "Legal": "/legals", "Entitlements": "/entitlements",
+    };
+    const members = await api("/members");
+    const inGroup = (Array.isArray(members) ? members : []).filter(
+      (m) =>
+        (!cluster || normText(m.clusterName) === cluster) &&
+        (!group || normText(m.vazhvathramName) === group)
+    );
+    if (!endpoints[section]) return { members: inGroup, entered: new Set(), section };
+    const records = await api(endpoints[section]);
+    const entered = new Set(
+      (Array.isArray(records) ? records : [])
+        .map((r) => r && r.memberId)
+        .filter((id) => id !== null && id !== undefined && String(id).trim() !== "")
+        .map((id) => String(id))
+    );
+    return { members: inGroup, entered, section };
+  },
+  build: ({ members, entered, section }) => {
+    const list = members
+      .filter((m) => section !== "Gen. Detail" && !entered.has(String(m.id)))
+      .sort((a, b) => String(a.memberCode || "").localeCompare(String(b.memberCode || "")))
+      .map((m, i) => ({ id: m.id, sl: i + 1, code: m.memberCode || "", name: m.memberName || "" }));
+    return [{ id: "dis01", list }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #777", padding: "2px 4px", fontSize: "17px" };
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
+        <h2 style={{ textAlign: "center", margin: "6px 0 24px", fontSize: "30px" }}>List of Members for whom details not entered</h2>
+        <table style={{ margin: "0 auto", borderCollapse: "collapse" }}>
+          <thead>
+            <tr>
+              <th style={{ ...cell, textAlign: "center" }}>Sl.No</th>
+              <th style={{ ...cell, textAlign: "center" }}>Member Code</th>
+              <th style={{ ...cell, textAlign: "center" }}>Member Name</th>
+            </tr>
+          </thead>
+          <tbody>
+            {r.list.map((x) => (
+              <tr key={x.id}>
+                <td style={{ ...cell, textAlign: "center" }}>{x.sl}</td>
+                <td style={cell}>{x.code}</td>
+                <td style={cell}>{x.name}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
 const MasterListPage = ({ report }) => {
   const [rows, setRows] = useState([]);
   const [message, setMessage] = useState("Loading...");
@@ -32917,6 +32983,10 @@ const bankOutstanding = dashboardDebtRecords.reduce(
               (livestockLoading && section === "Livestock")
             }
             onClick={() => {
+              if (item === "Not Entered") {
+                openResultInNewTab({ page: "masterList", type: "all", extra: { report: "DIS01 - Members Details Not Entered", section } });
+                return;
+              }
               if (section === "Gen. Detail") {
                 if (item === "Add") {
                   clearGenDetail();
@@ -34147,7 +34217,7 @@ const bankOutstanding = dashboardDebtRecords.reduce(
                })
               ],
               ["Not Entered", () =>
-                setStatus("Not Entered report selected.")
+                openResultInNewTab({ page: "masterList", type: "all", extra: { report: "DIS01 - Members Details Not Entered", section: "Housing" } })
               ],
               ["List All", () =>
                 openResultInNewTab({
@@ -34175,7 +34245,7 @@ const bankOutstanding = dashboardDebtRecords.reduce(
       ],
 
       ["Not Entered", () =>
-        setStatus("Not Entered report selected.")
+        openResultInNewTab({ page: "masterList", type: "all", extra: { report: "DIS01 - Members Details Not Entered", section: "Housing" } })
       ],
 
       ["List All", () =>
@@ -34212,7 +34282,7 @@ const bankOutstanding = dashboardDebtRecords.reduce(
       ],
 
       ["Not Entered", () =>
-        setStatus("Not Entered report selected.")
+        openResultInNewTab({ page: "masterList", type: "all", extra: { report: "DIS01 - Members Details Not Entered", section: "Housing" } })
       ],
 
       ["List All", () =>
@@ -34247,7 +34317,7 @@ const bankOutstanding = dashboardDebtRecords.reduce(
                 })
               ],
             ["Not Entered", () =>
-              setStatus("Not Entered report selected.")
+              openResultInNewTab({ page: "masterList", type: "all", extra: { report: "DIS01 - Members Details Not Entered", section: "Housing" } })
             ],
             ["List All", () =>
               openResultInNewTab({
@@ -34283,7 +34353,7 @@ const bankOutstanding = dashboardDebtRecords.reduce(
       ],
 
       ["Not Entered", () =>
-        setStatus("Not Entered report selected.")
+        openResultInNewTab({ page: "masterList", type: "all", extra: { report: "DIS01 - Members Details Not Entered", section: "Housing" } })
       ],
 
       ["List All", () =>
@@ -34320,7 +34390,7 @@ const bankOutstanding = dashboardDebtRecords.reduce(
       ],
 
       ["Not Entered", () =>
-        setStatus("Not Entered report selected.")
+        openResultInNewTab({ page: "masterList", type: "all", extra: { report: "DIS01 - Members Details Not Entered", section: "Housing" } })
       ],
 
       ["List All", () =>
@@ -34357,7 +34427,7 @@ const bankOutstanding = dashboardDebtRecords.reduce(
       ],
 
       ["Not Entered", () =>
-        setStatus("Not Entered report selected.")
+        openResultInNewTab({ page: "masterList", type: "all", extra: { report: "DIS01 - Members Details Not Entered", section: "Housing" } })
       ],
 
       ["List All", () =>
@@ -34394,7 +34464,7 @@ const bankOutstanding = dashboardDebtRecords.reduce(
       ],
 
       ["Not Entered", () =>
-        setStatus("Not Entered report selected.")
+        openResultInNewTab({ page: "masterList", type: "all", extra: { report: "DIS01 - Members Details Not Entered", section: "Housing" } })
       ],
 
       ["List All", () =>
@@ -34431,7 +34501,7 @@ const bankOutstanding = dashboardDebtRecords.reduce(
       ],
 
       ["Not Entered", () =>
-        setStatus("Not Entered report selected.")
+        openResultInNewTab({ page: "masterList", type: "all", extra: { report: "DIS01 - Members Details Not Entered", section: "Housing" } })
       ],
 
       ["List All", () =>
