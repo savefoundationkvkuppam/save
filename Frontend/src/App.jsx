@@ -8188,7 +8188,7 @@ MASTER_LAYOUTS["LOCK01 - Status of Data Lock"] = {
     const params = new URLSearchParams(window.location.search);
     const month = params.get("month") || "";
     const cluster = params.get("scope") === "federation" ? "" : normText(params.get("cluster") || "");
-    const lockUrl = params.get("kind") === "temp" ? "/temp-journal-locks/month" : "/transaction-locks/month";
+    const lockUrl = params.get("kind") === "temp" ? "/temp-journal-locks/month" : params.get("kind") === "auto" ? "/auto-journal-locks/month" : "/transaction-locks/month";
     const [vaz, clus, locks] = await Promise.all([
       api("/vazhvathrams"),
       api("/clusters"),
@@ -25988,7 +25988,7 @@ if (nextMeetingDate && attendanceDate && nextMeetingDate <= attendanceDate) {
   const loadAutoJournalLockStatus = async (month = autoJournalLockMonth) => {
     try {
       const data = await apiRequest(
-        `/auto-journal-locks/status?vazhvathramCode=${encodeURIComponent(autoJournalLockCode)}&month=${encodeURIComponent(month)}`
+              `/auto-journal-locks/status?vazhvathramCode=${encodeURIComponent(autoJournalLockCode)}&clusterName=${encodeURIComponent(selectedCluster || "")}&month=${encodeURIComponent(month)}`
       );
       setAutoJournalLockStatus(data);
     } catch (error) {
@@ -26024,10 +26024,14 @@ useEffect(() => {
 
     loadLatestAttendanceDate();
   }
-}, [page, autoJournalLockMonth, autoJournalLockCode]);
+}, [page, autoJournalLockMonth, autoJournalLockCode, selectedCluster]);
 
 
   const lockAutoJournal = async () => {
+    if (autoJournalLockStatus?.locked) {
+      alert(`${autoJournalLockMonth} is already locked. Use Del. Auto Jrnl. first to unlock it.`);
+      return;
+    }
     if (!String(autoJournalLockPassword || "").trim()) {
       alert("Please enter password");
       return;
@@ -26046,6 +26050,7 @@ useEffect(() => {
         method: "POST",
         body: JSON.stringify({
           vazhvathramCode: autoJournalLockCode,
+          clusterName: selectedCluster || "",
           month: autoJournalLockMonth,
           year: fyYear,
           password: autoJournalLockPassword,
@@ -43970,17 +43975,16 @@ window.open(reportUrl.toString(), "_blank");
       <div className="legacy-transaction-form lock-panel auto-lock-panel small-panel">
         <div className="legacy-title">Auto Journal Lock - Pass Monthly Journals for Fund Allocation</div>
         <div className="lock-heads"><strong>Last Entered<br/>Attendance Date<br/>{autoJournalLastAttendanceDate}</strong><strong>Last Entered<br/>Receipt Date<br/>not entered</strong></div>
-        <div className="legacy-form-row"><label>Vazhvathram Code</label><input value={autoJournalLockCode} readOnly /></div>
         <div className="legacy-form-row"><label>Month</label><select size={4} value={autoJournalLockMonth} onChange={(event) => setAutoJournalLockMonth(event.target.value)} disabled={autoJournalLockLoading}>{autoJournalLockMonths.map((month) => <option key={month}>{month}</option>)}</select></div>
         <div className="legacy-form-row"><label>Password</label><input type="password" value={autoJournalLockPassword} onChange={(event) => setAutoJournalLockPassword(event.target.value)} disabled={autoJournalLockLoading} /></div>
         <div className="center-action"><button onClick={lockAutoJournal} disabled={autoJournalLockLoading}>{autoJournalLockLoading ? "Saving..." : "Auto Jrnl. Lock"}</button></div>
         <div className="center-action"><button onClick={deleteAutoJournalLock} disabled={autoJournalLockLoading}>Del. Auto Jrnl.</button></div>
-        <div className="center-action"><button onClick={() => alert(`Cluster report requested for ${autoJournalLockMonth}.`)}>Clu. Report</button><button onClick={() => alert(`Federation report requested for ${autoJournalLockMonth}.`)}>Fed. Report</button></div>
+        <div className="center-action"><button onClick={() => openResultInNewTab({ page: "masterList", type: "all", extra: { report: "LOCK02 - Monthly Journal Passed Details", month: autoJournalLockMonth, kind: "auto" } })}>Clu. Report</button><button onClick={() => openResultInNewTab({ page: "masterList", type: "all", extra: { report: "LOCK02 - Monthly Journal Passed Details", month: autoJournalLockMonth, kind: "auto", scope: "federation" } })}>Fed. Report</button></div>
         <div className="center-action"><button onClick={() => alert(`Federation monthwise not locked groups report requested for ${autoJournalLockMonth}.`)}>Fed. Report - Monthwise Not Locked Groups</button></div>
         {autoJournalLockStatus?.locked && (
-          <div style={{ textAlign: "center", marginTop: "8px", fontWeight: "bold" }}>
-            Auto Journal Locked for {autoJournalLockStatus.month}
-          </div>
+        <div style={{ textAlign: "center", marginTop: "8px", fontWeight: "bold", color: autoJournalLockStatus?.locked ? "#b00020" : "#1b5e20" }}>
+          {autoJournalLockMonth} : {autoJournalLockStatus?.locked ? "Locked" : "Not Locked"}
+        </div>
         )}
       </div>
     );
