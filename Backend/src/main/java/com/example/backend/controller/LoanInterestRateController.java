@@ -47,11 +47,6 @@ public class LoanInterestRateController {
                 && String.valueOf(r.getGroupName()).trim().toLowerCase().endsWith(name));
     }
 
-    public LoanInterestRateController(
-            LoanInterestRateRepository repository) {
-        this.repository = repository;
-    }
-
     // GET ALL
     @GetMapping
     public List<LoanInterestRate> getAll() {
