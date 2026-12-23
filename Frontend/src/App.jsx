@@ -25907,6 +25907,14 @@ if (nextMeetingDate && attendanceDate && nextMeetingDate <= attendanceDate) {
     }, [page, tempJournalLockMonth, tempJournalLockCode, selectedCluster]);
 
   const lockTempJournal = async () => {
+    if (!selectedCluster || !tempJournalLockCode) {
+      alert("Please select Cluster and Vazhvathram in the top menu");
+      return;
+    }
+    if (tempJournalLockStatus?.locked) {
+      alert(`${tempJournalLockMonth} is already locked. Use Del. Temp. Jrnl. first to unlock it.`);
+      return;
+    }
     if (!String(tempJournalLockPassword || "").trim()) {
       alert("Please enter password");
       return;
@@ -43950,11 +43958,9 @@ window.open(reportUrl.toString(), "_blank");
         <div className="center-action"><button onClick={lockTempJournal} disabled={tempJournalLockLoading}>{tempJournalLockLoading ? "Saving..." : "Temp. Jrnl Lock"}</button></div>
         <div className="center-action"><button onClick={deleteTempJournalLock} disabled={tempJournalLockLoading}>Del. Temp. Jrnl.</button></div>
         <div className="center-action"><button onClick={() => openResultInNewTab({ page: "masterList", type: "all", extra: { report: "LOCK02 - Monthly Journal Passed Details", month: tempJournalLockMonth, kind: "temp" } })}>Clu. Report</button><button onClick={() => openResultInNewTab({ page: "masterList", type: "all", extra: { report: "LOCK02 - Monthly Journal Passed Details", month: tempJournalLockMonth, kind: "temp", scope: "federation" } })}>Fed Report</button></div>
-        {tempJournalLockStatus?.locked && (
-          <div style={{ textAlign: "center", marginTop: "8px", fontWeight: "bold" }}>
-            Temporary Journal Locked for {tempJournalLockStatus.month}
-          </div>
-        )}
+        <div style={{ textAlign: "center", marginTop: "8px", fontWeight: "bold", color: tempJournalLockStatus?.locked ? "#b00020" : "#1b5e20" }}>
+          {tempJournalLockMonth} : {tempJournalLockStatus?.locked ? "Locked" : "Not Locked"}
+        </div>
       </div>
     );
   }
