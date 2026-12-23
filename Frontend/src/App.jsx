@@ -27539,6 +27539,38 @@ if (nextMeetingDate && attendanceDate && nextMeetingDate <= attendanceDate) {
   const [autoJournalLockLoading, setAutoJournalLockLoading] = useState(false);
   const [autoJournalLastAttendanceDate, setAutoJournalLastAttendanceDate] =useState("not entered");
 
+  // Auto Journal (Y) - Year End Journals (layout)
+  const [yearEndSubLedger, setYearEndSubLedger] = useState("Regular Savings");
+  const [yearEndDate1, setYearEndDate1] = useState("");
+  const [yearEndDate2, setYearEndDate2] = useState("");
+  const [yearEndDate4, setYearEndDate4] = useState("");
+  const [yearEndMonth5, setYearEndMonth5] = useState("March");
+
+  // March meeting dates of the selected Cluster/Vazhvathram, taken only from saved receipts and payments
+  const getYearEndMarchDates = () => {
+    const group = String(selectedVazhvathram || "").trim().toLowerCase();
+    const accountNos = new Set(
+      (bankAccountRecords || [])
+        .filter((a) => String(a.vazhvathramName || "").trim().toLowerCase() === group)
+        .map((a) => String(a.accountNumber || "").trim().toLowerCase())
+        .filter(Boolean)
+    );
+    const onGroupAccount = (r) => accountNos.has(String(r.accountNo || "").trim().toLowerCase());
+    const raw = [
+      ...filterTransactionsByContext(memberReceiptRecords).map((r) => r.receiptDate),
+      ...otherReceiptRecords.filter(onGroupAccount).map((r) => r.receiptDate),
+    ];
+    const endYear = CURRENT_FINANCIAL_YEAR.apiEndDate.slice(0, 4);
+    const out = new Set();
+    raw.forEach((text) => {
+      const t = String(text || "").trim();
+      const m = t.match(/^(\d{4})-(\d{2})-(\d{2})/) || t.match(/^(\d{2})-(\d{2})-(\d{4})/);
+      if (!m) return;
+      const iso = t.match(/^(\d{4})-/) ? { y: m[1], mo: m[2], d: m[3] } : { y: m[3], mo: m[2], d: m[1] };
+      if (iso.y === endYear && iso.mo === "03") out.add(`${iso.d}-${iso.mo}-${iso.y}`);
+    });
+    return [...out].sort((a, b) => a.split("-").reverse().join("").localeCompare(b.split("-").reverse().join("")));
+  };
   const loadAutoJournalLockStatus = async (month = autoJournalLockMonth) => {
     try {
       const data = await apiRequest(
@@ -45294,12 +45326,80 @@ window.open(reportUrl.toString(), "_blank");
     );
   }
 
-  if (page === "autoJournal") {
+    if (page === "autoJournal") {
+    const marchDates = getYearEndMarchDates();
+    const box = { background: "#aaa8dc", border: "1px solid #7a78b0", margin: "0 auto 28px", width: "min(540px, 96%)", fontFamily: "'Times New Roman', serif" };
+    const title = { fontWeight: "bold", fontSize: "18px", textAlign: "center", padding: "6px 8px" };
+    const row = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", padding: "6px 10px", borderTop: "2px solid #eee" };
+    const label = { fontWeight: "bold", fontSize: "18px" };
+    const dateSelect = (value, setValue) => (
+      <select value={value} onChange={(e) => setValue(e.target.value)} style={{ minWidth: "130px" }}>
+        <option value="">Select</option>
+        {marchDates.map((d) => <option key={d} value={d}>{d}</option>)}
+      </select>
+    );
+    const saveStub = (journalName) => () => alert(`${journalName}: posting rules will be added.`);
+    const listButtons = () => openResultInNewTab({ page: "masterList", type: "all", extra: { report: "LI05 - Auto Journal List - Yearly Jrnl" } });
+
     return transactionShell(
-      <div className="legacy-message-page">
-        <h1>Data Not Entered for March Month, Cannot make auto journal</h1>
-        <hr />
-      </div>, "transaction-message-content"
+      <div>
+        <div style={box}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "6px 10px" }}>
+            <div style={{ ...title, flex: 1 }}>Auto Journal Entries - Year End Journals</div>
+            <div style={{ display: "flex", gap: "8px" }}>
+              <button type="button" onClick={listButtons}>List</button>
+              <button type="button" onClick={listButtons}>List All</button>
+            </div>
+          </div>
+          <div style={{ ...title, borderTop: "2px solid #eee" }}>1. Adjusting excess service cost amount in a loan subledger to another loan subledger or to donations received</div>
+          <div style={row}>
+            <span style={label}>March Month Meeting Date</span>
+            {dateSelect(yearEndDate1, setYearEndDate1)}
+            <button type="button" onClick={saveStub("Journal 1")}>Save</button>
+          </div>
+        </div>
+
+        <div style={box}>
+          <div style={{ ...title, textAlign: "left" }}>2. Adjusting Service Cost amount to Poverty Reduction Fund amount</div>
+          <div style={row}>
+            <span style={label}>March Month Meeting Date</span>
+            {dateSelect(yearEndDate2, setYearEndDate2)}
+            <button type="button" onClick={saveStub("Journal 2")}>Save</button>
+          </div>
+        </div>
+
+        <div style={box}>
+          <div style={{ ...title, textAlign: "left" }}>4. Adjusting savings interest amount to savings amount and Social Security Products</div>
+          <div style={{ ...row, alignItems: "stretch" }}>
+            <div>
+              <div style={{ ...label, textAlign: "center" }}>Sub ledger</div>
+              <select value={yearEndSubLedger} onChange={(e) => setYearEndSubLedger(e.target.value)}>
+                <option>Regular Savings</option>
+                <option>Special Savings</option>
+              </select>
+            </div>
+            <div>
+              <div style={{ ...label, textAlign: "center" }}>March Month Meeting Date</div>
+              {dateSelect(yearEndDate4, setYearEndDate4)}
+            </div>
+            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+              <button type="button" onClick={saveStub("Journal 4")}>Save</button>
+              <button type="button" disabled>Next</button>
+            </div>
+          </div>
+        </div>
+
+        <div style={box}>
+          <div style={{ ...title, textAlign: "left" }}>5. Allocation of Surplus</div>
+          <div style={row}>
+            <span style={label}>Month</span>
+            <select value={yearEndMonth5} onChange={(e) => setYearEndMonth5(e.target.value)}>
+              <option>March</option>
+            </select>
+            <button type="button" onClick={saveStub("Journal 5")}>Save</button>
+          </div>
+        </div>
+      </div>
     );
   }
 
