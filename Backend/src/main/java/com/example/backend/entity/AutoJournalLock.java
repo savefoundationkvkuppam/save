@@ -11,6 +11,7 @@ public class AutoJournalLock {
 
     private String vazhvathramCode;
     private String month;
+    private String clusterName;
 
     @Column(nullable = false)
     private String passwordHash;
@@ -32,6 +33,8 @@ public class AutoJournalLock {
     public void setVazhvathramCode(String value) { vazhvathramCode = value; }
     public String getMonth() { return month; }
     public void setMonth(String value) { month = value; }
+    public String getClusterName() { return clusterName; }
+    public void setClusterName(String value) { clusterName = value; }
     public String getPasswordHash() { return passwordHash; }
     public void setPasswordHash(String value) { passwordHash = value; }
     public boolean isLocked() { return locked; }
