@@ -8181,17 +8181,18 @@ const LockStatusBar = () => {
     </div>
   );
 };
-
-// LOCK01 - Status of Data Lock (Clu. Report on the Lock page): Locked / Not Locked for the selected month, group by group
+// LOCK01 - Status of Data Lock (Clu. Report / Fed Report on the Lock page)
+// LOCK02 - Monthly Journal Passed Details (Clu. Report / Fed Report on the Temp. Jrnl.Lk page)
 MASTER_LAYOUTS["LOCK01 - Status of Data Lock"] = {
   load: async (api) => {
     const params = new URLSearchParams(window.location.search);
     const month = params.get("month") || "";
     const cluster = params.get("scope") === "federation" ? "" : normText(params.get("cluster") || "");
+    const lockUrl = params.get("kind") === "temp" ? "/temp-journal-locks/month" : "/transaction-locks/month";
     const [vaz, clus, locks] = await Promise.all([
       api("/vazhvathrams"),
       api("/clusters"),
-      api(`/transaction-locks/month?month=${encodeURIComponent(month)}`),
+      api(`${lockUrl}?month=${encodeURIComponent(month)}`),
     ]);
     const lockedKeys = new Set(
       (Array.isArray(locks) ? locks : [])
@@ -8220,7 +8221,7 @@ MASTER_LAYOUTS["LOCK01 - Status of Data Lock"] = {
           locked,
         };
       })
-        .sort((a, b) => a.clusterKey - b.clusterKey || a.sortKey - b.sortKey);
+      .sort((a, b) => a.clusterKey - b.clusterKey || a.sortKey - b.sortKey);
     return [{
       id: "lock01", monthYear, list,
       lockedTotal: list.filter((r) => r.locked).length,
@@ -8236,10 +8237,11 @@ MASTER_LAYOUTS["LOCK01 - Status of Data Lock"] = {
       <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
         <table style={{ margin: "0 auto", borderCollapse: "collapse", minWidth: "490px" }}>
           <tbody>
-            <tr><td colSpan={4} style={{ ...head, fontSize: "20px" }}>Status of Data Lock</td></tr>
+            <tr><td colSpan={4} style={{ ...head, fontSize: "20px" }}>{r.title || "Status of Data Lock"}</td></tr>
             <tr><td colSpan={4} style={head}>Month/Year : {r.monthYear}</td></tr>
             <tr>
-              <td style={head}>Cluster</td><td style={head}>Vazhvathram</td><td style={head}>Locked</td><td style={head}>Not Locked</td>
+              <td style={head}>Cluster</td><td style={head}>Vazhvathram</td>
+              <td style={head}>{r.lockedHead || "Locked"}</td><td style={head}>{r.openHead || "Not Locked"}</td>
             </tr>
             {r.list.map((x) => (
               <tr key={x.id}>
@@ -8259,6 +8261,16 @@ MASTER_LAYOUTS["LOCK01 - Status of Data Lock"] = {
       </div>
     );
   },
+};
+MASTER_LAYOUTS["LOCK02 - Monthly Journal Passed Details"] = {
+  ...MASTER_LAYOUTS["LOCK01 - Status of Data Lock"],
+  build: (data) =>
+    MASTER_LAYOUTS["LOCK01 - Status of Data Lock"].build(data).map((r) => ({
+      ...r,
+      title: "Monthly Journal Passed Details",
+      lockedHead: "Locked / Monthly Jrnl. Passed",
+      openHead: "Not Locked / Monthly Jrnl Not Passed",
+    })),
 };
 
 const MasterListPage = ({ report }) => {
@@ -25863,7 +25875,11 @@ if (nextMeetingDate && attendanceDate && nextMeetingDate <= attendanceDate) {
     "March", "April", "May", "June", "July", "August",
     "September", "October", "November", "December", "January", "February",
   ];
-  const [tempJournalLockCode] = useState("0010101");
+  const tempJournalLockCode = String(
+    (vazhvathramRecords.find(
+      (r) => String(r.vazhvathramName || "").trim().toLowerCase() === String(selectedVazhvathram || "").trim().toLowerCase()
+    ) || {}).vazhvathramCode || ""
+  );
   const [tempJournalLockMonth, setTempJournalLockMonth] = useState("March");
   const [tempJournalLockPassword, setTempJournalLockPassword] = useState("");
   const [tempJournalLockStatus, setTempJournalLockStatus] = useState(null);
@@ -25872,7 +25888,7 @@ if (nextMeetingDate && attendanceDate && nextMeetingDate <= attendanceDate) {
   const loadTempJournalLockStatus = async (month = tempJournalLockMonth) => {
     try {
       const data = await apiRequest(
-        `/temp-journal-locks/status?vazhvathramCode=${encodeURIComponent(tempJournalLockCode)}&month=${encodeURIComponent(month)}`
+            `/temp-journal-locks/status?vazhvathramCode=${encodeURIComponent(tempJournalLockCode)}&clusterName=${encodeURIComponent(selectedCluster || "")}&month=${encodeURIComponent(month)}`
       );
       setTempJournalLockStatus(data);
     } catch (error) {
@@ -25888,7 +25904,7 @@ if (nextMeetingDate && attendanceDate && nextMeetingDate <= attendanceDate) {
     if (page === "tempJournalLock") {
       loadTempJournalLockStatus();
     }
-  }, [page, tempJournalLockMonth]);
+    }, [page, tempJournalLockMonth, tempJournalLockCode, selectedCluster]);
 
   const lockTempJournal = async () => {
     if (!String(tempJournalLockPassword || "").trim()) {
@@ -25902,6 +25918,7 @@ if (nextMeetingDate && attendanceDate && nextMeetingDate <= attendanceDate) {
         method: "POST",
         body: JSON.stringify({
           vazhvathramCode: tempJournalLockCode,
+          clusterName: selectedCluster || "",
           month: tempJournalLockMonth,
           password: tempJournalLockPassword,
         }),
@@ -43928,12 +43945,11 @@ window.open(reportUrl.toString(), "_blank");
       <div className="legacy-transaction-form lock-panel small-panel">
         <div className="legacy-title">Auto Journal Lock - Temp. Lock To view confirmation.</div>
         <div className="lock-heads"><strong>Last Entered<br/>Attendance Date<br/>not entered</strong><strong>Last Entered<br/>Receipt Date<br/>not entered</strong></div>
-        <div className="legacy-form-row"><label>Vazhvathram Code</label><input value={tempJournalLockCode} readOnly /></div>
         <div className="legacy-form-row"><label>Month</label><select size={2} value={tempJournalLockMonth} onChange={(event) => setTempJournalLockMonth(event.target.value)} disabled={tempJournalLockLoading}>{tempJournalLockMonths.map((month) => <option key={month}>{month}</option>)}</select></div>
         <div className="legacy-form-row"><label>Password</label><input type="password" value={tempJournalLockPassword} onChange={(event) => setTempJournalLockPassword(event.target.value)} disabled={tempJournalLockLoading} /></div>
         <div className="center-action"><button onClick={lockTempJournal} disabled={tempJournalLockLoading}>{tempJournalLockLoading ? "Saving..." : "Temp. Jrnl Lock"}</button></div>
         <div className="center-action"><button onClick={deleteTempJournalLock} disabled={tempJournalLockLoading}>Del. Temp. Jrnl.</button></div>
-        <div className="center-action"><button onClick={() => alert(`Cluster report requested for ${tempJournalLockMonth}.`)}>Clu. Report</button><button onClick={() => alert(`Federation report requested for ${tempJournalLockMonth}.`)}>Fed Report</button></div>
+        <div className="center-action"><button onClick={() => openResultInNewTab({ page: "masterList", type: "all", extra: { report: "LOCK02 - Monthly Journal Passed Details", month: tempJournalLockMonth, kind: "temp" } })}>Clu. Report</button><button onClick={() => openResultInNewTab({ page: "masterList", type: "all", extra: { report: "LOCK02 - Monthly Journal Passed Details", month: tempJournalLockMonth, kind: "temp", scope: "federation" } })}>Fed Report</button></div>
         {tempJournalLockStatus?.locked && (
           <div style={{ textAlign: "center", marginTop: "8px", fontWeight: "bold" }}>
             Temporary Journal Locked for {tempJournalLockStatus.month}
