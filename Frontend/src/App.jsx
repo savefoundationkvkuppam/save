@@ -8513,6 +8513,70 @@ MASTER_LAYOUTS["DIS02 - Member Livelihood Details"] = {
   },
 };
 
+// DIS03 - Member Other Income Details (DIS -> Other Income -> List)
+MASTER_LAYOUTS["DIS03 - Member Other Income Details"] = {
+  load: async (api) => {
+    const params = new URLSearchParams(window.location.search);
+    const cluster = normText(params.get("cluster") || "");
+    const group = normText(params.get("vazhvathram") || "");
+    const [members, records] = await Promise.all([api("/members"), api("/other-incomes")]);
+    const inGroup = (Array.isArray(members) ? members : []).filter(
+      (m) =>
+        (!cluster || normText(m.clusterName) === cluster) &&
+        (!group || normText(m.vazhvathramName) === group)
+    );
+    return { members: inGroup, records: Array.isArray(records) ? records : [] };
+  },
+  build: ({ members, records }) => {
+    const byId = new Map(members.map((m) => [String(m.id), m]));
+    const list = records
+      .filter((r) => byId.has(String(r.memberId)))
+      .map((r) => {
+        const m = byId.get(String(r.memberId));
+        return {
+          id: r.id,
+          code: m.memberCode || "",
+          name: m.memberName || r.memberName || "",
+          houseRent: r.houseRent || "",
+          landRent: r.emptyLandRent || "",
+        };
+      })
+      .sort((a, b) => String(a.code).localeCompare(String(b.code)));
+    return [{ id: "dis03", list }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #777", padding: "3px 6px", fontSize: "16px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
+        <h2 style={{ textAlign: "center", margin: "6px 0 24px", fontSize: "30px" }}>Member Other Income Details</h2>
+        <table style={{ margin: "0 auto", borderCollapse: "collapse" }}>
+          <thead>
+            <tr>
+              <th style={head}>Member Code</th>
+              <th style={head}>Member Name</th>
+              <th style={head}>House Rent</th>
+              <th style={head}>Land Rent</th>
+            </tr>
+          </thead>
+          <tbody>
+            {r.list.map((x) => (
+              <tr key={x.id}>
+                <td style={cell}>{x.code}</td>
+                <td style={cell}>{x.name}</td>
+                <td style={{ ...cell, textAlign: "right" }}>{x.houseRent}</td>
+                <td style={{ ...cell, textAlign: "right" }}>{x.landRent}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
 const MasterListPage = ({ report }) => {
   const [rows, setRows] = useState([]);
   const [message, setMessage] = useState("Loading...");
@@ -33215,15 +33279,17 @@ const bankOutstanding = dashboardDebtRecords.reduce(
                   deleteOtherIncome();
                 } else if (item === "List") {
                   openResultInNewTab({
-                    page: "otherIncome",
+                    page: "masterList",
                     type: "all",
+                    extra: { report: "DIS03 - Member Other Income Details" },
                   });
                 } else if (item === "Not Entered") {
                   setStatus("Other Income Not Entered report selected.");
                 } else if (item === "List All") {
                   openResultInNewTab({
-                  page: "otherIncome",
-                  type: "all",
+                    page: "masterList",
+                    type: "all",
+                    extra: { report: "DIS03 - Member Other Income Details" },
                 });
                }
                return;
