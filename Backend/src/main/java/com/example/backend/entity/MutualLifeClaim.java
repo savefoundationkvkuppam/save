@@ -12,6 +12,8 @@ public class MutualLifeClaim {
 
     private String memberName;
 
+    private Long memberId;
+
     private String claimNo;
 
     private String insurerName;
@@ -45,6 +47,9 @@ public class MutualLifeClaim {
 
     public String getMemberName() { return memberName; }
     public void setMemberName(String memberName) { this.memberName = memberName; }
+
+    public Long getMemberId() { return memberId; }
+    public void setMemberId(Long memberId) { this.memberId = memberId; }
 
     public String getClaimNo() { return claimNo; }
     public void setClaimNo(String claimNo) { this.claimNo = claimNo; }
