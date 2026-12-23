@@ -8187,21 +8187,20 @@ MASTER_LAYOUTS["LOCK01 - Status of Data Lock"] = {
   load: async (api) => {
     const params = new URLSearchParams(window.location.search);
     const month = params.get("month") || "";
-    const cluster = normText(params.get("cluster") || "");
-    const [vaz, clus] = await Promise.all([api("/vazhvathrams"), api("/clusters")]);
-    const groups = (Array.isArray(vaz) ? vaz : []).filter((v) => !cluster || normText(v.clusterName) === cluster);
-    const rows = await Promise.all(
-      groups.map(async (v) => {
-        let locked = false;
-        try {
-          const s = await api(
-            `/transaction-locks/status?vazhvathramCode=${encodeURIComponent(v.vazhvathramCode || "")}&clusterName=${encodeURIComponent(v.clusterName || "")}&month=${encodeURIComponent(month)}`
-          );
-          locked = !!(s && s.locked);
-        } catch (e) { /* no lock saved for this month */ }
-        return { v, locked };
-      })
+    const cluster = params.get("scope") === "federation" ? "" : normText(params.get("cluster") || "");
+    const [vaz, clus, locks] = await Promise.all([
+      api("/vazhvathrams"),
+      api("/clusters"),
+      api(`/transaction-locks/month?month=${encodeURIComponent(month)}`),
+    ]);
+    const lockedKeys = new Set(
+      (Array.isArray(locks) ? locks : [])
+        .filter((l) => l.locked)
+        .map((l) => `${normText(l.clusterName)}|${normText(l.vazhvathramCode)}`)
     );
+    const rows = (Array.isArray(vaz) ? vaz : [])
+      .filter((v) => !cluster || normText(v.clusterName) === cluster)
+      .map((v) => ({ v, locked: lockedKeys.has(`${normText(v.clusterName)}|${normText(v.vazhvathramCode)}`) }));
     return { rows, clus: Array.isArray(clus) ? clus : [], month };
   },
   build: ({ rows, clus, month }) => {
@@ -8214,13 +8213,14 @@ MASTER_LAYOUTS["LOCK01 - Status of Data Lock"] = {
         const c = clus.find((x) => normText(x.clusterName) === normText(v.clusterName)) || {};
         return {
           id: `${v.clusterName}-${v.vazhvathramCode}-${v.vazhvathramName}`,
+          clusterKey: Number(String(c.clusterCode || "").replace(/\D/g, "")) || 0,
           sortKey: Number(String(v.vazhvathramCode || "").replace(/\D/g, "")) || 0,
           cluster: `${c.clusterCode ? `${c.clusterCode}-` : ""}${v.clusterName || ""}`,
           group: `${v.vazhvathramCode ? `${v.vazhvathramCode}-` : ""}${v.vazhvathramName || ""}`,
           locked,
         };
       })
-      .sort((a, b) => a.sortKey - b.sortKey);
+        .sort((a, b) => a.clusterKey - b.clusterKey || a.sortKey - b.sortKey);
     return [{
       id: "lock01", monthYear, list,
       lockedTotal: list.filter((r) => r.locked).length,
@@ -43914,7 +43914,7 @@ window.open(reportUrl.toString(), "_blank");
         </div>
         <div className="center-action">
           <button onClick={() => openResultInNewTab({ page: "masterList", type: "all", extra: { report: "LOCK01 - Status of Data Lock", month: transactionLockMonth } })}>Clu. Report</button>
-          <button onClick={() => alert(`Federation report requested for ${transactionLockMonth}.`)}>Fed Report</button>
+          <button onClick={() => openResultInNewTab({ page: "masterList", type: "all", extra: { report: "LOCK01 - Status of Data Lock", month: transactionLockMonth, scope: "federation" } })}>Fed Report</button>
         </div>
         <div style={{ textAlign: "center", marginTop: "8px", fontWeight: "bold", color: transactionLockStatus?.locked ? "#b00020" : "#1b5e20" }}>
           {transactionLockMonth} : {transactionLockStatus?.locked ? "Locked" : "Not Locked"}
