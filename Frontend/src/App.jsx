@@ -8273,6 +8273,101 @@ MASTER_LAYOUTS["LOCK02 - Monthly Journal Passed Details"] = {
     })),
 };
 
+// LOCK03 - Monthly Auto Journal Lock Status - Month Wise (Fed. Report - Monthwise Not Locked Groups)
+MASTER_LAYOUTS["LOCK03 - Monthly Auto Journal Lock Status - Month Wise"] = {
+  load: async (api) => {
+    const params = new URLSearchParams(window.location.search);
+    const month = params.get("month") || "";
+    const [vaz, clus, locks] = await Promise.all([
+      api("/vazhvathrams"),
+      api("/clusters"),
+      api("/auto-journal-locks"),
+    ]);
+    return {
+      vaz: Array.isArray(vaz) ? vaz : [],
+      clus: Array.isArray(clus) ? clus : [],
+      locks: (Array.isArray(locks) ? locks : []).filter((l) => l.locked),
+      month,
+    };
+  },
+  build: ({ vaz, clus, locks, month }) => {
+    const fyMonths = ["April", "May", "June", "July", "August", "September", "October", "November", "December", "January", "February", "March"];
+    const short = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const startYear = CURRENT_FINANCIAL_YEAR.apiStartDate.slice(0, 4);
+    const endYear = CURRENT_FINANCIAL_YEAR.apiEndDate.slice(0, 4);
+    const upTo = Math.max(0, fyMonths.indexOf(month));
+    const months = fyMonths.slice(0, upTo + 1).map((m) => {
+      const mi = ["January", "February", "March"].includes(m) ? endYear : startYear;
+      return { name: m, label: `${short[["January","February","March","April","May","June","July","August","September","October","November","December"].indexOf(m)]} ${mi}` };
+    });
+    const lockedKeys = new Set(
+      locks.map((l) => `${normText(l.clusterName)}|${normText(l.vazhvathramCode)}|${normText(l.month)}`)
+    );
+    const list = vaz
+      .map((v) => {
+        const c = clus.find((x) => normText(x.clusterName) === normText(v.clusterName)) || {};
+        const cells = months.map((m) =>
+          lockedKeys.has(`${normText(v.clusterName)}|${normText(v.vazhvathramCode)}|${normText(m.name)}`)
+        );
+        return {
+          id: `${v.clusterName}-${v.vazhvathramCode}-${v.vazhvathramName}`,
+          clusterKey: Number(String(c.clusterCode || "").replace(/\D/g, "")) || 0,
+          sortKey: Number(String(v.vazhvathramCode || "").replace(/\D/g, "")) || 0,
+          cluster: `${c.clusterCode ? `${c.clusterCode}-` : ""}${v.clusterName || ""}`,
+          group: `${v.vazhvathramCode ? `${v.vazhvathramCode}-` : ""}${v.vazhvathramName || ""}`,
+          cells,
+        };
+      })
+      .filter((r) => r.cells.some((x) => !x))
+      .sort((a, b) => a.clusterKey - b.clusterKey || a.sortKey - b.sortKey);
+    return [{
+      id: "lock03",
+      year: `${startYear} - ${endYear}`,
+      upTo: month,
+      months,
+      list,
+      total: list.length,
+    }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #777", padding: "3px 4px", fontSize: "15px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    const span = 2 + r.months.length;
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
+        <table style={{ margin: "0 auto", borderCollapse: "collapse", minWidth: "490px" }}>
+          <tbody>
+            <tr><td colSpan={span} style={{ ...head, fontSize: "20px" }}>Monthly Auto Journal Lock Status - Month Wise</td></tr>
+            <tr><td colSpan={span} style={head}>Year : {r.year}</td></tr>
+            <tr><td colSpan={span} style={head}>Up to : {r.upTo}</td></tr>
+            <tr>
+              <td style={head}>Cluster</td>
+              <td style={head}>Group</td>
+              {r.months.map((m) => <td key={m.name} style={head}>{m.label}</td>)}
+            </tr>
+            {r.list.map((x) => (
+              <tr key={x.id}>
+                <td style={cell}>{x.cluster}</td>
+                <td style={cell}>{x.group}</td>
+                {x.cells.map((locked, i) => (
+                  <td key={i} style={{ ...cell, textAlign: "center", color: locked ? "#000" : "#e00000" }}>
+                    {locked ? "Locked" : "Not Locked"}
+                  </td>
+                ))}
+              </tr>
+            ))}
+            <tr>
+              <td colSpan={span} style={head}>Total Groups with Not Locked months: {r.total}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
 const MasterListPage = ({ report }) => {
   const [rows, setRows] = useState([]);
   const [message, setMessage] = useState("Loading...");
@@ -43980,7 +44075,7 @@ window.open(reportUrl.toString(), "_blank");
         <div className="center-action"><button onClick={lockAutoJournal} disabled={autoJournalLockLoading}>{autoJournalLockLoading ? "Saving..." : "Auto Jrnl. Lock"}</button></div>
         <div className="center-action"><button onClick={deleteAutoJournalLock} disabled={autoJournalLockLoading}>Del. Auto Jrnl.</button></div>
         <div className="center-action"><button onClick={() => openResultInNewTab({ page: "masterList", type: "all", extra: { report: "LOCK02 - Monthly Journal Passed Details", month: autoJournalLockMonth, kind: "auto" } })}>Clu. Report</button><button onClick={() => openResultInNewTab({ page: "masterList", type: "all", extra: { report: "LOCK02 - Monthly Journal Passed Details", month: autoJournalLockMonth, kind: "auto", scope: "federation" } })}>Fed. Report</button></div>
-        <div className="center-action"><button onClick={() => alert(`Federation monthwise not locked groups report requested for ${autoJournalLockMonth}.`)}>Fed. Report - Monthwise Not Locked Groups</button></div>
+        <div className="center-action"><button onClick={() => openResultInNewTab({ page: "masterList", type: "all", extra: { report: "LOCK03 - Monthly Auto Journal Lock Status - Month Wise", month: autoJournalLockMonth } })}>Fed. Report - Monthwise Not Locked Groups</button></div>
         {autoJournalLockStatus?.locked && (
         <div style={{ textAlign: "center", marginTop: "8px", fontWeight: "bold", color: autoJournalLockStatus?.locked ? "#b00020" : "#1b5e20" }}>
           {autoJournalLockMonth} : {autoJournalLockStatus?.locked ? "Locked" : "Not Locked"}
