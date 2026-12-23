@@ -8999,6 +8999,368 @@ MASTER_LAYOUTS["DIS09 - Member Debt Details"] = {
   },
 };
 
+// DIS10 - Member Savings Details (DIS -> Savings -> List)
+MASTER_LAYOUTS["DIS10 - Member Savings Details"] = {
+  load: async (api) => {
+    const params = new URLSearchParams(window.location.search);
+    const cluster = normText(params.get("cluster") || "");
+    const group = normText(params.get("vazhvathram") || "");
+    const [members, records] = await Promise.all([api("/members"), api("/savings")]);
+    const inGroup = (Array.isArray(members) ? members : []).filter(
+      (m) =>
+        (!cluster || normText(m.clusterName) === cluster) &&
+        (!group || normText(m.vazhvathramName) === group)
+    );
+    return { members: inGroup, records: Array.isArray(records) ? records : [] };
+  },
+  build: ({ members, records }) => {
+    const byId = new Map(members.map((m) => [String(m.id), m]));
+    const list = records
+      .filter((r) => byId.has(String(r.memberId)))
+      .map((r) => {
+        const m = byId.get(String(r.memberId));
+        return {
+          id: r.id,
+          code: m.memberCode || "",
+          cells: [
+            m.memberCode || "",
+            m.memberName || r.memberName || "",
+            r.source, r.totalCumulativeAmount, r.savingsFrequency, r.interestRate, r.monthlySavings,
+          ].map((v) => (v === null || v === undefined ? "" : String(v))),
+        };
+      })
+      .sort((a, b) => String(a.code).localeCompare(String(b.code)));
+    return [{ id: "dis10", list }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const heads = [
+      ["Member", "Code"], ["Member", "Name"], ["Source"], ["Cumulative", "Savings"],
+      ["Savings", "Frequency"], ["Interest", "rate"], ["Monthly", "Savings"],
+    ];
+    const rightCols = new Set([3, 5, 6]);
+    const cell = { border: "1px solid #777", padding: "3px 4px", fontSize: "16px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
+        <h2 style={{ textAlign: "center", margin: "6px 0 24px", fontSize: "30px" }}>Member Savings Details</h2>
+        <table style={{ margin: "0 auto", borderCollapse: "collapse" }}>
+          <thead>
+            <tr>
+              {heads.map((h, i) => (
+                <th key={i} style={head}>
+                  {h.map((line, j) => (
+                    <Fragment key={j}>{j > 0 && <br />}{line}</Fragment>
+                  ))}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {r.list.map((x) => (
+              <tr key={x.id}>
+                {x.cells.map((v, i) => (
+                  <td key={i} style={{ ...cell, textAlign: rightCols.has(i) ? "right" : "left" }}>{v}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
+// DIS11 - Member Bank Account Details (DIS -> Bank Account -> List)
+MASTER_LAYOUTS["DIS11 - Member Bank Account Details"] = {
+  load: async (api) => {
+    const params = new URLSearchParams(window.location.search);
+    const cluster = normText(params.get("cluster") || "");
+    const group = normText(params.get("vazhvathram") || "");
+    const [members, records] = await Promise.all([api("/members"), api("/bank-accounts")]);
+    const inGroup = (Array.isArray(members) ? members : []).filter(
+      (m) =>
+        (!cluster || normText(m.clusterName) === cluster) &&
+        (!group || normText(m.vazhvathramName) === group)
+    );
+    return { members: inGroup, records: Array.isArray(records) ? records : [], groupName: params.get("vazhvathram") || "" };
+  },
+  build: ({ members, records, groupName }) => {
+    const byId = new Map(members.map((m) => [String(m.id), m]));
+    const list = records
+      .filter((r) => r.memberId !== null && r.memberId !== undefined && byId.has(String(r.memberId)))
+      .map((r) => {
+        const m = byId.get(String(r.memberId));
+        return {
+          id: r.id,
+          code: m.memberCode || "",
+          cells: [
+            m.memberCode || "",
+            m.memberName || r.memberName || "",
+            r.familyMemberNo, r.bankName, r.branchName || r.branchDetails,
+            r.accountNumber, r.aadharCardNumber,
+          ].map((v) => (v === null || v === undefined ? "" : String(v))),
+        };
+      })
+      .sort((a, b) => String(a.code).localeCompare(String(b.code)));
+    return [{ id: "dis11", list, groupName }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const heads = [
+      ["Member Code"], ["Member Name"], ["Family Member Name"], ["Bank", "Name"],
+      ["Branch", "Name"], ["Account", "Number"], ["Aadhar", "Number"],
+    ];
+    const cell = { border: "1px solid #777", padding: "3px 4px", fontSize: "16px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
+        <h2 style={{ textAlign: "center", margin: "6px 0 18px", fontSize: "30px" }}>Member Bank Account Details</h2>
+        {r.groupName && (
+          <div style={{ textAlign: "center", fontWeight: "bold", margin: "0 0 24px" }}>Vazhvathram : {r.groupName}</div>
+        )}
+        <table style={{ margin: "0 auto", borderCollapse: "collapse" }}>
+          <thead>
+            <tr>
+              {heads.map((h, i) => (
+                <th key={i} style={head}>
+                  {h.map((line, j) => (
+                    <Fragment key={j}>{j > 0 && <br />}{line}</Fragment>
+                  ))}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {r.list.map((x) => (
+              <tr key={x.id}>
+                {x.cells.map((v, i) => <td key={i} style={cell}>{v}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
+// DIS12 - Member & Family Health Details (DIS -> Health -> List)
+MASTER_LAYOUTS["DIS12 - Member & Family Health Details"] = {
+  load: async (api) => {
+    const params = new URLSearchParams(window.location.search);
+    const cluster = normText(params.get("cluster") || "");
+    const group = normText(params.get("vazhvathram") || "");
+    const [members, records] = await Promise.all([api("/members"), api("/healths")]);
+    const inGroup = (Array.isArray(members) ? members : []).filter(
+      (m) =>
+        (!cluster || normText(m.clusterName) === cluster) &&
+        (!group || normText(m.vazhvathramName) === group)
+    );
+    return { members: inGroup, records: Array.isArray(records) ? records : [] };
+  },
+  build: ({ members, records }) => {
+    const byId = new Map(members.map((m) => [String(m.id), m]));
+    const list = records
+      .filter((r) => byId.has(String(r.memberId)))
+      .map((r) => {
+        const m = byId.get(String(r.memberId));
+        return {
+          id: r.id,
+          code: m.memberCode || "",
+          cells: [
+            m.memberCode || "",
+            m.memberName || r.memberName || "",
+            r.familyMember, r.chronicIllness, r.hospitalReferred, r.alcoholism,
+            r.addictionYears, r.differentlyAbled, r.disabilityCard, r.transgender,
+          ].map((v) => (v === null || v === undefined ? "" : String(v))),
+        };
+      })
+      .sort((a, b) => String(a.code).localeCompare(String(b.code)));
+    return [{ id: "dis12", list }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const heads = [
+      ["Member", "Code"], ["Member", "Name"], ["Family", "Member"], ["Chronic", "Illness"],
+      ["Hospital", "Name"], ["Alcohol", "Addiction"], ["Addiction", "Years"],
+      ["Differently", "Abled"], ["Disability", "Card"], ["Transgender"],
+    ];
+    const cell = { border: "1px solid #777", padding: "3px 4px", fontSize: "16px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
+        <h2 style={{ textAlign: "center", margin: "6px 0 24px", fontSize: "30px" }}>Member &amp; Family Health Details</h2>
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <thead>
+            <tr>
+              {heads.map((h, i) => (
+                <th key={i} style={head}>
+                  {h.map((line, j) => (
+                    <Fragment key={j}>{j > 0 && <br />}{line}</Fragment>
+                  ))}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {r.list.map((x) => (
+              <tr key={x.id}>
+                {x.cells.map((v, i) => <td key={i} style={cell}>{v}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
+// DIS13 - Member Legal Dispute Details (DIS -> Legal -> List)
+MASTER_LAYOUTS["DIS13 - Member Legal Dispute Details"] = {
+  load: async (api) => {
+    const params = new URLSearchParams(window.location.search);
+    const cluster = normText(params.get("cluster") || "");
+    const group = normText(params.get("vazhvathram") || "");
+    const [members, records] = await Promise.all([api("/members"), api("/legals")]);
+    const inGroup = (Array.isArray(members) ? members : []).filter(
+      (m) =>
+        (!cluster || normText(m.clusterName) === cluster) &&
+        (!group || normText(m.vazhvathramName) === group)
+    );
+    return { members: inGroup, records: Array.isArray(records) ? records : [] };
+  },
+  build: ({ members, records }) => {
+    const byId = new Map(members.map((m) => [String(m.id), m]));
+    const list = records
+      .filter((r) => byId.has(String(r.memberId)))
+      .map((r) => {
+        const m = byId.get(String(r.memberId));
+        return {
+          id: r.id,
+          code: m.memberCode || "",
+          cells: [
+            m.memberCode || "",
+            m.memberName || r.memberName || "",
+            r.particulars, r.disputeDetails,
+          ].map((v) => (v === null || v === undefined ? "" : String(v))),
+        };
+      })
+      .sort((a, b) => String(a.code).localeCompare(String(b.code)));
+    return [{ id: "dis13", list }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const heads = ["Member Code", "Member Name", "Particulars", "Dispute Details"];
+    const cell = { border: "1px solid #777", padding: "3px 6px", fontSize: "16px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
+        <h2 style={{ textAlign: "center", margin: "6px 0 24px", fontSize: "30px" }}>Member Legal Dispute Details</h2>
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <thead>
+            <tr>{heads.map((h) => <th key={h} style={head}>{h}</th>)}</tr>
+          </thead>
+          <tbody>
+            {r.list.map((x) => (
+              <tr key={x.id}>
+                {x.cells.map((v, i) => <td key={i} style={cell}>{v}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
+// DIS14 - Member Entitlement Details (DIS -> Entitlements -> List)
+MASTER_LAYOUTS["DIS14 - Member Entitlement Details"] = {
+  load: async (api) => {
+    const params = new URLSearchParams(window.location.search);
+    const cluster = normText(params.get("cluster") || "");
+    const group = normText(params.get("vazhvathram") || "");
+    const [members, records] = await Promise.all([api("/members"), api("/entitlements")]);
+    const inGroup = (Array.isArray(members) ? members : []).filter(
+      (m) =>
+        (!cluster || normText(m.clusterName) === cluster) &&
+        (!group || normText(m.vazhvathramName) === group)
+    );
+    return { members: inGroup, records: Array.isArray(records) ? records : [] };
+  },
+  build: ({ members, records }) => {
+    const byId = new Map(members.map((m) => [String(m.id), m]));
+    const list = records
+      .filter((r) => byId.has(String(r.memberId)))
+      .map((r) => {
+        const m = byId.get(String(r.memberId));
+        return {
+          id: r.id,
+          code: m.memberCode || "",
+          cells: [
+            m.memberCode || "",
+            m.memberName || r.memberName || "",
+            r.familyMember,
+            r.voterIdCard, r.bankAccount, r.aadharCard, r.rationCard, r.drivingLicense,
+            r.esiCard, r.kissanCard, r.govtHealthCard, r.oap, r.widowPension,
+            r.marriageScheme, r.abiy, r.pmjjby, r.pmjsby, r.microPension,
+            r.healthInsurance, r.atalPension, r.mgnrega, r.labourCard,
+            r.houseScheme, r.vendorLicense, r.others,
+          ].map((v) => (v === null || v === undefined ? "" : String(v))),
+        };
+      })
+      .sort((a, b) => String(a.code).localeCompare(String(b.code)));
+    return [{ id: "dis14", list }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const heads = [
+      ["Member", "Code"], ["Member Name"], ["Family", "Member", "Name"],
+      ["01.", "Voter", "ID", "Card"], ["02.", "Bank", "Account"], ["03.", "Aadhar", "Card"],
+      ["04.", "Ration", "Card"], ["05.", "Four", "Wheeler"], ["06.", "ESI", "Card"],
+      ["07.", "Kissan", "Card"], ["08.", "Govt.", "Health", "Card"], ["09.", "OAP"],
+      ["10.", "Widow", "Pension"], ["11.", "Marriage", "Scheme"], ["12.", "Enrolled", "In", "AABY"],
+      ["13.", "PMJJBY"], ["14.", "PMJSBY"], ["15. Enrolled", "in", "MicroPsnsion", "(PM)"],
+      ["16.", "Enrolled", "in Health", "Insurance"], ["17.", "Atal", "Pension", "(Govt.)"],
+      ["18.", "MGNREGA"], ["19.", "Labour", "Card"], ["20. Govt.", "House", "Scheme", "(Pasumai)"],
+      ["21.", "Vendor", "License"], ["22.", "Others"],
+    ];
+    const cell = { border: "1px solid #777", padding: "2px 3px", fontSize: "15px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
+        <h2 style={{ textAlign: "center", margin: "6px 0 24px", fontSize: "30px" }}>Member Emtitlement Details</h2>
+        <table style={{ margin: "0 auto", borderCollapse: "collapse" }}>
+          <thead>
+            <tr>
+              {heads.map((h, i) => (
+                <th key={i} style={head}>
+                  {h.map((line, j) => (
+                    <Fragment key={j}>{j > 0 && <br />}{line}</Fragment>
+                  ))}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {r.list.map((x) => (
+              <tr key={x.id}>
+                {x.cells.map((v, i) => (
+                  <td key={i} style={{ ...cell, textAlign: i >= 3 ? "center" : "left" }}>{v}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
 const MasterListPage = ({ report }) => {
   const [rows, setRows] = useState([]);
   const [message, setMessage] = useState("Loading...");
@@ -34891,18 +35253,20 @@ const bankOutstanding = dashboardDebtRecords.reduce(
               ["Delete", deleteBankAccountDis],
               ["List", () =>
                 openResultInNewTab({
-                  page: "bankAccount",
+                  page: "masterList",
                   type: "all",
+                  extra: { report: "DIS11 - Member Bank Account Details" },
                 })
               ],
             ["Not Entered", () =>
               openResultInNewTab({ page: "masterList", type: "all", extra: { report: "DIS01 - Members Details Not Entered", section: "Housing" } })
             ],
             ["List All", () =>
-              openResultInNewTab({
-                page: "bankAccount",
-                type: "all",
-              })
+                openResultInNewTab({
+                  page: "masterList",
+                  type: "all",
+                  extra: { report: "DIS11 - Member Bank Account Details" },
+                })
             ],
             ].map(([item, handler]) => (
               <button
@@ -34965,8 +35329,9 @@ const bankOutstanding = dashboardDebtRecords.reduce(
 
       ["List", () =>
         openResultInNewTab({
-          page: "savings",
+          page: "masterList",
           type: "all",
+          extra: { report: "DIS10 - Member Savings Details" },
         })
       ],
 
@@ -34976,8 +35341,9 @@ const bankOutstanding = dashboardDebtRecords.reduce(
 
       ["List All", () =>
         openResultInNewTab({
-          page: "savings",
+          page: "masterList",
           type: "all",
+          extra: { report: "DIS10 - Member Savings Details" },
         })
       ],
     ].map(([item, handler]) => (
@@ -35002,8 +35368,9 @@ const bankOutstanding = dashboardDebtRecords.reduce(
 
       ["List", () =>
         openResultInNewTab({
-          page: "health",
+          page: "masterList",
           type: "all",
+          extra: { report: "DIS12 - Member & Family Health Details" },
         })
       ],
 
@@ -35013,8 +35380,9 @@ const bankOutstanding = dashboardDebtRecords.reduce(
 
       ["List All", () =>
         openResultInNewTab({
-          page: "health",
+          page: "masterList",
           type: "all",
+          extra: { report: "DIS12 - Member & Family Health Details" },
         })
       ],
     ].map(([item, handler]) => (
@@ -35039,8 +35407,9 @@ const bankOutstanding = dashboardDebtRecords.reduce(
 
       ["List", () =>
         openResultInNewTab({
-          page: "entitlements",
+          page: "masterList",
           type: "all",
+          extra: { report: "DIS14 - Member Entitlement Details" },
         })
       ],
 
@@ -35050,8 +35419,9 @@ const bankOutstanding = dashboardDebtRecords.reduce(
 
       ["List All", () =>
         openResultInNewTab({
-          page: "entitlements",
+          page: "masterList",
           type: "all",
+          extra: { report: "DIS14 - Member Entitlement Details" },
         })
       ],
     ].map(([item, handler]) => (
@@ -35076,8 +35446,9 @@ const bankOutstanding = dashboardDebtRecords.reduce(
 
       ["List", () =>
         openResultInNewTab({
-          page: "legal",
+          page: "masterList",
           type: "all",
+          extra: { report: "DIS13 - Member Legal Dispute Details" },
         })
       ],
 
@@ -35087,8 +35458,9 @@ const bankOutstanding = dashboardDebtRecords.reduce(
 
       ["List All", () =>
         openResultInNewTab({
-          page: "legal",
+          page: "masterList",
           type: "all",
+          extra: { report: "DIS13 - Member Legal Dispute Details" },
         })
       ],
     ].map(([item, handler]) => (
