@@ -68,7 +68,7 @@ public class TempJournalLockController {
                 return ResponseEntity.badRequest().body("Please enter password");
             }
             if (!sha256(request.password).equals(lock.getPasswordHash())) {
-                return ResponseEntity.status(401).body("Incorrect password");
+                return ResponseEntity.status(403).body("Incorrect password");
             }
             repository.delete(lock);
             return ResponseEntity.noContent().build();
