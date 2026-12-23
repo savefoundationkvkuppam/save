@@ -9486,7 +9486,10 @@ MASTER_LAYOUTS["MUT01 - Life Insurance - Coverage Details"] = {
             (!cluster || normText(m.clusterName) === cluster) &&
             (!group || normText(m.vazhvathramName) === group)
         );
-        const m = inGroup || (matches.length === 1 ? matches[0] : null);
+        const m =
+          (r.memberId && members.find((x) => String(x.id) === String(r.memberId))) ||
+          inGroup ||
+          (matches.length === 1 ? matches[0] : null);
         const v = m
           ? vaz.find(
               (x) =>
@@ -9640,7 +9643,10 @@ MASTER_LAYOUTS["MUT03 - Life Insurance - Claim Details"] = {
             (!cluster || normText(m.clusterName) === cluster) &&
             (!group || normText(m.vazhvathramName) === group)
         );
-        const m = inGroup || (matches.length === 1 ? matches[0] : null);
+        const m =
+          (r.memberId && members.find((x) => String(x.id) === String(r.memberId))) ||
+          inGroup ||
+          (matches.length === 1 ? matches[0] : null);
         const v = m
           ? vaz.find(
               (x) =>
@@ -9745,7 +9751,10 @@ MASTER_LAYOUTS["MUT04 - Scholarship Details"] = {
             (!cluster || normText(m.clusterName) === cluster) &&
             (!group || normText(m.vazhvathramName) === group)
         );
-        const m = inGroup || (matches.length === 1 ? matches[0] : null);
+        const m =
+          (r.memberId && members.find((x) => String(x.id) === String(r.memberId))) ||
+          inGroup ||
+          (matches.length === 1 ? matches[0] : null);
         const v = m
           ? vaz.find(
               (x) =>
@@ -32379,6 +32388,26 @@ const bankOutstanding = dashboardDebtRecords.reduce(
 
     const field = (label, key, type = "text", options = null, className = "") =>
       mutualLifeField(label, key, values, setValues, type, options, className);
+        const memberPicker = () => (
+      <div className="mutual-form-row">
+        <label>Member Name</label>
+        <select
+          value={values.memberId ?? ""}
+          onChange={(e) => {
+            const m = getContextMembers().find((x) => String(x.id) === e.target.value);
+            setValues((p) => ({ ...p, memberId: m ? m.id : null, memberName: m ? m.memberName : "" }));
+          }}
+        >
+          <option value="">Select</option>
+          {!values.memberId && values.memberName ? (
+            <option value="" disabled>{values.memberName} (not linked)</option>
+          ) : null}
+          {getContextMembers().map((m) => (
+            <option key={m.id} value={m.id}>{m.memberCode} - {m.memberName}</option>
+          ))}
+        </select>
+      </div>
+    );
 
     const buttons = (allowDelete = false) => (
       <div className="mutual-form-buttons">
