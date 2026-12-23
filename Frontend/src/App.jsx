@@ -9608,6 +9608,102 @@ MASTER_LAYOUTS["MUT02 - Master Policy Received Details"] = {
   },
 };
 
+// MUT03 - Life Insurance - Claim Details (Mutual Life -> Claim -> List)
+MASTER_LAYOUTS["MUT03 - Life Insurance - Claim Details"] = {
+  load: async (api) => {
+    const params = new URLSearchParams(window.location.search);
+    const [records, members, vaz] = await Promise.all([
+      api("/mutual-life/claims"),
+      api("/members"),
+      api("/vazhvathrams"),
+    ]);
+    return {
+      records: Array.isArray(records) ? records : [],
+      members: Array.isArray(members) ? members : [],
+      vaz: Array.isArray(vaz) ? vaz : [],
+      cluster: normText(params.get("cluster") || ""),
+      group: normText(params.get("vazhvathram") || ""),
+    };
+  },
+  build: ({ records, members, vaz, cluster, group }) => {
+    const byName = new Map();
+    members.forEach((m) => {
+      const k = normText(m.memberName);
+      if (!byName.has(k)) byName.set(k, []);
+      byName.get(k).push(m);
+    });
+    const list = records
+      .map((r) => {
+        const matches = byName.get(normText(r.memberName)) || [];
+        const inGroup = matches.find(
+          (m) =>
+            (!cluster || normText(m.clusterName) === cluster) &&
+            (!group || normText(m.vazhvathramName) === group)
+        );
+        const m = inGroup || (matches.length === 1 ? matches[0] : null);
+        const v = m
+          ? vaz.find(
+              (x) =>
+                normText(x.vazhvathramCode) === normText(m.vazhvathramCode) &&
+                normText(x.clusterName) === normText(m.clusterName)
+            ) || {}
+          : {};
+        return {
+          id: r.id,
+          sortKey: String(r.claimNo || ""),
+          cells: [
+            m ? m.clusterName : "", v.villageName, m ? m.vazhvathramName : "",
+            m ? m.memberCode : "", r.memberName, "", r.claimNo,
+            r.dateOfDeath ? ledgerText(r.dateOfDeath) : "",
+            r.benefitType, r.causeOfDeath, r.placeOfEvent, r.benefitAmount,
+            r.bankName, r.branchName, r.sbAccountNo,
+          ].map((x) => (x === null || x === undefined ? "" : String(x))),
+        };
+      })
+      .sort((a, b) => a.sortKey.localeCompare(b.sortKey, undefined, { numeric: true }));
+    return [{ id: "mut03", list }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const heads = [
+      ["Cluster"], ["Village"], ["Vazhvathram"], ["Member", "Code"], ["Member Name"], ["PM. No."],
+      ["Benefit", "No."], ["Incident", "Date"], ["Benefit", "Type"], ["Cause of", "Death"],
+      ["Place of", "Event"], ["Benefit", "Amount"], ["Bank"], ["Branch"], ["S.B. A/c.", "No."],
+    ];
+    const cell = { border: "1px solid #777", padding: "3px 4px", fontSize: "15px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
+        <table style={{ margin: "0 auto", borderCollapse: "collapse" }}>
+          <thead>
+            <tr>
+              <th colSpan={heads.length} style={{ ...head, fontSize: "19px" }}>LIfe Insurance - Claim Details</th>
+            </tr>
+            <tr>
+              {heads.map((h, i) => (
+                <th key={i} style={head}>
+                  {h.map((line, j) => (
+                    <Fragment key={j}>{j > 0 && <br />}{line}</Fragment>
+                  ))}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {r.list.map((x) => (
+              <tr key={x.id}>
+                {x.cells.map((v, i) => (
+                  <td key={i} style={{ ...cell, textAlign: i === 11 ? "right" : "left" }}>{v}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
 const MasterListPage = ({ report }) => {
   const [rows, setRows] = useState([]);
   const [message, setMessage] = useState("Loading...");
@@ -32182,6 +32278,8 @@ const bankOutstanding = dashboardDebtRecords.reduce(
             ? () => openResultInNewTab({ page: "masterList", type: "all", extra: { report: "MUT01 - Life Insurance - Coverage Details" } })
             : section === "Coverage"
             ? () => openResultInNewTab({ page: "masterList", type: "all", extra: { report: "MUT02 - Master Policy Received Details" } })
+            : section === "Claim"
+            ? () => openResultInNewTab({ page: "masterList", type: "all", extra: { report: "MUT03 - Life Insurance - Claim Details" } })
             : loadRows
         }>List</button>
       </div>
