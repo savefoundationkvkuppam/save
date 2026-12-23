@@ -9548,6 +9548,65 @@ MASTER_LAYOUTS["MUT01 - Life Insurance - Coverage Details"] = {
     );
   },
 };
+// MUT02 - Master Policy Received Details (Mutual Life -> Coverage -> List)
+MASTER_LAYOUTS["MUT02 - Master Policy Received Details"] = {
+  load: async (api) => {
+    const records = await api("/mutual-life/coverages");
+    return { records: Array.isArray(records) ? records : [] };
+  },
+  build: ({ records }) => {
+    const list = records
+      .map((r) => ({
+        id: r.id,
+        sortKey: String(r.batchNumber || ""),
+        cells: [
+          r.batchNumber,
+          "",
+          r.masterPolicyNumber,
+          r.policyReceivedDate ? ledgerText(r.policyReceivedDate) : "",
+          r.coverageStartingDate ? ledgerText(r.coverageStartingDate) : "",
+          r.coverageEndingDate ? ledgerText(r.coverageEndingDate) : "",
+        ].map((x) => (x === null || x === undefined ? "" : String(x))),
+      }))
+      .sort((a, b) => a.sortKey.localeCompare(b.sortKey, undefined, { numeric: true }));
+    return [{ id: "mut02", list }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const heads = [
+      ["Batch No."], ["Scheme"], ["Master Policy Number"], ["Policy Received", "Date"],
+      ["Starting Date"], ["Ending Date"],
+    ];
+    const cell = { border: "1px solid #777", padding: "4px 6px", fontSize: "16px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
+        <h3 style={{ textAlign: "center", margin: "6px 0 26px", fontSize: "20px" }}>Master Policy Received Details</h3>
+        <table style={{ margin: "0 auto", borderCollapse: "collapse" }}>
+          <thead>
+            <tr>
+              {heads.map((h, i) => (
+                <th key={i} style={head}>
+                  {h.map((line, j) => (
+                    <Fragment key={j}>{j > 0 && <br />}{line}</Fragment>
+                  ))}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {r.list.map((x) => (
+              <tr key={x.id}>
+                {x.cells.map((v, i) => <td key={i} style={cell}>{v}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
 
 const MasterListPage = ({ report }) => {
   const [rows, setRows] = useState([]);
@@ -32118,7 +32177,13 @@ const bankOutstanding = dashboardDebtRecords.reduce(
         {!allowDelete && <button type="button" onClick={() => editingId ? editRecord(values) : null}>Edit</button>}
         <button type="button" onClick={saveRecord}>Save</button>
         <button type="button" onClick={clearForm}>Cancel</button>
-        <button type="button" onClick={section === "Enrollment" ? () => openResultInNewTab({ page: "masterList", type: "all", extra: { report: "MUT01 - Life Insurance - Coverage Details" } }) : loadRows}>List</button>
+        <button type="button" onClick={
+          section === "Enrollment"
+            ? () => openResultInNewTab({ page: "masterList", type: "all", extra: { report: "MUT01 - Life Insurance - Coverage Details" } })
+            : section === "Coverage"
+            ? () => openResultInNewTab({ page: "masterList", type: "all", extra: { report: "MUT02 - Master Policy Received Details" } })
+            : loadRows
+        }>List</button>
       </div>
     );
 
