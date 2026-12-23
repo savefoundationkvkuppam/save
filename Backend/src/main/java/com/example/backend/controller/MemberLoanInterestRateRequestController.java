@@ -2,6 +2,7 @@ package com.example.backend.controller;
 
 import com.example.backend.entity.MemberLoanInterestRateRequest;
 import com.example.backend.repository.MemberLoanInterestRateRequestRepository;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -59,20 +60,30 @@ public class MemberLoanInterestRateRequestController {
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
+    // A new request always starts as "not approved"
     @PostMapping
     public MemberLoanInterestRateRequest create(
             @RequestBody MemberLoanInterestRateRequest request
     ) {
+        request.setApproved(false);
         return repository.save(request);
     }
 
+    // Only the CFO login can change the "approved" tick
     @PutMapping("/{id}")
     public ResponseEntity<MemberLoanInterestRateRequest> update(
             @PathVariable Long id,
-            @RequestBody MemberLoanInterestRateRequest updated
+            @RequestBody MemberLoanInterestRateRequest updated,
+            HttpServletRequest http
     ) {
         return repository.findById(id)
                 .map(existing -> {
+                    if (updated.isApproved() != existing.isApproved()) {
+                        Object role = http.getAttribute("authRole");
+                        if (role == null || !"cfo login".equalsIgnoreCase(role.toString().trim())) {
+                            return ResponseEntity.status(403).<MemberLoanInterestRateRequest>build();
+                        }
+                    }
                     existing.setRequestedUpto(updated.getRequestedUpto());
                     existing.setGroupName(updated.getGroupName());
                     existing.setOption(updated.getOption());
@@ -92,4 +103,3 @@ public class MemberLoanInterestRateRequestController {
         return ResponseEntity.noContent().build();
     }
 }
-
