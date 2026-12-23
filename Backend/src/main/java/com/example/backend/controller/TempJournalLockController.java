@@ -22,11 +22,19 @@ public class TempJournalLockController {
     @GetMapping("/status")
     public ResponseEntity<TempJournalLock> getStatus(
             @RequestParam String vazhvathramCode,
-            @RequestParam String month) {
-        return repository.findTopByVazhvathramCodeAndMonthOrderByIdDesc(vazhvathramCode, month)
-                .filter(TempJournalLock::isLocked)
+            @RequestParam String month,
+            @RequestParam(required = false) String clusterName) {
+        java.util.Optional<TempJournalLock> found = isBlank(clusterName)
+                ? repository.findTopByVazhvathramCodeAndMonthOrderByIdDesc(vazhvathramCode, month)
+                : repository.findTopByVazhvathramCodeAndClusterNameAndMonthOrderByIdDesc(vazhvathramCode, clusterName.trim(), month);
+        return found.filter(TempJournalLock::isLocked)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    @GetMapping("/month")
+    public java.util.List<TempJournalLock> byMonth(@RequestParam String month) {
+        return repository.findByMonth(month);
     }
 
     @PostMapping("/lock")
@@ -38,9 +46,11 @@ public class TempJournalLockController {
             return ResponseEntity.badRequest().body("Please enter password");
         }
 
-        TempJournalLock lock = repository
-                .findTopByVazhvathramCodeAndMonthOrderByIdDesc(request.vazhvathramCode, request.month)
+        TempJournalLock lock = (isBlank(request.clusterName)
+                ? repository.findTopByVazhvathramCodeAndMonthOrderByIdDesc(request.vazhvathramCode, request.month)
+                : repository.findTopByVazhvathramCodeAndClusterNameAndMonthOrderByIdDesc(request.vazhvathramCode, request.clusterName.trim(), request.month))
                 .orElseGet(TempJournalLock::new);
+        lock.setClusterName(isBlank(request.clusterName) ? null : request.clusterName.trim());
 
         lock.setVazhvathramCode(request.vazhvathramCode.trim());
         lock.setMonth(request.month.trim());
@@ -85,6 +95,7 @@ public class TempJournalLockController {
         public String vazhvathramCode;
         public String month;
         public String password;
+        public String clusterName;
     }
 
     public static class DeleteRequest {
