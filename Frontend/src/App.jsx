@@ -32436,7 +32436,7 @@ const bankOutstanding = dashboardDebtRecords.reduce(
 
         {section === "Enrollment" && <>
           {field("ID No.", "idNo")}
-          {field("Member Name", "memberName")}
+          {memberPicker()}
           {field("Insurer Name", "insurerName", "text", null, "mutual-wide-select")}
           {field("Relationship with Member", "relationshipWithMember", "text", ["Self","Husband","Wife","Mother","Father","Son","Daughter","Mother in Law","Father in Law","Brother","Sister","Daughter in Law","Son in Law","Grand son","Grand daughter","Cousin","Others"])}
           {field("Gender", "gender", "text", ["Female", "Male"])}
@@ -32462,7 +32462,7 @@ const bankOutstanding = dashboardDebtRecords.reduce(
         </>}
 
         {section === "Claim" && <>
-          <div className="mutual-two-col-row"><div>{field("Member Name", "memberName")}</div><div>{field("Claim No.", "claimNo", "text", null, "claim-number")}</div></div>
+          <div className="mutual-two-col-row"><div>{memberPicker()}</div><div>{field("Claim No.", "claimNo", "text", null, "claim-number")}</div></div>
           <div className="mutual-two-col-row"><div>{field("Insurer Name", "insurerName")}</div><div>{field("Claim Received Date", "claimReceivedDate")}</div></div>
           <div className="mutual-two-col-row"><div>{field("Benefit Type", "benefitType", "text", ["NATURAL DEATH","ACCIDENTAL DEATH","WAGE LOSS COMPENSATION","TOTAL DISABILITY","PARTIAL DISABILITY","PRIMARY CARE","SECONDARY CARE","wAGE LOSS"])}</div><div>{field("Benefit Amount", "benefitAmount")}</div></div>
           <div className="mutual-two-col-row"><div>{field("Cause of Death", "causeOfDeath")}</div><div>{field("Bank Name", "bankName", "text", null, "full-input")}</div></div>
@@ -32474,7 +32474,7 @@ const bankOutstanding = dashboardDebtRecords.reduce(
 
         {section === "Scholarship" && <>
           {field("LIC ID No.", "licIdNo")}
-          {field("Member Name", "memberName")}
+          {memberPicker()}
           {field("Student Name", "studentName")}
           {field("Gender", "gender", "text", ["Female", "Male"])}
           {field("School Name", "schoolName", "text", null, "full-input")}
