@@ -8792,6 +8792,79 @@ MASTER_LAYOUTS["DIS06 - House details"] = {
   },
 };
 
+// DIS07 - Member Land Details (DIS -> Land -> List)
+MASTER_LAYOUTS["DIS07 - Member Land Details"] = {
+  load: async (api) => {
+    const params = new URLSearchParams(window.location.search);
+    const cluster = normText(params.get("cluster") || "");
+    const group = normText(params.get("vazhvathram") || "");
+    const [members, records] = await Promise.all([api("/members"), api("/lands")]);
+    const inGroup = (Array.isArray(members) ? members : []).filter(
+      (m) =>
+        (!cluster || normText(m.clusterName) === cluster) &&
+        (!group || normText(m.vazhvathramName) === group)
+    );
+    return { members: inGroup, records: Array.isArray(records) ? records : [] };
+  },
+  build: ({ members, records }) => {
+    const byId = new Map(members.map((m) => [String(m.id), m]));
+    const list = records
+      .filter((r) => byId.has(String(r.memberId)))
+      .map((r) => {
+        const m = byId.get(String(r.memberId));
+        return {
+          id: r.id,
+          code: m.memberCode || "",
+          cells: [
+            m.memberCode || "",
+            m.memberName || r.memberName || "",
+            r.landOwnership, r.areaInAcre, r.landValue, r.landPatta, r.landName,
+            r.irrigationType, r.crop1, r.crop2, r.yieldCrop1, r.yieldCrop2,
+            r.marketPlace, r.cropInsurance, r.annualValue,
+          ].map((v) => (v === null || v === undefined ? "" : String(v))),
+        };
+      })
+      .sort((a, b) => String(a.code).localeCompare(String(b.code)));
+    return [{ id: "dis07", list }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const heads = [
+      ["Member", "Code"], ["Member", "Name"], ["Land", "Type"], ["Acre"], ["Value", "in Rs."],
+      ["Land", "Patta"], ["Name in", "Land", "Patta"], ["Irrigation", "Type"], ["Crop1"], ["Crop2"],
+      ["Yield1"], ["Yield2"], ["Market", "Place"], ["Crop", "Insurance"], ["Annual", "Value"],
+    ];
+    const cell = { border: "1px solid #777", padding: "3px 4px", fontSize: "15px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
+        <h2 style={{ textAlign: "center", margin: "6px 0 24px", fontSize: "30px" }}>Member Land Details</h2>
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <thead>
+            <tr>
+              {heads.map((h, i) => (
+                <th key={i} style={head}>
+                  {h.map((line, j) => (
+                    <Fragment key={j}>{j > 0 && <br />}{line}</Fragment>
+                  ))}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {r.list.map((x) => (
+              <tr key={x.id}>
+                {x.cells.map((v, i) => <td key={i} style={cell}>{v}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
 const MasterListPage = ({ report }) => {
   const [rows, setRows] = useState([]);
   const [message, setMessage] = useState("Loading...");
@@ -34607,8 +34680,9 @@ const bankOutstanding = dashboardDebtRecords.reduce(
 
       ["List", () =>
         openResultInNewTab({
-          page: "land",
+          page: "masterList",
           type: "all",
+          extra: { report: "DIS07 - Member Land Details" },
         })
       ],
 
@@ -34618,8 +34692,9 @@ const bankOutstanding = dashboardDebtRecords.reduce(
 
       ["List All", () =>
         openResultInNewTab({
-          page: "land",
+          page: "masterList",
           type: "all",
+          extra: { report: "DIS07 - Member Land Details" },
         })
       ],
     ].map(([item, handler]) => (
