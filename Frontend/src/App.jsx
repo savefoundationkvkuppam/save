@@ -9361,6 +9361,99 @@ MASTER_LAYOUTS["DIS14 - Member Entitlement Details"] = {
   },
 };
 
+// DIS15 - List of Members for whom details not entered (DIS -> Not Entered menu, all clusters)
+MASTER_LAYOUTS["DIS15 - Members Details Not Entered (All)"] = {
+  load: async (api) => {
+    const params = new URLSearchParams(window.location.search);
+    const section = params.get("section") || "";
+    const endpoints = {
+      "Family Member": "/family-members", "Livelihood": "/livelihoods", "Other Income": "/other-incomes",
+      "Migration": "/migrations", "Livestock": "/livestocks", "Housing": "/housings", "Land": "/lands",
+      "Assets": "/assets", "Debt": "/debts", "Savings": "/savings", "Bank Account": "/bank-accounts",
+      "Health": "/healths", "Legal": "/legals", "Entitlements": "/entitlements",
+    };
+    const [members, clusters] = await Promise.all([api("/members"), api("/clusters")]);
+    let entered = new Set();
+    if (endpoints[section]) {
+      const records = await api(endpoints[section]);
+      entered = new Set(
+        (Array.isArray(records) ? records : [])
+          .map((r) => r && r.memberId)
+          .filter((id) => id !== null && id !== undefined && String(id).trim() !== "")
+          .map((id) => String(id))
+      );
+    }
+    return {
+      members: Array.isArray(members) ? members : [],
+      clusters: Array.isArray(clusters) ? clusters : [],
+      entered,
+      section,
+    };
+  },
+  build: ({ members, clusters, entered, section }) => {
+    const num = (v) => Number(String(v || "").replace(/\D/g, "")) || 0;
+    const list = members
+      .filter((m) => section !== "Gen. Detail" && !entered.has(String(m.id)))
+      .map((m) => {
+        const c = clusters.find((x) => normText(x.clusterName) === normText(m.clusterName)) || {};
+        return {
+          id: m.id,
+          clusterCode: c.clusterCode || "",
+          clusterName: m.clusterName || "",
+          groupCode: m.vazhvathramCode || "",
+          groupName: m.vazhvathramName || "",
+          memberCode: m.memberCode || "",
+          memberName: m.memberName || "",
+        };
+      })
+      .sort(
+        (a, b) =>
+          num(a.clusterCode) - num(b.clusterCode) ||
+          num(a.groupCode) - num(b.groupCode) ||
+          String(a.memberCode).localeCompare(String(b.memberCode))
+      )
+      .map((x, i) => ({ ...x, sl: i + 1 }));
+    return [{ id: "dis15", list }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #777", padding: "2px 3px", fontSize: "17px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
+        <h2 style={{ textAlign: "center", margin: "6px 0 24px", fontSize: "30px" }}>List of Members for whom details not entered</h2>
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <thead>
+            <tr>
+              <th style={head}>Sl<br />No</th>
+              <th style={head}>Cluster<br />Code</th>
+              <th style={head}>Cluster Name</th>
+              <th style={head}>Group<br />Code</th>
+              <th style={head}>Group Name</th>
+              <th style={head}>Member<br />Code</th>
+              <th style={head}>Member Name</th>
+            </tr>
+          </thead>
+          <tbody>
+            {r.list.map((x) => (
+              <tr key={x.id}>
+                <td style={{ ...cell, textAlign: "center" }}>{x.sl}</td>
+                <td style={cell}>{x.clusterCode}</td>
+                <td style={cell}>{x.clusterName}</td>
+                <td style={cell}>{x.groupCode}</td>
+                <td style={cell}>{x.groupName}</td>
+                <td style={cell}>{x.memberCode}</td>
+                <td style={cell}>{x.memberName}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
 const MasterListPage = ({ report }) => {
   const [rows, setRows] = useState([]);
   const [message, setMessage] = useState("Loading...");
@@ -35590,7 +35683,7 @@ const bankOutstanding = dashboardDebtRecords.reduce(
               <button
                 className="dis-execute"
                 type="button"
-                onClick={executeNotEnteredReport}
+                onClick={() => openResultInNewTab({ page: "masterList", type: "all", extra: { report: "DIS15 - Members Details Not Entered (All)", section: selectedNotEnteredSection } })}
                 disabled={notEnteredLoading}
               >
                 {notEnteredLoading ? "Loading..." : "Execute"}
