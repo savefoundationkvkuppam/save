@@ -35709,7 +35709,7 @@ const bankOutstanding = dashboardDebtRecords.reduce(
       ],
 
       ["Not Entered", () =>
-        openResultInNewTab({ page: "masterList", type: "all", extra: { report: "DIS01 - Members Details Not Entered", section: "Housing" } })
+        openResultInNewTab({ page: "masterList", type: "all", extra: { report: "DIS01 - Members Details Not Entered", section: "Land" } })
       ],
 
       ["List All", () =>
@@ -35748,7 +35748,7 @@ const bankOutstanding = dashboardDebtRecords.reduce(
       ],
 
       ["Not Entered", () =>
-        openResultInNewTab({ page: "masterList", type: "all", extra: { report: "DIS01 - Members Details Not Entered", section: "Housing" } })
+        openResultInNewTab({ page: "masterList", type: "all", extra: { report: "DIS01 - Members Details Not Entered", section: "Assets" } })
       ],
 
       ["List All", () =>
@@ -35785,7 +35785,7 @@ const bankOutstanding = dashboardDebtRecords.reduce(
                 })
               ],
             ["Not Entered", () =>
-              openResultInNewTab({ page: "masterList", type: "all", extra: { report: "DIS01 - Members Details Not Entered", section: "Housing" } })
+              openResultInNewTab({ page: "masterList", type: "all", extra: { report: "DIS01 - Members Details Not Entered", section: "Bank Account" } })
             ],
             ["List All", () =>
                 openResultInNewTab({
@@ -35823,7 +35823,7 @@ const bankOutstanding = dashboardDebtRecords.reduce(
       ],
 
       ["Not Entered", () =>
-        openResultInNewTab({ page: "masterList", type: "all", extra: { report: "DIS01 - Members Details Not Entered", section: "Housing" } })
+        openResultInNewTab({ page: "masterList", type: "all", extra: { report: "DIS01 - Members Details Not Entered", section: "Debt" } })
       ],
 
       ["List All", () =>
@@ -35862,7 +35862,7 @@ const bankOutstanding = dashboardDebtRecords.reduce(
       ],
 
       ["Not Entered", () =>
-        openResultInNewTab({ page: "masterList", type: "all", extra: { report: "DIS01 - Members Details Not Entered", section: "Housing" } })
+        openResultInNewTab({ page: "masterList", type: "all", extra: { report: "DIS01 - Members Details Not Entered", section: "Savings" } })
       ],
 
       ["List All", () =>
@@ -35901,7 +35901,7 @@ const bankOutstanding = dashboardDebtRecords.reduce(
       ],
 
       ["Not Entered", () =>
-        openResultInNewTab({ page: "masterList", type: "all", extra: { report: "DIS01 - Members Details Not Entered", section: "Housing" } })
+        openResultInNewTab({ page: "masterList", type: "all", extra: { report: "DIS01 - Members Details Not Entered", section: "Health" } })
       ],
 
       ["List All", () =>
@@ -35940,7 +35940,7 @@ const bankOutstanding = dashboardDebtRecords.reduce(
       ],
 
       ["Not Entered", () =>
-        openResultInNewTab({ page: "masterList", type: "all", extra: { report: "DIS01 - Members Details Not Entered", section: "Housing" } })
+        openResultInNewTab({ page: "masterList", type: "all", extra: { report: "DIS01 - Members Details Not Entered", section: "Entitlements" } })
       ],
 
       ["List All", () =>
@@ -35979,7 +35979,7 @@ const bankOutstanding = dashboardDebtRecords.reduce(
       ],
 
       ["Not Entered", () =>
-        openResultInNewTab({ page: "masterList", type: "all", extra: { report: "DIS01 - Members Details Not Entered", section: "Housing" } })
+        openResultInNewTab({ page: "masterList", type: "all", extra: { report: "DIS01 - Members Details Not Entered", section: "Legal" } })
       ],
 
       ["List All", () =>
