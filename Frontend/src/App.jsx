@@ -8865,6 +8865,65 @@ MASTER_LAYOUTS["DIS07 - Member Land Details"] = {
   },
 };
 
+// DIS08 - Member Assets Details (DIS -> Assets -> List)
+MASTER_LAYOUTS["DIS08 - Member Assets Details"] = {
+  load: async (api) => {
+    const params = new URLSearchParams(window.location.search);
+    const cluster = normText(params.get("cluster") || "");
+    const group = normText(params.get("vazhvathram") || "");
+    const [members, records] = await Promise.all([api("/members"), api("/assets")]);
+    const inGroup = (Array.isArray(members) ? members : []).filter(
+      (m) =>
+        (!cluster || normText(m.clusterName) === cluster) &&
+        (!group || normText(m.vazhvathramName) === group)
+    );
+    return { members: inGroup, records: Array.isArray(records) ? records : [] };
+  },
+  build: ({ members, records }) => {
+    const byId = new Map(members.map((m) => [String(m.id), m]));
+    const list = records
+      .filter((r) => byId.has(String(r.memberId)))
+      .map((r) => {
+        const m = byId.get(String(r.memberId));
+        return {
+          id: r.id,
+          code: m.memberCode || "",
+          cells: [
+            m.memberCode || "",
+            m.memberName || r.memberName || "",
+            r.asset, r.quantity, r.purchaseYear, r.value, r.insurance,
+          ].map((v) => (v === null || v === undefined ? "" : String(v))),
+        };
+      })
+      .sort((a, b) => String(a.code).localeCompare(String(b.code)));
+    return [{ id: "dis08", list }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const heads = ["Member Code", "Member Name", "Asset Type", "Number/Qty.", "Year of Purchase", "Value in Rs.", "Insurance"];
+    const cell = { border: "1px solid #777", padding: "3px 6px", fontSize: "16px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
+        <h2 style={{ textAlign: "center", margin: "6px 0 24px", fontSize: "30px" }}>Member Assets Details</h2>
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <thead>
+            <tr>{heads.map((h) => <th key={h} style={head}>{h}</th>)}</tr>
+          </thead>
+          <tbody>
+            {r.list.map((x) => (
+              <tr key={x.id}>
+                {x.cells.map((v, i) => <td key={i} style={cell}>{v}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
 const MasterListPage = ({ report }) => {
   const [rows, setRows] = useState([]);
   const [message, setMessage] = useState("Loading...");
@@ -34719,8 +34778,9 @@ const bankOutstanding = dashboardDebtRecords.reduce(
 
       ["List", () =>
         openResultInNewTab({
-          page: "assets",
+          page: "masterList",
           type: "all",
+          extra: { report: "DIS08 - Member Assets Details" },
         })
       ],
 
@@ -34730,8 +34790,9 @@ const bankOutstanding = dashboardDebtRecords.reduce(
 
       ["List All", () =>
         openResultInNewTab({
-          page: "assets",
+          page: "masterList",
           type: "all",
+          extra: { report: "DIS08 - Member Assets Details" },
         })
       ],
     ].map(([item, handler]) => (
