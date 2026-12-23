@@ -32,11 +32,19 @@ public class AutoJournalLockController {
     @GetMapping("/status")
     public ResponseEntity<AutoJournalLock> getStatus(
             @RequestParam String vazhvathramCode,
-            @RequestParam String month) {
-        return repository.findByVazhvathramCodeAndMonth(vazhvathramCode, month)
-                .filter(AutoJournalLock::isLocked)
+            @RequestParam String month,
+            @RequestParam(required = false) String clusterName) {
+        java.util.Optional<AutoJournalLock> found = isBlank(clusterName)
+                ? repository.findByVazhvathramCodeAndMonth(vazhvathramCode, month)
+                : repository.findByVazhvathramCodeAndClusterNameAndMonth(vazhvathramCode, clusterName.trim(), month);
+        return found.filter(AutoJournalLock::isLocked)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    @GetMapping("/month")
+    public List<AutoJournalLock> byMonth(@RequestParam String month) {
+        return repository.findByMonth(month);
     }
 
     @PostMapping("/lock")
@@ -49,7 +57,10 @@ public class AutoJournalLockController {
             return ResponseEntity.badRequest().body(Map.of("error", "Vazhvathram code, month and password are required"));
         }
 
-        AutoJournalLock lock = repository.findByVazhvathramCodeAndMonth(code, month)
+        String clusterName = request.get("clusterName");
+        AutoJournalLock lock = (isBlank(clusterName)
+                ? repository.findByVazhvathramCodeAndMonth(code, month)
+                : repository.findByVazhvathramCodeAndClusterNameAndMonth(code, clusterName.trim(), month))
                 .orElseGet(AutoJournalLock::new);
 
         int year;
@@ -62,6 +73,7 @@ public class AutoJournalLockController {
         }
 
         lock.setVazhvathramCode(code);
+        lock.setClusterName(isBlank(clusterName) ? null : clusterName.trim());
         lock.setMonth(month);
         lock.setYear(String.valueOf(year));
         lock.setPasswordHash(sha256(password));
@@ -85,7 +97,7 @@ public class AutoJournalLockController {
         String password = request == null ? null : request.get("password");
 
         if (isBlank(password) || !sha256(password).equals(lock.getPasswordHash())) {
-            return ResponseEntity.status(401).body(Map.of("error", "Invalid password"));
+            return ResponseEntity.status(403).body(Map.of("error", "Invalid password"));
         }
 
         try {
