@@ -13,7 +13,9 @@ public class MutualLifeEnrollment {
     private String idNo;
 
     private String memberName;
-
+      
+    private Long memberId;
+    
     private String insurerName;
 
     private String relationshipWithMember;
@@ -48,6 +50,9 @@ public class MutualLifeEnrollment {
 
     public String getMemberName() { return memberName; }
     public void setMemberName(String memberName) { this.memberName = memberName; }
+
+    public Long getMemberId() { return memberId; }
+    public void setMemberId(Long memberId) { this.memberId = memberId; }
 
     public String getInsurerName() { return insurerName; }
     public void setInsurerName(String insurerName) { this.insurerName = insurerName; }
