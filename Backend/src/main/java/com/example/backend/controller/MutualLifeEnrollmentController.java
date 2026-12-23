@@ -55,6 +55,7 @@ public class MutualLifeEnrollmentController {
         // fields copied by the generated entity contract
         target.setIdNo(source.getIdNo());
         target.setMemberName(source.getMemberName());
+        target.setMemberId(source.getMemberId());
         target.setInsurerName(source.getInsurerName());
         target.setRelationshipWithMember(source.getRelationshipWithMember());
         target.setGender(source.getGender());
