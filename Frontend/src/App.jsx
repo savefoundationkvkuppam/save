@@ -9704,6 +9704,120 @@ MASTER_LAYOUTS["MUT03 - Life Insurance - Claim Details"] = {
     );
   },
 };
+
+// MUT04 - Scholarship Details (Mutual Life -> Scholarship -> List)
+MASTER_LAYOUTS["MUT04 - Scholarship Details"] = {
+  load: async (api) => {
+    const params = new URLSearchParams(window.location.search);
+    const [records, members, vaz, villages] = await Promise.all([
+      api("/mutual-life/scholarships"),
+      api("/members"),
+      api("/vazhvathrams"),
+      api("/villages"),
+    ]);
+    return {
+      records: Array.isArray(records) ? records : [],
+      members: Array.isArray(members) ? members : [],
+      vaz: Array.isArray(vaz) ? vaz : [],
+      villages: Array.isArray(villages) ? villages : [],
+      cluster: normText(params.get("cluster") || ""),
+      group: normText(params.get("vazhvathram") || ""),
+    };
+  },
+  build: ({ records, members, vaz, villages, cluster, group }) => {
+    const byName = new Map();
+    members.forEach((m) => {
+      const k = normText(m.memberName);
+      if (!byName.has(k)) byName.set(k, []);
+      byName.get(k).push(m);
+    });
+    const fyStart = CURRENT_FINANCIAL_YEAR.apiStartDate;
+    const fyEnd = CURRENT_FINANCIAL_YEAR.apiEndDate;
+    const list = records
+      .filter((r) => {
+        const d = String(r.receivedDate || "").slice(0, 10);
+        return !d || (d >= fyStart && d <= fyEnd);
+      })
+      .map((r) => {
+        const matches = byName.get(normText(r.memberName)) || [];
+        const inGroup = matches.find(
+          (m) =>
+            (!cluster || normText(m.clusterName) === cluster) &&
+            (!group || normText(m.vazhvathramName) === group)
+        );
+        const m = inGroup || (matches.length === 1 ? matches[0] : null);
+        const v = m
+          ? vaz.find(
+              (x) =>
+                normText(x.vazhvathramCode) === normText(m.vazhvathramCode) &&
+                normText(x.clusterName) === normText(m.clusterName)
+            ) || {}
+          : {};
+        const vil = villages.find((x) => normText(x.name) === normText(v.villageName)) || {};
+        return {
+          id: r.id,
+          sortKey: String(r.licIdNo || ""),
+          cells: [
+            r.licIdNo, vil.panchayatName, v.villageName, m ? m.vazhvathramName : "",
+            m ? m.memberCode : "", r.memberName, r.studentName, r.gender, r.schoolName,
+            r.standard, r.accountHolderName, r.accountNumber, r.bankName, r.branchName,
+            r.receivedDate ? ledgerText(r.receivedDate) : "", r.receivedAmount,
+          ].map((x) => (x === null || x === undefined ? "" : String(x))),
+        };
+      })
+      .sort((a, b) => a.sortKey.localeCompare(b.sortKey, undefined, { numeric: true }));
+    return [{
+      id: "mut04",
+      list,
+      fy: `${CURRENT_FINANCIAL_YEAR.startDate.replace(/-/g, "/")} To ${CURRENT_FINANCIAL_YEAR.endDate.replace(/-/g, "/")}`,
+    }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const heads = [
+      ["LIC", "ID", "No"], ["Panchayat"], ["Village"], ["Vazhvathram"], ["Member", "Code"],
+      ["Member", "Name"], ["Student", "Name"], ["Gender"], ["School", "Name"], ["Standard"],
+      ["A/c", "Holder", "Name"], ["A/c", "Number"], ["Bank", "Name"], ["Branch", "Name"],
+      ["Received", "Date"], ["Received", "Amount"],
+    ];
+    const cell = { border: "1px solid #777", padding: "3px 4px", fontSize: "15px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <thead>
+            <tr>
+              <th colSpan={heads.length} style={head}>Financial Year - {r.fy}</th>
+            </tr>
+            <tr>
+              <th colSpan={heads.length} style={head}>Scholarship Details</th>
+            </tr>
+            <tr>
+              {heads.map((h, i) => (
+                <th key={i} style={head}>
+                  {h.map((line, j) => (
+                    <Fragment key={j}>{j > 0 && <br />}{line}</Fragment>
+                  ))}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {r.list.map((x) => (
+              <tr key={x.id}>
+                {x.cells.map((v, i) => (
+                  <td key={i} style={{ ...cell, textAlign: i === 15 ? "right" : "left" }}>{v}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
 const MasterListPage = ({ report }) => {
   const [rows, setRows] = useState([]);
   const [message, setMessage] = useState("Loading...");
@@ -32280,7 +32394,7 @@ const bankOutstanding = dashboardDebtRecords.reduce(
             ? () => openResultInNewTab({ page: "masterList", type: "all", extra: { report: "MUT02 - Master Policy Received Details" } })
             : section === "Claim"
             ? () => openResultInNewTab({ page: "masterList", type: "all", extra: { report: "MUT03 - Life Insurance - Claim Details" } })
-            : loadRows
+            : () => openResultInNewTab({ page: "masterList", type: "all", extra: { report: "MUT04 - Scholarship Details" } })
         }>List</button>
       </div>
     );
