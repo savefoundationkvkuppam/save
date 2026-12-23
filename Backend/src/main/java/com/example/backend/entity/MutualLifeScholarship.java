@@ -13,7 +13,9 @@ public class MutualLifeScholarship {
     private String licIdNo;
 
     private String memberName;
-
+        
+    private Long memberId;
+    
     private String studentName;
 
     private String gender;
@@ -44,6 +46,9 @@ public class MutualLifeScholarship {
 
     public String getMemberName() { return memberName; }
     public void setMemberName(String memberName) { this.memberName = memberName; }
+      
+    public Long getMemberId() { return memberId; }
+    public void setMemberId(Long memberId) { this.memberId = memberId; }
 
     public String getStudentName() { return studentName; }
     public void setStudentName(String studentName) { this.studentName = studentName; }
