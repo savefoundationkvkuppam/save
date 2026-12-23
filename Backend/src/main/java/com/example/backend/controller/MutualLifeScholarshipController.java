@@ -55,6 +55,7 @@ public class MutualLifeScholarshipController {
         // fields copied by the generated entity contract
         target.setLicIdNo(source.getLicIdNo());
         target.setMemberName(source.getMemberName());
+        target.setMemberId(source.getMemberId());
         target.setStudentName(source.getStudentName());
         target.setGender(source.getGender());
         target.setSchoolName(source.getSchoolName());
