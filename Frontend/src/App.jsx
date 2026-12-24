@@ -6206,8 +6206,8 @@ MASTER_LAYOUTS["OB 01 - Member Confirmation - vazhvathram"] = {
     const sorted = [...rows].sort((a, b) =>
       String(a.memberCode ?? "").localeCompare(String(b.memberCode ?? ""), undefined, { numeric: true })
     );
-    const cols = OB01_HEADS.filter((h) => sorted.some((r) => r[h.key]));
-    const cell = { border: "1px solid #333", padding: "1px 3px", fontSize: "15px" };
+    const cols = OB01_HEADS.filter((h) => h.key === "sav" || h.key === "lls1" || sorted.some((r) => r[h.key]));
+    const cell = { border: "1px solid #333", padding: "0 3px", fontSize: "15px", lineHeight: "1.15", height: "auto" };
     const head = { ...cell, textAlign: "center", fontWeight: "bold" };
     const right = { ...cell, textAlign: "right" };
     const first = sorted[0];
@@ -6215,7 +6215,7 @@ MASTER_LAYOUTS["OB 01 - Member Confirmation - vazhvathram"] = {
     const clu = [first.clusterCode, first.clusterName].filter(Boolean).join(" - ");
     return (
       <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
-        <h2 style={{ textAlign: "center", margin: "6px 0 2px" }}>OB 01 - Opening Member Confirmation - Vazhvathram : {vaz}</h2>
+        <div style={{ textAlign: "center", fontWeight: "bold", fontSize: "20px", fontFamily: "'Times New Roman', serif", margin: "6px 0 2px" }}>OB 01 - Opening Member Confirmation - Vazhvathram : {vaz}</div>
         <div style={{ textAlign: "left", fontSize: "15px", marginBottom: "4px" }}>Cluster : {clu}</div>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead>
