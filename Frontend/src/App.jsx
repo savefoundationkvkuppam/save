@@ -4607,7 +4607,7 @@ const ConfirmationReceiptsPanel = ({ cluster, vazhvathram }) => {
         Run this report by selecting date which is end of Month to integrate Monthly Auto Journals
       </div>
       {(() => {
-        const bar = { background: "#aaa8dc", border: "1px solid #7a78b0", padding: "5px 8px", textAlign: "center" };
+        const bar = { background: "#dcebd7", border: "1px solid #777", padding: "5px 8px", textAlign: "center" };
         const wide = { width: "100%", padding: "4px 6px", fontSize: "15px", background: "#f0f0f0", border: "1px solid #888", cursor: "pointer" };
         const hd = { ...bar, fontWeight: "bold", fontSize: "17px" };
         return (
@@ -4623,7 +4623,7 @@ const ConfirmationReceiptsPanel = ({ cluster, vazhvathram }) => {
               </tr>
               <tr>
                 <td style={bar}>As on Date</td>
-                <td style={bar}><input disabled style={{ width: "120px", background: "#dedcee", border: "none" }} /></td>
+                <td style={bar}><input disabled style={{ width: "120px", background: "#eef5eb", border: "1px solid #999" }} /></td>
               </tr>
               <tr>
                 <td style={bar}>Members</td>
@@ -45374,9 +45374,9 @@ window.open(reportUrl.toString(), "_blank");
 
     if (page === "autoJournal") {
     const marchDates = getYearEndMarchDates();
-    const box = { background: "#aaa8dc", border: "1px solid #7a78b0", margin: "0 auto 28px", width: "min(540px, 96%)", fontFamily: "'Times New Roman', serif" };
+    const box = { background: "#dcebd7", border: "1px solid #777", margin: "0 auto 28px", width: "min(540px, 96%)", fontFamily: "'Times New Roman', serif" };
     const title = { fontWeight: "bold", fontSize: "18px", textAlign: "center", padding: "6px 8px" };
-    const row = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", padding: "6px 10px", borderTop: "2px solid #eee" };
+    const row = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", padding: "6px 10px", borderTop: "2px solid #777" };
     const label = { fontWeight: "bold", fontSize: "18px" };
     const dateSelect = (value, setValue) => (
       <select value={value} onChange={(e) => setValue(e.target.value)} style={{ minWidth: "130px" }}>
