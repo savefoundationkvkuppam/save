@@ -4495,7 +4495,7 @@ const ConfirmationReceiptsPanel = ({ cluster, vazhvathram, openReport }) => {
     return () => { cancelled = true; };
   }, [cluster, vazhvathram]);
 
-  const run = async () => {
+ const run = async (withoutInterest = false) => {
     if (!vazhvathram) { setMessage("Choose a Vazhvathram in the top menu."); return; }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(asOn)) { setMessage("Choose a date."); return; }
     setLoading(true);
@@ -4533,6 +4533,7 @@ const ConfirmationReceiptsPanel = ({ cluster, vazhvathram, openReport }) => {
         const d = parseDate(j.date);
         const k = memberKey(j.member, mine);
         if (!d || d > asOnDate || !k) return;
+        if (withoutInterest && /^AUTO-/i.test(String(j.jrNo || ""))) return;
         for (let n = 1; n <= 6; n++) {
           if (codeOf(j[`subLed${n}`]) !== "1131") continue;
           const a = num(j[`amt${n}`]);
@@ -4597,7 +4598,7 @@ const ConfirmationReceiptsPanel = ({ cluster, vazhvathram, openReport }) => {
       );
 
       setResult({
-        vaz, clus, asOn: dmy(asOnDate), rows, notPassed, yearEnd2NotPassed, interestNotApplied,
+                vaz, clus, asOn: dmy(asOnDate), rows, notPassed, yearEnd2NotPassed, interestNotApplied, withoutInterest,
         totals: { sav: total("sav"), principal: total("principal"), sc: total("sc") },
       });
     } catch (error) {
@@ -4650,7 +4651,7 @@ const ConfirmationReceiptsPanel = ({ cluster, vazhvathram, openReport }) => {
               <tr><td colSpan={2} style={bar}><button style={{ ...wide, width: "auto", padding: "4px 40px" }} disabled={!asOn} onClick={() => openReport({ page: "masterList", type: "all", extra: { report: "CONF01 - Savings Details", asOn } })}>Savings Details</button></td></tr>
               <tr><td colSpan={2} style={hd}>For Regular Monthly Report</td></tr>
               <tr><td colSpan={2} style={bar}><button style={wide} disabled={loading || !asOn} onClick={() => { setAuditMode(false); run(); }}>{loading ? "Loading..." : "With Savings Interest - Run Rept Upto Month End"}</button></td></tr>
-              <tr><td colSpan={2} style={bar}><button style={wide} onClick={() => comingSoon("Without Savings Interest")}>Without Savings Interest</button></td></tr>
+              <tr><td colSpan={2} style={bar}><button style={wide} disabled={loading || !asOn} onClick={() => { setAuditMode(false); run(true); }}>Without Savings Interest</button></td></tr>
               <tr><td colSpan={2} style={bar}><button style={{ ...wide, width: "auto", padding: "4px 40px" }} onClick={() => comingSoon("Opening Confirmation")}>Opening Confirmation</button></td></tr>
               <tr>
                 <td colSpan={2} style={bar}>
@@ -4670,7 +4671,61 @@ const ConfirmationReceiptsPanel = ({ cluster, vazhvathram, openReport }) => {
       {message && <div style={{ marginTop: "10px", fontWeight: "bold", textAlign: "center" }}>{message}</div>}
       
 
-      {result && (
+      {result && result.withoutInterest && (
+        <div style={{ marginTop: "14px", overflowX: "auto" }}>
+          <div style={{ textAlign: "center", fontWeight: "bold", fontSize: "18px" }}>Member Confirmation - Month - Year : {result.asOn}</div>
+          <div style={{ textAlign: "center", fontWeight: "bold", fontSize: "18px", marginBottom: "6px" }}>
+            Vazhvathram : {result.vaz.vazhvathramCode ? `${result.vaz.vazhvathramCode} - ` : ""}{String(result.vaz.vazhvathramName || "").toUpperCase()}
+          </div>
+          <div style={{ textAlign: "right", fontSize: "13px" }}>
+            Cluster : {result.clus.clusterCode ? `${result.clus.clusterCode} - ` : ""}{cluster}
+          </div>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "13px" }}>
+            <thead>
+              <tr>
+                <th style={{ ...cell, textAlign: "center" }}>Sl. No.</th>
+                <th style={{ ...cell, textAlign: "center" }}>Member<br />Code</th>
+                <th style={{ ...cell, textAlign: "center" }}>Member<br />Name</th>
+                <th style={{ ...cell, textAlign: "center" }}>Regular<br />Savings</th>
+                <th style={{ ...cell, textAlign: "center" }}>Liveli-<br />hood<br />Sup. 1<br />Date</th>
+                <th style={{ ...cell, textAlign: "center" }}>Liveli-<br />hood<br />Sup. 1<br />Prin.<br />O/S</th>
+                <th style={{ ...cell, textAlign: "center" }}>Liveli-<br />hood<br />Sup. 1<br />S.C.<br />O/S</th>
+                <th style={{ ...cell, textAlign: "center", minWidth: "120px" }}>Receipts</th>
+                <th style={{ ...cell, textAlign: "center", minWidth: "120px" }}>Payments</th>
+                <th style={{ ...cell, textAlign: "center", minWidth: "140px" }}>Signature</th>
+              </tr>
+            </thead>
+            <tbody>
+              {result.rows.map((r) => (
+                <tr key={r.code}>
+                  <td style={right}>{r.sl}</td>
+                  <td style={{ ...cell, textAlign: "center" }}>{r.code}</td>
+                  <td style={cell}>{r.name}</td>
+                  <td style={right}>{show(r.sav)}</td>
+                  <td style={right}>{r.date}</td>
+                  <td style={right}>{show(r.principal)}</td>
+                  <td style={right}>{show(r.sc)}</td>
+                  <td style={cell} />
+                  <td style={cell} />
+                  <td style={cell} />
+                </tr>
+              ))}
+              <tr>
+                <td colSpan={3} style={{ ...cell, textAlign: "center", fontWeight: "bold" }}>Total</td>
+                <td style={{ ...right, fontWeight: "bold" }}>{result.totals.sav}</td>
+                <td style={cell} />
+                <td style={{ ...right, fontWeight: "bold" }}>{result.totals.principal}</td>
+                <td style={{ ...right, fontWeight: "bold" }}>{result.totals.sc}</td>
+                <td style={cell} />
+                <td style={cell} />
+                <td style={cell} />
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {result && !result.withoutInterest && (
         <div style={{ marginTop: "14px", overflowX: "auto" }}>
           {result.notPassed && (
             <div style={{ textAlign: "center", color: "#e00000", fontWeight: "bold", fontSize: "26px" }}>
