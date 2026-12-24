@@ -8401,6 +8401,7 @@ MASTER_LAYOUTS["CR 01 - Data Entry Status Report"] = {
     const order = ["April", "May", "June", "July", "August", "September", "October", "November", "December", "January", "February", "March"];
     const selected = order.indexOf(params.get("month") || "");
     const shown = order.slice(0, selected >= 0 ? selected + 1 : 12);
+    const yearAll = order;
     const startYear = Number(CURRENT_FINANCIAL_YEAR.apiStartDate.slice(0, 4));
     const monthKey = (name) => {
       const i = names.indexOf(name);
@@ -8435,12 +8436,13 @@ MASTER_LAYOUTS["CR 01 - Data Entry Status Report"] = {
         const mem = members.filter((m) => normText(m.vazhvathramCode) === g);
         const active = mem.filter((m) => !m.locked);
         const flags = shown.map((mn) => !!meet[`${g}|${monthKey(mn)}`]);
-        const c = flags.filter(Boolean).length;
+        const yearFlags = yearAll.map((mn) => !!meet[`${g}|${monthKey(mn)}`]);
+        const c = yearFlags.filter(Boolean).length;
         return {
           id: `${v.id}`, no: i + 1, code: v.vazhvathramCode, name: v.vazhvathramName,
           count: active.length, kal: opening[g] ? "Y" : "", mem: opening[g] ? "Y" : "",
           dis: mem.filter((m) => disIds.has(String(m.id))).length || "",
-          flags, c, nc: flags.length - c, t: flags.length,
+          flags, c, nc: yearAll.length - c, t: yearAll.length,
         };
       });
     const clusterName = (main.find((v) => !wantedCluster || normText(v.clusterName) === wantedCluster) || {}).clusterName || params.get("cluster") || "";
