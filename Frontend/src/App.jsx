@@ -4432,6 +4432,11 @@ const ConfirmationReceiptsPanel = ({ cluster, vazhvathram }) => {
   const [result, setResult] = useState(null);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  const [membersChoice, setMembersChoice] = useState("Without Locked Members");
+  const [showAadhar, setShowAadhar] = useState(false);
+  const [showMobile, setShowMobile] = useState(false);
+  const [regionalLanguage, setRegionalLanguage] = useState(false);
+  const comingSoon = (name) => { setResult(null); setMessage(`${name} will be added.`); };
 
   const pad = (n) => String(n).padStart(2, "0");
   const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -4597,21 +4602,62 @@ const ConfirmationReceiptsPanel = ({ cluster, vazhvathram }) => {
 
   return (
     <div style={{ fontFamily: "Times New Roman, serif" }}>
-      <div className="legacy-report-row">
-        <strong>Cluster / Vazhvathram</strong>
-        <span>{cluster || "-"} / {vazhvathram || "-"}</span>
+      <h2 style={{ textAlign: "center", margin: "6px 0 14px" }}>Member Confirmation Sheet</h2>
+      <div style={{ textAlign: "center", color: "#e00000", fontWeight: "bold", fontSize: "14px", marginBottom: "16px" }}>
+        Run this report by selecting date which is end of Month to integrate Monthly Auto Journals
       </div>
-      <div className="legacy-report-row">
-        <strong>Date</strong>
-        <select value={asOn} onChange={(e) => { setAsOn(e.target.value); setResult(null); }}>
-          {dates.length === 0 && <option value="">Select</option>}
-          {dates.map((d) => <option key={d} value={d}>{dmy(parseDate(d))}</option>)}
-        </select>
-      </div>
-      <div className="legacy-report-actions">
-        <button disabled={loading || !asOn} onClick={run}>{loading ? "Loading..." : "Execute"}</button>
-      </div>
+      {(() => {
+        const bar = { background: "#aaa8dc", border: "1px solid #7a78b0", padding: "5px 8px", textAlign: "center" };
+        const wide = { width: "100%", padding: "4px 6px", fontSize: "15px", background: "#f0f0f0", border: "1px solid #888", cursor: "pointer" };
+        const hd = { ...bar, fontWeight: "bold", fontSize: "17px" };
+        return (
+          <table style={{ margin: "0 auto", borderCollapse: "collapse", width: "min(700px, 96%)", fontFamily: "'Times New Roman', serif" }}>
+            <tbody>
+              <tr>
+                <td style={{ ...hd, width: "40%" }}>Meeting Date</td>
+                <td style={bar}>
+                  <select size={9} value={asOn} onChange={(e) => { setAsOn(e.target.value); setResult(null); setMessage(""); }} style={{ width: "130px" }}>
+                    {dates.map((d) => <option key={d} value={d}>{dmy(parseDate(d))}</option>)}
+                  </select>
+                </td>
+              </tr>
+              <tr>
+                <td style={bar}>As on Date</td>
+                <td style={bar}><input disabled style={{ width: "120px", background: "#dedcee", border: "none" }} /></td>
+              </tr>
+              <tr>
+                <td style={bar}>Members</td>
+                <td style={bar}>
+                  <select value={membersChoice} onChange={(e) => setMembersChoice(e.target.value)}>
+                    <option>Without Locked Members</option>
+                  </select>
+                </td>
+              </tr>
+              <tr><td colSpan={2} style={hd}>For Audit Purpose</td></tr>
+              <tr><td colSpan={2} style={bar}><button style={wide} onClick={() => comingSoon("With Savings Interest (Int. Column Not Hidden) - Upto Mt. Date")}>With Savings Interest(Int. Column Not Hidden) - Run Rept Upto Mt.Date(For Mar Mon)</button></td></tr>
+              <tr><td colSpan={2} style={bar}><button style={wide} onClick={() => comingSoon("With Savings Interest (Int. Column Hidden) - Upto Mt. Date")}>With Savings Interest(Int. Column Hidden) - Run Rept Upto Mt.Date(For Mar Mon)</button></td></tr>
+              <tr><td colSpan={2} style={bar}><button style={{ ...wide, width: "auto", padding: "4px 40px" }} onClick={() => comingSoon("Savings Details")}>Savings Details</button></td></tr>
+              <tr><td colSpan={2} style={hd}>For Regular Monthly Report</td></tr>
+              <tr><td colSpan={2} style={bar}><button style={wide} disabled={loading || !asOn} onClick={run}>{loading ? "Loading..." : "With Savings Interest - Run Rept Upto Month End"}</button></td></tr>
+              <tr><td colSpan={2} style={bar}><button style={wide} onClick={() => comingSoon("Without Savings Interest")}>Without Savings Interest</button></td></tr>
+              <tr><td colSpan={2} style={bar}><button style={{ ...wide, width: "auto", padding: "4px 40px" }} onClick={() => comingSoon("Opening Confirmation")}>Opening Confirmation</button></td></tr>
+              <tr>
+                <td colSpan={2} style={bar}>
+                  <label><input type="checkbox" checked={showAadhar} onChange={(e) => setShowAadhar(e.target.checked)} /> Aadhar</label>{" "}
+                  <label><input type="checkbox" checked={showMobile} onChange={(e) => setShowMobile(e.target.checked)} /> Mobile</label>
+                </td>
+              </tr>
+              <tr>
+                <td colSpan={2} style={bar}>
+                  <label><input type="checkbox" checked={regionalLanguage} onChange={(e) => setRegionalLanguage(e.target.checked)} /> Regional Language</label>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        );
+      })()}
       {message && <div style={{ marginTop: "10px", fontWeight: "bold", textAlign: "center" }}>{message}</div>}
+      
 
       {result && (
         <div style={{ marginTop: "14px", overflowX: "auto" }}>
@@ -21211,7 +21257,7 @@ const filtered = contextRows.filter((row) => {
 
     // CONFIRMATION DB VIEW (additive override; original Confirmation page remains above)
     if (item === "Confirmation") {
-      body = <div className="legacy-report-card"><div className="legacy-report-title">Member Confirmation</div><ConfirmationReceiptsPanel cluster={selectedCluster} vazhvathram={selectedVazhvathram} /></div>;
+      body = <div className="legacy-report-card"><div className="legacy-report-title">Member Confirmation Sheet</div><ConfirmationReceiptsPanel cluster={selectedCluster} vazhvathram={selectedVazhvathram} /></div>;
     }
 
     // SCHEDULE DB VIEW (additive override; original Schedule page remains above)
