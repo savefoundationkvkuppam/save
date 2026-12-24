@@ -4629,7 +4629,7 @@ const ConfirmationReceiptsPanel = ({ cluster, vazhvathram }) => {
               </tr>
               <tr>
                 <td style={bar}>As on Date</td>
-                <td style={bar}><input disabled style={{ width: "120px", background: "#eef5eb", border: "1px solid #999" }} /></td>
+                <td style={bar}><input readOnly value={asOn && parseDate(asOn) ? dmy(parseDate(asOn)) : ""} style={{ width: "120px", background: "#eef5eb", border: "1px solid #999", textAlign: "center" }} /></td>
               </tr>
               <tr>
                 <td style={bar}>Members</td>
