@@ -4426,7 +4426,7 @@ const ResetRequestsPanel = () => {
   );
 };
 
-const ConfirmationReceiptsPanel = ({ cluster, vazhvathram }) => {
+const ConfirmationReceiptsPanel = ({ cluster, vazhvathram, openReport }) => {
   const [dates, setDates] = useState([]);
   const [asOn, setAsOn] = useState("");
   const [result, setResult] = useState(null);
@@ -4642,7 +4642,7 @@ const ConfirmationReceiptsPanel = ({ cluster, vazhvathram }) => {
               <tr><td colSpan={2} style={hd}>For Audit Purpose</td></tr>
               <tr><td colSpan={2} style={bar}><button style={wide} disabled={loading || !asOn} onClick={() => { setAuditMode(true); run(); }}>With Savings Interest(Int. Column Not Hidden) - Run Rept Upto Mt.Date(For Mar Mon)</button></td></tr>
               <tr><td colSpan={2} style={bar}><button style={wide} disabled={loading || !asOn} onClick={() => { setAuditMode(true); run(); }}>With Savings Interest(Int. Column Hidden) - Run Rept Upto Mt.Date(For Mar Mon)</button></td></tr>
-              <tr><td colSpan={2} style={bar}><button style={{ ...wide, width: "auto", padding: "4px 40px" }} onClick={() => comingSoon("Savings Details")}>Savings Details</button></td></tr>
+              <tr><td colSpan={2} style={bar}><button style={{ ...wide, width: "auto", padding: "4px 40px" }} disabled={!asOn} onClick={() => openReport({ page: "masterList", type: "all", extra: { report: "CONF01 - Savings Details", asOn } })}>Savings Details</button>
               <tr><td colSpan={2} style={hd}>For Regular Monthly Report</td></tr>
               <tr><td colSpan={2} style={bar}><button style={wide} disabled={loading || !asOn} onClick={() => { setAuditMode(false); run(); }}>{loading ? "Loading..." : "With Savings Interest - Run Rept Upto Month End"}</button></td></tr>
               <tr><td colSpan={2} style={bar}><button style={wide} onClick={() => comingSoon("Without Savings Interest")}>Without Savings Interest</button></td></tr>
@@ -9877,6 +9877,164 @@ MASTER_LAYOUTS["MUT04 - Scholarship Details"] = {
                 ))}
               </tr>
             ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
+// CONF01 - Savings Details (Reports -> Confirmation -> Savings Details)
+MASTER_LAYOUTS["CONF01 - Savings Details"] = {
+  load: async (api) => {
+    const params = new URLSearchParams(window.location.search);
+    const [members, receipts, payments, journals] = await Promise.all([
+      api("/members"), api("/member-receipts"), api("/member-payments"), api("/member-journals"),
+    ]);
+    return {
+      members: Array.isArray(members) ? members : [],
+      receipts: Array.isArray(receipts) ? receipts : [],
+      payments: Array.isArray(payments) ? payments : [],
+      journals: Array.isArray(journals) ? journals : [],
+      cluster: normText(params.get("cluster") || ""),
+      group: normText(params.get("vazhvathram") || ""),
+      asOn: params.get("asOn") || "",
+    };
+  },
+  build: ({ members, receipts, payments, journals, cluster, group, asOn }) => {
+    const mine = members
+      .filter((m) => (!cluster || normText(m.clusterName) === cluster) && (!group || normText(m.vazhvathramName) === group))
+      .sort((a, b) => String(a.memberCode || "").localeCompare(String(b.memberCode || ""), undefined, { numeric: true }));
+    const codes = new Set(mine.map((m) => String(m.memberCode || "").trim()));
+    const start = ledgerDate(CURRENT_FINANCIAL_YEAR.apiStartDate);
+    const end = ledgerDate(asOn) || ledgerDate(CURRENT_FINANCIAL_YEAR.apiEndDate);
+    // social security columns in the order of the Dhanam sheet
+    const ssCols = [
+      ["1311", "Life Member"], ["1312", "Life Spouse"], ["1373", "Health"], ["1318", "Tata AIA Member"],
+      ["1319", "Tata AIA Spouse"], ["1371", "PM Life Member"], ["1372", "PM Life Spouse"], ["1361", "Nalam"],
+      ["1374", "Live Stock Cow"], ["1374G", "Live Stock Goat"], ["1378", "PM - Mem Old Age"], ["1379", "PM - Spouse Old Age"],
+    ];
+    const ssKeys = new Set(ssCols.map((c) => c[0].replace("G", "")));
+    const data = {};
+    const get = (code) => {
+      const k = String(code || "").trim();
+      if (!data[k]) data[k] = { ob: 0, rcpt: 0, repay: 0, intr: 0, cr: 0, dr: 0, ss: {} };
+      return data[k];
+    };
+    receipts.forEach((r) => {
+      const k = String(r.memberCode || "").trim();
+      const d = ledgerDate(r.receiptDate);
+      if (!codes.has(k) || !d) return;
+      if (d < start) get(k).ob += ledgerNum(r.regularSavings);
+      else if (d <= end) get(k).rcpt += ledgerNum(r.regularSavings);
+    });
+    payments.forEach((p) => {
+      const k = String(p.memberCode || "").trim();
+      const d = ledgerDate(p.voucherDate);
+      if (!codes.has(k) || !d) return;
+      if (d < start) get(k).ob -= ledgerNum(p.savings);
+      else if (d <= end) get(k).repay += ledgerNum(p.savings);
+    });
+    journals.forEach((j) => {
+      const k = String(j.member || "").trim().split(/[\s-]+/)[0];
+      const d = ledgerDate(j.date);
+      if (!codes.has(k) || !d) return;
+      for (let n = 1; n <= 6; n++) {
+        const text = String(j[`subLed${n}`] || "");
+        const m = text.match(/\b(\d{4})\b/);
+        if (!m) continue;
+        const amt = ledgerNum(j[`amt${n}`]);
+        const isCr = /cr/i.test(String(j[`type${n}`] || ""));
+        if (m[1] === "1131") {
+          const signed = isCr ? amt : -amt;
+          if (d < start) get(k).ob += signed;
+          else if (d <= end) {
+            if (/^AUTO-/i.test(String(j.jrNo || ""))) get(k).intr += signed;
+            else if (isCr) get(k).cr += amt;
+            else get(k).dr += amt;
+          }
+        } else if (ssKeys.has(m[1]) && d >= start && d <= end) {
+          const col = m[1] === "1374" && /goat/i.test(text) ? "1374G" : m[1];
+          get(k).ss[col] = (get(k).ss[col] || 0) + (isCr ? amt : -amt);
+        }
+      }
+    });
+    const list = mine.map((m) => {
+      const x = data[String(m.memberCode || "").trim()] || { ob: 0, rcpt: 0, repay: 0, intr: 0, cr: 0, dr: 0, ss: {} };
+      const total = ssCols.reduce((t, c) => t + (x.ss[c[0]] || 0), 0);
+      const bal = x.ob + x.rcpt - x.repay + x.intr + x.cr - x.dr;
+      return { id: m.id, code: m.memberCode, name: String(m.memberName || "").toUpperCase(), ...x, total, bal };
+    });
+    const sum = (f) => list.reduce((t, r) => t + f(r), 0);
+    const first = mine[0] || {};
+    return [{
+      id: "conf01",
+      list,
+      ssCols,
+      title: [first.vazhvathramCode, String(first.vazhvathramName || "").toUpperCase()].filter(Boolean).join(" - "),
+      totals: {
+        ob: sum((r) => r.ob), rcpt: sum((r) => r.rcpt), repay: sum((r) => r.repay), intr: sum((r) => r.intr),
+        cr: sum((r) => r.cr), dr: sum((r) => r.dr), total: sum((r) => r.total), bal: sum((r) => r.bal),
+        ss: Object.fromEntries(ssCols.map((c) => [c[0], sum((r) => r.ss[c[0]] || 0)])),
+      },
+    }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #333", padding: "1px 3px", fontSize: "15px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    const right = { ...cell, textAlign: "right" };
+    const show = (v) => (v ? Math.round(v) : "");
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", height: "100vh", overflow: "auto", boxSizing: "border-box" }}>
+        <div style={{ textAlign: "center", fontWeight: "bold", marginBottom: "4px" }}>Vazhvathram : {r.title}</div>
+        <table style={{ margin: "0 auto", borderCollapse: "collapse" }}>
+          <thead>
+            <tr>
+              <th style={head}>Member<br />Code</th>
+              <th style={head}>Member<br />Name</th>
+              <th style={head}>Savings<br />OB</th>
+              <th style={head}>Savings<br />Rcpt.</th>
+              <th style={head}>Savings<br />Repay</th>
+              <th style={head}>Savings<br />Mntly.<br />Jrnl. Int</th>
+              <th style={head}>Savings<br />Cr. (Jrnl)</th>
+              <th style={head}>Savings<br />Dr.(Jrnl)</th>
+              {r.ssCols.map((c) => (
+                <th key={c[0]} style={head}>{c[1]}<br />{c[0].replace("G", "")}</th>
+              ))}
+              <th style={head}>Total</th>
+              <th style={head}>Savings<br />Bal</th>
+            </tr>
+          </thead>
+          <tbody>
+            {r.list.map((x) => (
+              <tr key={x.id}>
+                <td style={cell}>{x.code}</td>
+                <td style={cell}>{x.name}</td>
+                <td style={right}>{show(x.ob)}</td>
+                <td style={right}>{show(x.rcpt)}</td>
+                <td style={right}>{show(x.repay)}</td>
+                <td style={right}>{show(x.intr)}</td>
+                <td style={right}>{show(x.cr)}</td>
+                <td style={right}>{show(x.dr)}</td>
+                {r.ssCols.map((c) => <td key={c[0]} style={right}>{show(x.ss[c[0]])}</td>)}
+                <td style={right}>{Math.round(x.total)}</td>
+                <td style={right}>{Math.round(x.bal)}</td>
+              </tr>
+            ))}
+            <tr>
+              <td colSpan={2} style={{ ...head }}>Total</td>
+              <td style={{ ...right, fontWeight: "bold" }}>{Math.round(r.totals.ob)}</td>
+              <td style={{ ...right, fontWeight: "bold" }}>{Math.round(r.totals.rcpt)}</td>
+              <td style={{ ...right, fontWeight: "bold" }}>{Math.round(r.totals.repay)}</td>
+              <td style={{ ...right, fontWeight: "bold" }}>{Math.round(r.totals.intr)}</td>
+              <td style={{ ...right, fontWeight: "bold" }}>{Math.round(r.totals.cr)}</td>
+              <td style={{ ...right, fontWeight: "bold" }}>{Math.round(r.totals.dr)}</td>
+              {r.ssCols.map((c) => <td key={c[0]} style={{ ...right, fontWeight: "bold" }}>{Math.round(r.totals.ss[c[0]])}</td>)}
+              <td style={{ ...right, fontWeight: "bold" }}>{Math.round(r.totals.total)}</td>
+              <td style={{ ...right, fontWeight: "bold" }}>{Math.round(r.totals.bal)}</td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -21268,7 +21426,7 @@ const filtered = contextRows.filter((row) => {
 
     // CONFIRMATION DB VIEW (additive override; original Confirmation page remains above)
     if (item === "Confirmation") {
-      body = <div className="legacy-report-card"><div className="legacy-report-title">Member Confirmation Sheet</div><ConfirmationReceiptsPanel cluster={selectedCluster} vazhvathram={selectedVazhvathram} /></div>;
+      body = <div className="legacy-report-card"><div className="legacy-report-title">Member Confirmation Sheet</div><ConfirmationReceiptsPanel cluster={selectedCluster} vazhvathram={selectedVazhvathram} openReport={openResultInNewTab} /></div>;
     }
 
     // SCHEDULE DB VIEW (additive override; original Schedule page remains above)
