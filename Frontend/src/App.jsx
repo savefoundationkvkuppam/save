@@ -4434,6 +4434,7 @@ const ConfirmationReceiptsPanel = ({ cluster, vazhvathram }) => {
   const [loading, setLoading] = useState(false);
   const [membersChoice, setMembersChoice] = useState("Without Locked Members");
   const [showAadhar, setShowAadhar] = useState(false);
+  const [auditMode, setAuditMode] = useState(false);
   const [showMobile, setShowMobile] = useState(false);
   const [regionalLanguage, setRegionalLanguage] = useState(false);
   const comingSoon = (name) => { setResult(null); setMessage(`${name} will be added.`); };
@@ -4585,8 +4586,13 @@ const ConfirmationReceiptsPanel = ({ cluster, vazhvathram }) => {
         notPassed = false;
       }
 
+      // Year End Journal 2 is stored with a journal number starting "AUTOY-2"
+      const yearEnd2NotPassed = !(Array.isArray(journals) ? journals : []).some(
+        (j) => /^AUTOY-2/i.test(String(j.jrNo || "")) && memberKey(j.member, mine)
+      );
+
       setResult({
-        vaz, clus, asOn: dmy(asOnDate), rows, notPassed,
+        vaz, clus, asOn: dmy(asOnDate), rows, notPassed, yearEnd2NotPassed,
         totals: { sav: total("sav"), principal: total("principal"), sc: total("sc") },
       });
     } catch (error) {
@@ -4634,11 +4640,11 @@ const ConfirmationReceiptsPanel = ({ cluster, vazhvathram }) => {
                 </td>
               </tr>
               <tr><td colSpan={2} style={hd}>For Audit Purpose</td></tr>
-              <tr><td colSpan={2} style={bar}><button style={wide} onClick={() => comingSoon("With Savings Interest (Int. Column Not Hidden) - Upto Mt. Date")}>With Savings Interest(Int. Column Not Hidden) - Run Rept Upto Mt.Date(For Mar Mon)</button></td></tr>
+              <tr><td colSpan={2} style={bar}><button style={wide} disabled={loading || !asOn} onClick={() => { setAuditMode(true); run(); }}>With Savings Interest(Int. Column Not Hidden) - Run Rept Upto Mt.Date(For Mar Mon)</button></td></tr>
               <tr><td colSpan={2} style={bar}><button style={wide} onClick={() => comingSoon("With Savings Interest (Int. Column Hidden) - Upto Mt. Date")}>With Savings Interest(Int. Column Hidden) - Run Rept Upto Mt.Date(For Mar Mon)</button></td></tr>
               <tr><td colSpan={2} style={bar}><button style={{ ...wide, width: "auto", padding: "4px 40px" }} onClick={() => comingSoon("Savings Details")}>Savings Details</button></td></tr>
               <tr><td colSpan={2} style={hd}>For Regular Monthly Report</td></tr>
-              <tr><td colSpan={2} style={bar}><button style={wide} disabled={loading || !asOn} onClick={run}>{loading ? "Loading..." : "With Savings Interest - Run Rept Upto Month End"}</button></td></tr>
+              <tr><td colSpan={2} style={bar}><button style={wide} disabled={loading || !asOn} onClick={() => { setAuditMode(false); run(); }}>{loading ? "Loading..." : "With Savings Interest - Run Rept Upto Month End"}</button></td></tr>
               <tr><td colSpan={2} style={bar}><button style={wide} onClick={() => comingSoon("Without Savings Interest")}>Without Savings Interest</button></td></tr>
               <tr><td colSpan={2} style={bar}><button style={{ ...wide, width: "auto", padding: "4px 40px" }} onClick={() => comingSoon("Opening Confirmation")}>Opening Confirmation</button></td></tr>
               <tr>
@@ -4664,6 +4670,11 @@ const ConfirmationReceiptsPanel = ({ cluster, vazhvathram }) => {
           {result.notPassed && (
             <div style={{ textAlign: "center", color: "#e00000", fontWeight: "bold", fontSize: "26px" }}>
               Monthly Auto Journal Not Passed.
+            </div>
+          )}
+          {auditMode && result.yearEnd2NotPassed && (
+            <div style={{ textAlign: "center", color: "#e00000", fontWeight: "bold", fontSize: "26px" }}>
+              Year End Journals 2 is Not Passed. Hence there is Interest Outstanding in the report
             </div>
           )}
           <div style={{ textAlign: "center", fontWeight: "bold" }}>Member Confirmation - Date : {result.asOn}</div>
