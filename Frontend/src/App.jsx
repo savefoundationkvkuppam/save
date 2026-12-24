@@ -4591,8 +4591,13 @@ const ConfirmationReceiptsPanel = ({ cluster, vazhvathram, openReport }) => {
         (j) => /^AUTOY-2/i.test(String(j.jrNo || "")) && memberKey(j.member, mine)
       );
 
+      const monthPrefix = `AUTO-${asOnDate.getFullYear()}-${String(asOnDate.getMonth() + 1).padStart(2, "0")}-`;
+      const interestNotApplied = !(Array.isArray(journals) ? journals : []).some(
+        (j) => String(j.jrNo || "").startsWith(monthPrefix) && memberKey(j.member, mine)
+      );
+
       setResult({
-        vaz, clus, asOn: dmy(asOnDate), rows, notPassed, yearEnd2NotPassed,
+        vaz, clus, asOn: dmy(asOnDate), rows, notPassed, yearEnd2NotPassed, interestNotApplied,
         totals: { sav: total("sav"), principal: total("principal"), sc: total("sc") },
       });
     } catch (error) {
@@ -4675,6 +4680,11 @@ const ConfirmationReceiptsPanel = ({ cluster, vazhvathram, openReport }) => {
           {auditMode && result.yearEnd2NotPassed && (
             <div style={{ textAlign: "center", color: "#e00000", fontWeight: "bold", fontSize: "26px" }}>
               Year End Journals 2 is Not Passed. Hence there is Interest Outstanding in the report
+            </div>
+          )}
+          {!auditMode && result.interestNotApplied && (
+            <div style={{ textAlign: "center", color: "#e00000", fontWeight: "bold", fontSize: "16px" }}>
+              Interest Not Applied To Savings for the Selected Month.
             </div>
           )}
           <div style={{ textAlign: "center", fontWeight: "bold" }}>Member Confirmation - Date : {result.asOn}</div>
