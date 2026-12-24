@@ -8384,6 +8384,126 @@ MASTER_LAYOUTS["LOCK01 - Status of Data Lock"] = {
     );
   },
 };
+
+// CR 01 - Status of Data Entry (Cluster report)
+MASTER_LAYOUTS["CR 01 - Data Entry Status Report"] = {
+  sources: {
+    main: "/vazhvathrams",
+    clusters: "/clusters",
+    members: "/members",
+    receipts: "/member-receipts",
+    payments: "/member-payments",
+    family: "/family-members",
+  },
+  build: ({ main, clusters, members, receipts, payments, family }) => {
+    const params = new URLSearchParams(window.location.search);
+    const names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const order = ["April", "May", "June", "July", "August", "September", "October", "November", "December", "January", "February", "March"];
+    const selected = order.indexOf(params.get("month") || "");
+    const shown = order.slice(0, selected >= 0 ? selected + 1 : 12);
+    const startYear = Number(CURRENT_FINANCIAL_YEAR.apiStartDate.slice(0, 4));
+    const monthKey = (name) => {
+      const i = names.indexOf(name);
+      return `${i <= 2 ? startYear + 1 : startYear}-${String(i + 1).padStart(2, "0")}`;
+    };
+    const wantedCluster = normText(params.get("cluster") || "");
+    const start = ledgerDate(CURRENT_FINANCIAL_YEAR.apiStartDate);
+    const groupOf = {};
+    members.forEach((m) => { groupOf[String(m.memberCode || "").trim()] = normText(m.vazhvathramCode); });
+    const meet = {};
+    const opening = {};
+    receipts.forEach((r) => {
+      const g = groupOf[String(r.memberCode || "").trim()];
+      const d = ledgerDate(r.receiptDate);
+      if (!g || !d) return;
+      if (d < start) { opening[g] = true; return; }
+      meet[`${g}|${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`] = true;
+    });
+    payments.forEach((p) => {
+      const g = groupOf[String(p.memberCode || "").trim()];
+      const d = ledgerDate(p.voucherDate);
+      if (g && d && d < start) opening[g] = true;
+    });
+    const disIds = new Set(family.map((f) => String(f.memberId)));
+    const cc = {};
+    clusters.forEach((c) => { cc[normText(c.clusterName)] = c.clusterCode; });
+    const list = main
+      .filter((v) => !wantedCluster || normText(v.clusterName) === wantedCluster)
+      .sort((a, b) => String(a.vazhvathramCode).localeCompare(String(b.vazhvathramCode), undefined, { numeric: true }))
+      .map((v, i) => {
+        const g = normText(v.vazhvathramCode);
+        const mem = members.filter((m) => normText(m.vazhvathramCode) === g);
+        const active = mem.filter((m) => !m.locked);
+        const flags = shown.map((mn) => !!meet[`${g}|${monthKey(mn)}`]);
+        const c = flags.filter(Boolean).length;
+        return {
+          id: `${v.id}`, no: i + 1, code: v.vazhvathramCode, name: v.vazhvathramName,
+          count: active.length, kal: opening[g] ? "Y" : "", mem: opening[g] ? "Y" : "",
+          dis: mem.filter((m) => disIds.has(String(m.id))).length || "",
+          flags, c, nc: flags.length - c, t: flags.length,
+        };
+      });
+    const clusterName = (main.find((v) => !wantedCluster || normText(v.clusterName) === wantedCluster) || {}).clusterName || params.get("cluster") || "";
+    return [{ id: "cr01", shown, list, clusterName, clusterCode: cc[normText(clusterName)] || "" }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #000", padding: "1px 4px", fontSize: "15px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    const red = { color: "red", textAlign: "center" };
+    const sum = (k) => r.list.reduce((a, x) => a + x[k], 0);
+    const monthTotal = (i) => r.list.filter((x) => x.flags[i]).length;
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", minHeight: "100vh", boxSizing: "border-box" }}>
+        <div style={{ textAlign: "center", fontWeight: "bold", fontSize: "20px", marginBottom: "10px" }}>CR 01 - Status of Data Entry in SAVE Software</div>
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <tbody>
+            <tr><td colSpan={7 + r.shown.length + 3} style={head}>Cluster Code : {r.clusterCode} Cluster Name : {r.clusterName}</td></tr>
+            <tr>
+              <td style={head} rowSpan={2}>Sl.<br />No.</td>
+              <td style={head} rowSpan={2}>Vazhvathram Code</td>
+              <td style={head} rowSpan={2}>Vazhvathram Name</td>
+              <td style={head} rowSpan={2}>No. of Members excluding Lock</td>
+              <td style={head} rowSpan={2}>Kal.<br />O/B</td>
+              <td style={head} rowSpan={2}>Mem.<br />O/B</td>
+              <td style={head} rowSpan={2}>DIS<br />Mem.</td>
+              {r.shown.map((m) => <td key={m} style={head} rowSpan={2}>{m.slice(0, 3)}</td>)}
+              <td style={head} colSpan={3}>Total</td>
+            </tr>
+            <tr><td style={head}>C</td><td style={head}>NC</td><td style={head}>T</td></tr>
+            {r.list.map((x) => (
+              <tr key={x.id}>
+                <td style={{ ...cell, textAlign: "center" }}>{x.no}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{x.code}</td>
+                <td style={cell}>{x.name}</td>
+                <td style={{ ...cell, textAlign: "right" }}>{x.count}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{x.kal}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{x.mem}</td>
+                <td style={{ ...cell, textAlign: "right" }}>{x.dis}</td>
+                {x.flags.map((f, i) => (
+                  <td key={i} style={{ ...cell, ...(f ? { textAlign: "center" } : red) }}>{f ? "C" : "NC"}</td>
+                ))}
+                <td style={{ ...cell, textAlign: "center" }}>{x.c || ""}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{x.nc || ""}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{x.t}</td>
+              </tr>
+            ))}
+            <tr>
+              <td colSpan={7} style={head}>Total Meetings</td>
+              {r.shown.map((m, i) => <td key={m} style={{ ...cell, textAlign: "center" }}>{monthTotal(i)}</td>)}
+              <td style={{ ...cell, textAlign: "center" }}>{sum("c")}</td>
+              <td style={{ ...cell, textAlign: "center", color: "red" }}>{sum("nc")}</td>
+              <td style={{ ...cell, textAlign: "center" }}>{sum("t")}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div style={{ textAlign: "center", fontWeight: "bold", fontSize: "18px", marginTop: "4px" }}>C - No. of Meetings Conducted, NC - No. of Meetings Not Conducted, T - Total Meetings</div>
+      </div>
+    );
+  },
+};
+
 MASTER_LAYOUTS["LOCK02 - Monthly Journal Passed Details"] = {
   ...MASTER_LAYOUTS["LOCK01 - Status of Data Lock"],
   build: (data) =>
@@ -21740,10 +21860,9 @@ rows = filterReportRecordsByContext(
           <div className="legacy-report-actions">
             <Button
               onClick={() =>
-                openResultInNewTab({
-                   page: "clusterReportFull",
-                   type: "all",
-                 })
+                String(clusterDisplayedSelection).startsWith("CR 01")
+                  ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 01 - Data Entry Status Report", month: clusterMonth } })
+                  : openResultInNewTab({ page: "clusterReportFull", type: "all" })
                 }
               >
                Execute
