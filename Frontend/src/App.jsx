@@ -4652,7 +4652,7 @@ const ConfirmationReceiptsPanel = ({ cluster, vazhvathram, openReport }) => {
               <tr><td colSpan={2} style={hd}>For Regular Monthly Report</td></tr>
               <tr><td colSpan={2} style={bar}><button style={wide} disabled={loading || !asOn} onClick={() => { setAuditMode(false); run(); }}>{loading ? "Loading..." : "With Savings Interest - Run Rept Upto Month End"}</button></td></tr>
               <tr><td colSpan={2} style={bar}><button style={wide} disabled={loading || !asOn} onClick={() => { setAuditMode(false); run(true); }}>Without Savings Interest</button></td></tr>
-              <tr><td colSpan={2} style={bar}><button style={{ ...wide, width: "auto", padding: "4px 40px" }} onClick={() => comingSoon("Opening Confirmation")}>Opening Confirmation</button></td></tr>
+              <tr><td colSpan={2} style={bar}><button style={{ ...wide, width: "auto", padding: "4px 40px" }} onClick={() => openReport({ page: "masterList", type: "all", extra: { report: "OB 01 - Member Confirmation - vazhvathram" } })}>Opening Confirmation</button></td></tr>
               <tr>
                 <td colSpan={2} style={bar}>
                   <label><input type="checkbox" checked={showAadhar} onChange={(e) => setShowAadhar(e.target.checked)} /> Aadhar</label>{" "}
