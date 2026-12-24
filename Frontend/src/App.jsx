@@ -4641,7 +4641,7 @@ const ConfirmationReceiptsPanel = ({ cluster, vazhvathram }) => {
               </tr>
               <tr><td colSpan={2} style={hd}>For Audit Purpose</td></tr>
               <tr><td colSpan={2} style={bar}><button style={wide} disabled={loading || !asOn} onClick={() => { setAuditMode(true); run(); }}>With Savings Interest(Int. Column Not Hidden) - Run Rept Upto Mt.Date(For Mar Mon)</button></td></tr>
-              <tr><td colSpan={2} style={bar}><button style={wide} onClick={() => comingSoon("With Savings Interest (Int. Column Hidden) - Upto Mt. Date")}>With Savings Interest(Int. Column Hidden) - Run Rept Upto Mt.Date(For Mar Mon)</button></td></tr>
+              <tr><td colSpan={2} style={bar}><button style={wide} disabled={loading || !asOn} onClick={() => { setAuditMode(true); run(); }}>With Savings Interest(Int. Column Hidden) - Run Rept Upto Mt.Date(For Mar Mon)</button></td></tr>
               <tr><td colSpan={2} style={bar}><button style={{ ...wide, width: "auto", padding: "4px 40px" }} onClick={() => comingSoon("Savings Details")}>Savings Details</button></td></tr>
               <tr><td colSpan={2} style={hd}>For Regular Monthly Report</td></tr>
               <tr><td colSpan={2} style={bar}><button style={wide} disabled={loading || !asOn} onClick={() => { setAuditMode(false); run(); }}>{loading ? "Loading..." : "With Savings Interest - Run Rept Upto Month End"}</button></td></tr>
