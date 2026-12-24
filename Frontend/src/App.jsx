@@ -8506,6 +8506,115 @@ MASTER_LAYOUTS["CR 01 - Data Entry Status Report"] = {
   },
 };
 
+// CR 02 - Status of Data Entry, all clusters (month wise)
+MASTER_LAYOUTS["CR 02 - Data Entry Status Report All"] = {
+  sources: {
+    main: "/vazhvathrams",
+    clusters: "/clusters",
+    members: "/members",
+    receipts: "/member-receipts",
+    payments: "/member-payments",
+  },
+  build: ({ main, clusters, members, receipts, payments }) => {
+    const params = new URLSearchParams(window.location.search);
+    const names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const month = params.get("month") || "April";
+    const mi = names.indexOf(month);
+    const startYear = Number(CURRENT_FINANCIAL_YEAR.apiStartDate.slice(0, 4));
+    const year = mi <= 2 ? startYear + 1 : startYear;
+    const key = `${year}-${String(mi + 1).padStart(2, "0")}`;
+    const monthEnd = new Date(year, mi + 1, 0);
+    const start = ledgerDate(CURRENT_FINANCIAL_YEAR.apiStartDate);
+    const groupOf = {};
+    members.forEach((m) => { groupOf[String(m.memberCode || "").trim()] = normText(m.vazhvathramCode); });
+    const meet = {};
+    const opening = {};
+    receipts.forEach((r) => {
+      const g = groupOf[String(r.memberCode || "").trim()];
+      const d = ledgerDate(r.receiptDate);
+      if (!g || !d) return;
+      if (d < start) { opening[g] = true; return; }
+      if (`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}` === key) meet[g] = true;
+    });
+    payments.forEach((p) => {
+      const g = groupOf[String(p.memberCode || "").trim()];
+      const d = ledgerDate(p.voucherDate);
+      if (g && d && d < start) opening[g] = true;
+    });
+    const cc = {};
+    clusters.forEach((c) => { cc[normText(c.clusterName)] = c.clusterCode; });
+    const list = [...main]
+      .sort((a, b) => String(cc[normText(a.clusterName)] || "").localeCompare(String(cc[normText(b.clusterName)] || ""), undefined, { numeric: true })
+        || String(a.vazhvathramCode).localeCompare(String(b.vazhvathramCode), undefined, { numeric: true }))
+      .map((v, i) => {
+        const g = normText(v.vazhvathramCode);
+        const active = members.filter((m) => normText(m.vazhvathramCode) === g && !m.locked);
+        const fd = ledgerDate(v.formationDate);
+        const exists = !fd || fd <= monthEnd;
+        const conducted = exists && !!meet[g];
+        return {
+          id: `${v.id}`, no: i + 1, cCode: cc[normText(v.clusterName)] || "", cluster: v.clusterName,
+          code: v.vazhvathramCode, name: v.vazhvathramName, count: active.length,
+          kal: opening[g] ? "Y" : "", mem: opening[g] ? "Y" : "",
+          c: conducted ? 1 : 0, nc: exists && !conducted ? 1 : 0, t: exists ? 1 : 0,
+        };
+      });
+    return [{ id: "cr02", month: month.slice(0, 3), list }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #000", padding: "1px 4px", fontSize: "15px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    const sum = (k) => r.list.reduce((a, x) => a + x[k], 0);
+    const num = (n) => (n ? n : "");
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", minHeight: "100vh", boxSizing: "border-box" }}>
+        <div style={{ textAlign: "center", fontWeight: "bold", fontSize: "20px", marginBottom: "10px" }}>CR 02 - Status of Data Entry in SAVE Software</div>
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <tbody>
+            <tr>
+              <td style={head} rowSpan={3}>Sl.<br />No.</td>
+              <td style={head} rowSpan={3}>Clu. Code</td>
+              <td style={head} rowSpan={3}>Cluster</td>
+              <td style={head} rowSpan={3}>Vazhvathram Code</td>
+              <td style={head} rowSpan={3}>Vazhvathram</td>
+              <td style={head} rowSpan={3}>No. of Members excluding Lock</td>
+              <td style={head} rowSpan={3}>Kal.<br />O/B</td>
+              <td style={head} rowSpan={3}>Mem.<br />O/B</td>
+              <td style={head} colSpan={3}>{r.month}</td>
+            </tr>
+            <tr><td style={head}>C</td><td style={head}>NC</td><td style={head}>T</td></tr>
+            <tr style={{ display: "none" }}><td /></tr>
+            {r.list.map((x) => (
+              <tr key={x.id}>
+                <td style={{ ...cell, textAlign: "center" }}>{x.no}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{x.cCode}</td>
+                <td style={cell}>{x.cluster}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{x.code}</td>
+                <td style={cell}>{x.name}</td>
+                <td style={{ ...cell, textAlign: "right" }}>{x.count}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{x.kal}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{x.mem}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{num(x.c)}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{num(x.nc)}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{x.t}</td>
+              </tr>
+            ))}
+            <tr>
+              <td colSpan={8} style={head}>Total Meetings</td>
+              <td style={{ ...cell, textAlign: "center" }}>{sum("c")}</td>
+              <td style={{ ...cell, textAlign: "center" }}>{sum("nc")}</td>
+              <td style={{ ...cell, textAlign: "center" }}>{sum("t")}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div style={{ textAlign: "center", fontWeight: "bold", fontSize: "18px", marginTop: "4px" }}>C - No. of Meetings Conducted, NC - No. of Meetings Not Conducted, T - Total Meetings Conducted</div>
+      </div>
+    );
+  },
+};
+
 MASTER_LAYOUTS["LOCK02 - Monthly Journal Passed Details"] = {
   ...MASTER_LAYOUTS["LOCK01 - Status of Data Lock"],
   build: (data) =>
@@ -21864,7 +21973,10 @@ rows = filterReportRecordsByContext(
               onClick={() =>
                 String(clusterDisplayedSelection).startsWith("CR 01")
                   ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 01 - Data Entry Status Report", month: clusterMonth } })
+                  : String(clusterDisplayedSelection).startsWith("CR 02")
+                  ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 02 - Data Entry Status Report All", month: clusterMonth } })
                   : openResultInNewTab({ page: "clusterReportFull", type: "all" })
+                
                 }
               >
                Execute
