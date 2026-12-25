@@ -8574,18 +8574,17 @@ MASTER_LAYOUTS["CR 02 - Data Entry Status Report All"] = {
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <tbody>
             <tr>
-              <td style={head} rowSpan={3}>Sl.<br />No.</td>
-              <td style={head} rowSpan={3}>Clu. Code</td>
-              <td style={head} rowSpan={3}>Cluster</td>
-              <td style={head} rowSpan={3}>Vazhvathram Code</td>
-              <td style={head} rowSpan={3}>Vazhvathram</td>
-              <td style={head} rowSpan={3}>No. of Members excluding Lock</td>
-              <td style={head} rowSpan={3}>Kal.<br />O/B</td>
-              <td style={head} rowSpan={3}>Mem.<br />O/B</td>
-              <td style={head} colSpan={3}>{r.month}</td>
+              <td style={head} rowSpan={2}>Sl.<br />No.</td>
+              <td style={head} rowSpan={2}>Clu. Code</td>
+              <td style={head} rowSpan={2}>Cluster</td>
+              <td style={head} rowSpan={2}>Vazhvathram Code</td>
+              <td style={head} rowSpan={2}>Vazhvathram</td>
+              <td style={head} rowSpan={2}>No. of Members excluding Lock</td>
+              <td style={head} rowSpan={2}>Kal.<br />O/B</td>
+              <td style={head} rowSpan={2}>Mem.<br />O/B</td>
+              <td style={head} colSpan={2}>{r.month}</td>
             </tr>
             <tr><td style={head}>C</td><td style={head}>NC</td><td style={head}>T</td></tr>
-            <tr style={{ display: "none" }}><td /></tr>
             {r.list.map((x) => (
               <tr key={x.id}>
                 <td style={{ ...cell, textAlign: "center" }}>{x.no}</td>
