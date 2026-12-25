@@ -8793,6 +8793,107 @@ MASTER_LAYOUTS["CR 04 - Cash at Bank - vazhvathram"] = {
   },
 };
 
+// CR 04A - Status of Vazhvathram Cash at Bank, branch wise (member receipts and payments made through Bank)
+MASTER_LAYOUTS["CR 04A - Cash at Bank, Branchwise - vazhvathram"] = {
+  sources: {
+    main: "/vazhvathrams",
+    clusters: "/clusters",
+    members: "/members",
+    receipts: "/member-receipts",
+    payments: "/member-payments",
+    branches: "/branches",
+  },
+  build: ({ main, clusters, members, receipts, payments, branches }) => {
+    const params = new URLSearchParams(window.location.search);
+    const names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    const mi = Math.max(0, names.indexOf(params.get("month") || "April"));
+    const startYear = Number(CURRENT_FINANCIAL_YEAR.apiStartDate.slice(0, 4));
+    const year = mi <= 2 ? startYear + 1 : startYear;
+    const monthEnd = new Date(year, mi + 1, 0, 23, 59, 59);
+    const groupOf = {};
+    members.forEach((m) => { groupOf[String(m.memberCode || "").trim()] = normText(m.vazhvathramCode); });
+    const bal = {};
+    const add = (g, branchText, amount) => {
+      const key = `${g}||${String(branchText || "").trim()}`;
+      bal[key] = (bal[key] || 0) + amount;
+    };
+    const coreHeads = ["regularSavings", "bulletSavings", "specialSavingsAmount", "specialSavingsMoreAmount", "livelihoodLoanSupport1", "serviceCost1", "livelihoodLoanSupport2", "serviceCost2", "housingLoan", "housingServiceCost"];
+    receipts.forEach((r) => {
+      if (normText(r.cash) !== "bank") return;
+      const g = groupOf[String(r.memberCode || "").trim()];
+      const d = ledgerDate(r.receiptDate);
+      if (!g || !d || d > monthEnd) return;
+      add(g, r.branch, ledgerNum(r.total) || coreHeads.reduce((s, f) => s + ledgerNum(r[f]), 0));
+    });
+    payments.forEach((p) => {
+      if (normText(p.voucherType) !== "bank") return;
+      const g = groupOf[String(p.memberCode || "").trim()];
+      const d = ledgerDate(p.voucherDate);
+      if (!g || !d || d > monthEnd) return;
+      add(g, p.bankBranch, -(ledgerNum(p.amount) || ledgerNum(p.total)));
+    });
+    const cc = {};
+    clusters.forEach((c) => { cc[normText(c.clusterName)] = c.clusterCode; });
+    const groups = {};
+    main.forEach((v) => { groups[normText(v.vazhvathramCode)] = v; });
+    const list = Object.keys(bal)
+      .map((key) => {
+        const [g, text] = key.split("||");
+        const v = groups[g] || {};
+        const cut = text.indexOf(" - ");
+        const bankName = cut >= 0 ? text.slice(0, cut) : text;
+        const branchName = cut >= 0 ? text.slice(cut + 3) : "";
+        const b = branches.find((x) => normText(x.bankName) === normText(bankName) && normText(x.branchName) === normText(branchName)) || {};
+        return {
+          id: key, cKey: String(cc[normText(v.clusterName)] || ""), cluster: String(v.clusterName || "").toUpperCase(),
+          code: v.vazhvathramCode || g, name: String(v.vazhvathramName || "").toUpperCase(),
+          bank: bankName.toUpperCase(), branchCode: b.branchCode || "", branchName: branchName.toUpperCase(),
+          closing: bal[key],
+        };
+      })
+      .sort((a, b) => a.cKey.localeCompare(b.cKey, undefined, { numeric: true })
+        || String(a.code).localeCompare(String(b.code), undefined, { numeric: true })
+        || String(a.branchCode).localeCompare(String(b.branchCode), undefined, { numeric: true }))
+      .map((x, i) => ({ ...x, no: i + 1 }));
+    return [{ id: "cr04a", month: String(mi + 1).padStart(2, "0"), list }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #777", padding: "1px 4px", fontSize: "16px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold", fontSize: "14px" };
+    const right = { ...cell, textAlign: "right" };
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", minHeight: "100vh", boxSizing: "border-box" }}>
+        <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <tbody>
+            <tr><td colSpan={8} style={{ ...head, fontSize: "20px" }}>CR 04A - Status of Vazhvathram Cash at Bank - Month : {r.month}</td></tr>
+            <tr>
+              <td style={head} rowSpan={2}>Sl.No.</td><td style={head} rowSpan={2}>Cluster</td>
+              <td style={head} rowSpan={2}>Vazhvathram Code</td><td style={head} rowSpan={2}>Vazhvathram Name</td>
+              <td style={head} rowSpan={2}>Bank</td><td style={head} rowSpan={2}>Branch Code</td>
+              <td style={head} rowSpan={2}>Branch Name</td><td style={head}>Closing</td>
+            </tr>
+            <tr><td style={head}>Balance</td></tr>
+            {r.list.map((x) => (
+              <tr key={x.id}>
+                <td style={right}>{x.no}</td>
+                <td style={cell}>{x.cluster}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{x.code}</td>
+                <td style={cell}>{x.name}</td>
+                <td style={cell}>{x.bank}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{x.branchCode}</td>
+                <td style={cell}>{x.branchName}</td>
+                <td style={right}>{x.closing}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
 MASTER_LAYOUTS["LOCK02 - Monthly Journal Passed Details"] = {
   ...MASTER_LAYOUTS["LOCK01 - Status of Data Lock"],
   build: (data) =>
@@ -22157,6 +22258,8 @@ rows = filterReportRecordsByContext(
                   ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 03 - Cash in Hand - vazhvathram", month: clusterMonth } })
                   : String(clusterDisplayedSelection).startsWith("CR 04 -")
                   ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 04 - Cash at Bank - vazhvathram", month: clusterMonth } })
+                  : String(clusterDisplayedSelection).startsWith("CR 04A")
+                  ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 04A - Cash at Bank, Branchwise - vazhvathram", month: clusterMonth } })
                   : openResultInNewTab({ page: "clusterReportFull", type: "all" })
                 
                 }
