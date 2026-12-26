@@ -9088,7 +9088,120 @@ MASTER_LAYOUTS["CR 06 - Receipts & Payments Consolidation - Month"] = {
     );
   },
 };
-// CR 06 - Account Head Comparison (line chart of the ticked rows)
+// CR 06 - Account Head Comparison (line chart of the ticked rows, with the chart menu)
+const cr06Download = (blob, name) => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+const cr06SvgText = () => {
+  const svg = document.getElementById("cr06-svg");
+  const vb = svg.viewBox.baseVal;
+  const clone = svg.cloneNode(true);
+  clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  clone.setAttribute("width", vb.width);
+  clone.setAttribute("height", vb.height);
+  clone.removeAttribute("style");
+  const bg = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+  bg.setAttribute("width", "100%");
+  bg.setAttribute("height", "100%");
+  bg.setAttribute("fill", "#f1f1f1");
+  clone.insertBefore(bg, clone.firstChild);
+  return { text: new XMLSerializer().serializeToString(clone), width: vb.width, height: vb.height };
+};
+const cr06Canvas = (type, done) => {
+  const { text, width, height } = cr06SvgText();
+  const img = new Image();
+  img.onload = () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = width * 2;
+    canvas.height = height * 2;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#f1f1f1";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    canvas.toBlob((blob) => done(blob, canvas.width, canvas.height), type, 0.95);
+  };
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`;
+};
+const cr06Pdf = (jpeg, w, h) => {
+  const enc = (s) => new TextEncoder().encode(s);
+  const parts = [];
+  const offsets = [];
+  let offset = 0;
+  const add = (data) => {
+    const bytes = typeof data === "string" ? enc(data) : data;
+    parts.push(bytes);
+    offset += bytes.length;
+  };
+  const obj = (n, body) => {
+    offsets[n] = offset;
+    add(`${n} 0 obj\n${body}\nendobj\n`);
+  };
+  const pw = 842;
+  const ph = Math.round((pw * h) / w);
+  const content = `q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`;
+  add("%PDF-1.4\n");
+  obj(1, "<< /Type /Catalog /Pages 2 0 R >>");
+  obj(2, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+  obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pw} ${ph}] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>`);
+  obj(4, `<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+  offsets[5] = offset;
+  add(`5 0 obj\n<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`);
+  add(jpeg);
+  add("\nendstream\nendobj\n");
+  const xref = offset;
+  let table = "xref\n0 6\n0000000000 65535 f \n";
+  for (let i = 1; i <= 5; i += 1) table += `${String(offsets[i]).padStart(10, "0")} 00000 n \n`;
+  add(`${table}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  return new Blob(parts, { type: "application/pdf" });
+};
+const cr06Action = (action, r) => {
+  const menu = document.getElementById("cr06-menu");
+  if (menu) menu.style.display = "none";
+  const base = "account-head-comparison";
+  const csvCell = (v) => `"${String(v).replace(/"/g, '""')}"`;
+  if (action === "full") {
+    const box = document.getElementById("cr06-chart");
+    if (box && box.requestFullscreen) box.requestFullscreen();
+  } else if (action === "print") {
+    const { text } = cr06SvgText();
+    const w = window.open("", "_blank");
+    if (w) {
+      w.document.write(`<html><head><title>Account Head Comparison</title></head><body style="margin:0">${text}</body></html>`);
+      w.document.close();
+      w.focus();
+      w.print();
+    }
+  } else if (action === "png") {
+    cr06Canvas("image/png", (blob) => cr06Download(blob, `${base}.png`));
+  } else if (action === "jpeg") {
+    cr06Canvas("image/jpeg", (blob) => cr06Download(blob, `${base}.jpg`));
+  } else if (action === "pdf") {
+    cr06Canvas("image/jpeg", async (blob, w, h) => {
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      cr06Download(cr06Pdf(bytes, w, h), `${base}.pdf`);
+    });
+  } else if (action === "svg") {
+    cr06Download(new Blob([cr06SvgText().text], { type: "image/svg+xml" }), `${base}.svg`);
+  } else if (action === "csv") {
+    const lines = [["Month", ...r.series.map((s) => s.name)].map(csvCell).join(",")];
+    r.months.forEach((m, i) => lines.push([m, ...r.series.map((s) => s.vals[i])].map(csvCell).join(",")));
+    cr06Download(new Blob([`\uFEFF${lines.join("\n")}`], { type: "text/csv;charset=utf-8" }), `${base}.csv`);
+  } else if (action === "xls") {
+    const esc = (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    const head = `<tr><th>Month</th>${r.series.map((s) => `<th>${esc(s.name)}</th>`).join("")}</tr>`;
+    const body = r.months.map((m, i) => `<tr><td>${esc(m)}</td>${r.series.map((s) => `<td>${s.vals[i]}</td>`).join("")}</tr>`).join("");
+    cr06Download(new Blob([`<html><head><meta charset="utf-8"></head><body><table border="1">${head}${body}</table></body></html>`], { type: "application/vnd.ms-excel" }), `${base}.xls`);
+  } else if (action === "table") {
+    const t = document.getElementById("cr06-data");
+    if (t) t.style.display = t.style.display === "none" ? "block" : "none";
+  }
+};
 MASTER_LAYOUTS["CR 06 - Account Head Comparison"] = {
   sources: CR_SOURCES,
   build: (src) => {
@@ -9127,7 +9240,8 @@ MASTER_LAYOUTS["CR 06 - Account Head Comparison"] = {
     const ticks = [];
     for (let v = botV; v <= topV + 0.0001; v += step) ticks.push(v);
     const fmt = (v) => (Math.abs(v) >= 1000 ? `${v / 1000}k` : String(v));
-        const hideTip = () => {
+    const spaced = (v) => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+    const hideTip = () => {
       const t = document.getElementById("cr06-tip");
       if (t) t.style.display = "none";
     };
@@ -9145,7 +9259,7 @@ MASTER_LAYOUTS["CR 06 - Account Head Comparison"] = {
       const label = document.createElement("span");
       label.textContent = `${name}: `;
       const amount = document.createElement("b");
-      amount.textContent = String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+      amount.textContent = spaced(value);
       b.appendChild(dot);
       b.appendChild(label);
       b.appendChild(amount);
@@ -9156,14 +9270,46 @@ MASTER_LAYOUTS["CR 06 - Account Head Comparison"] = {
       t.style.left = `${e.clientX - t.offsetWidth / 2}px`;
       t.style.top = `${e.clientY - t.offsetHeight - 22}px`;
     };
+    const toggleMenu = () => {
+      const m = document.getElementById("cr06-menu");
+      if (m) m.style.display = m.style.display === "none" ? "block" : "none";
+    };
+    const item = (action, text) => (
+      <div key={action} onClick={() => cr06Action(action, r)}
+        style={{ padding: "7px 14px", fontSize: "13px", cursor: "pointer", color: "#333" }}
+        onMouseEnter={(e) => { e.currentTarget.style.background = "#e6e6e6"; }}
+        onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}>{text}</div>
+    );
+    const line = (key) => <div key={key} style={{ borderTop: "1px solid #ddd", margin: "6px 0" }} />;
+    const cell = { border: "1px solid #999", padding: "3px 8px", fontSize: "14px" };
     return (
-      <div style={{ fontFamily: "Arial, sans-serif", background: "#f1f1f1", minHeight: "100vh", padding: "16px", boxSizing: "border-box" }}>
+      <div id="cr06-chart" style={{ fontFamily: "Arial, sans-serif", background: "#f1f1f1", minHeight: "100vh", padding: "16px", boxSizing: "border-box", position: "relative" }}>
         <div style={{ fontSize: "24px", margin: "10px 20px 0" }}>
           <b>Receipts &amp; Payments - Account Head Comparison</b>
           <span style={{ marginLeft: "24px" }}>Cluster: {r.cluster}</span>
         </div>
+        <div style={{ position: "absolute", right: "40px", top: "110px", zIndex: 5 }}>
+          <div onClick={toggleMenu} style={{ background: "#fff", borderRadius: "3px", padding: "6px 8px", cursor: "pointer", display: "inline-block", float: "right" }}>
+            <div style={{ width: "18px", height: "3px", background: "#444", margin: "3px 0" }} />
+            <div style={{ width: "18px", height: "3px", background: "#444", margin: "3px 0" }} />
+            <div style={{ width: "18px", height: "3px", background: "#444", margin: "3px 0" }} />
+          </div>
+          <div id="cr06-menu" style={{ display: "none", clear: "both", background: "#fff", boxShadow: "0 2px 8px rgba(0,0,0,0.3)", padding: "6px 0", minWidth: "200px" }}>
+            {item("full", "View in full screen")}
+            {item("print", "Print chart")}
+            {line("l1")}
+            {item("png", "Download PNG image")}
+            {item("jpeg", "Download JPEG image")}
+            {item("pdf", "Download PDF document")}
+            {item("svg", "Download SVG vector image")}
+            {line("l2")}
+            {item("csv", "Download CSV")}
+            {item("xls", "Download XLS")}
+            {item("table", "View data table")}
+          </div>
+        </div>
         <div id="cr06-tip" style={{ display: "none", position: "fixed", pointerEvents: "none", background: "#f7f7f7", borderRadius: "4px", padding: "8px 10px", boxShadow: "1px 1px 4px rgba(0,0,0,0.3)", fontSize: "15px", zIndex: 10, whiteSpace: "nowrap" }} />
-        <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", maxWidth: "1500px" }}>
+        <svg id="cr06-svg" viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", maxWidth: "1500px" }}>
           <text x={left + plotW / 2} y="40" textAnchor="middle" fontSize="22" fill="#333">Vazhvathram Accounts - Selected Head Comparison</text>
           <text x={left + plotW / 2} y="68" textAnchor="middle" fontSize="16" fill="#666">Cluster: {r.cluster} (R = Receipt, P = Payment)</text>
           {ticks.map((t) => (
@@ -9193,6 +9339,16 @@ MASTER_LAYOUTS["CR 06 - Account Head Comparison"] = {
             );
           })}
         </svg>
+        <div id="cr06-data" style={{ display: "none", margin: "10px 20px", overflow: "auto" }}>
+          <table style={{ borderCollapse: "collapse", background: "#fff" }}>
+            <tbody>
+              <tr><td style={{ ...cell, fontWeight: "bold" }}>Month</td>{r.series.map((s) => <td key={s.key} style={{ ...cell, fontWeight: "bold" }}>{s.name}</td>)}</tr>
+              {r.months.map((m, i) => (
+                <tr key={m}><td style={cell}>{m}</td>{r.series.map((s) => <td key={s.key} style={{ ...cell, textAlign: "right" }}>{spaced(s.vals[i])}</td>)}</tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     );
   },
