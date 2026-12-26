@@ -9756,6 +9756,106 @@ MASTER_LAYOUTS["CR 08 - Comparison"] = {
   },
 };
 
+// CR 08A - Journal Transactions consolidation at cluster level (Vazhvathram wise, one month)
+MASTER_LAYOUTS["CR 08A - Journal Transactions - vazhvathram"] = {
+  sources: { ...CR_SOURCES, journals: "/member-journals" },
+  build: (src) => {
+    const { main, clusters, members, journals } = src;
+    const { params, mi, year, from, to } = crMonth();
+    const wantedCluster = normText(params.get("cluster") || "");
+    const groups = main
+      .filter((v) => !wantedCluster || normText(v.clusterName) === wantedCluster)
+      .sort((a, b) => String(a.vazhvathramCode).localeCompare(String(b.vazhvathramCode), undefined, { numeric: true }));
+    const codes = groups.map((v) => normText(v.vazhvathramCode));
+    const idx = {};
+    codes.forEach((c, i) => { idx[c] = i; });
+    const heads = { C: {}, D: {} };
+    const add = (kind, g, code, label, amount) => {
+      if (!(g in idx) || !amount) return;
+      if (!heads[kind][label]) heads[kind][label] = { label, code, vals: codes.map(() => 0) };
+      heads[kind][label].vals[idx[g]] += amount;
+    };
+    const groupOfMember = {};
+    members.forEach((m) => { groupOfMember[normText(m.memberCode)] = normText(m.vazhvathramCode); });
+    const splitCodeName = (text) => {
+      const t = String(text || "").trim();
+      const m = t.match(/^(.*?)[\s-]*-\s*(\d{3,5})\s*$/);
+      return m ? { name: m[1].trim(), code: m[2] } : { name: t, code: "" };
+    };
+    journals.forEach((j) => {
+      const d = ledgerDate(j.date);
+      if (!d || d < from || d > to) return;
+      const w = normText(j.member);
+      const g = groupOfMember[w] || groupOfMember[w.split(/[\s-]+/)[0]];
+      if (!g) return;
+      for (let i = 1; i <= 6; i += 1) {
+        const l = splitCodeName(j[`subLed${i}`]);
+        const amount = ledgerNum(j[`amt${i}`]);
+        if (!amount || !l.code) continue;
+        const credit = /cr/i.test(String(j[`type${i}`] || ""));
+        const label = `${l.code}-${l.name}`;
+        // credit side: 1xxx heads (Cr +, Dr -); debit side: 4xxx heads (Dr +, Cr -)
+        if (/^1/.test(l.code)) add("C", g, l.code, label, credit ? amount : -amount);
+        if (/^4/.test(l.code)) add("D", g, l.code, label, credit ? -amount : amount);
+      }
+    });
+    const sortHeads = (h) => Object.values(h).sort((a, b) =>
+      String(a.code).localeCompare(String(b.code)) || a.label.localeCompare(b.label));
+    const credit = sortHeads(heads.C);
+    const debit = sortHeads(heads.D);
+    const sum = (list) => codes.map((c, i) => list.reduce((s, h) => s + h.vals[i], 0));
+    const crTotal = sum(credit);
+    const drTotal = sum(debit);
+    const cl = clusters.find((c) => normText(c.clusterName) === wantedCluster) || {};
+    return [{
+      id: "cr08a", monthYear: `${mi + 1}/${year}`,
+      cluster: `${cl.clusterCode || ""} - ${cl.clusterName || params.get("cluster") || ""}`,
+      short: groups.map((v) => String(v.vazhvathramCode).slice(-2)),
+      credit, debit,
+      excessExp: codes.map((c, i) => Math.max(0, drTotal[i] - crTotal[i])),
+      excessInc: codes.map((c, i) => Math.max(0, crTotal[i] - drTotal[i])),
+      crTotal, drTotal,
+    }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #000", padding: "1px 3px", fontSize: "14px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    const total = (arr) => arr.reduce((a, b) => a + b, 0);
+    const line = (key, label, vals, opts = {}) => (
+      <tr key={key} style={opts.bold ? { fontWeight: "bold" } : undefined}>
+        <td style={cell}>{label}</td>
+        {vals.map((v, i) => <td key={i} style={{ ...cell, textAlign: "right" }}>{opts.blank && !v ? "" : v}</td>)}
+        <td style={{ ...cell, textAlign: "right", fontWeight: "bold" }}>{total(vals)}</td>
+      </tr>
+    );
+    const addArr = (a, b) => a.map((v, i) => v + b[i]);
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", minHeight: "100vh", boxSizing: "border-box", overflow: "auto" }}>
+        <table style={{ borderCollapse: "collapse", margin: "0 auto" }}>
+          <tbody>
+            <tr><td colSpan={r.short.length + 2} style={{ ...head, fontSize: "16px" }}>CR 08A - Consolidation of Vazhvathramwise Accounts at Cluster Level - Journal Transactions : Month/Year {r.monthYear}</td></tr>
+            <tr><td colSpan={r.short.length + 2} style={{ ...head, fontSize: "16px" }}>Cluster : {r.cluster}</td></tr>
+            <tr>
+              <td style={head} rowSpan={2}>Credit</td>
+              <td style={head} colSpan={r.short.length}>Vazhvathram Code</td>
+              <td style={head} rowSpan={2}>Total</td>
+            </tr>
+            <tr>{r.short.map((c, i) => <td key={i} style={head}>{c}</td>)}</tr>
+            {r.credit.map((h) => line(`c${h.label}`, h.label, h.vals))}
+            {line("ee", "Excess of Exp. over Inc.", r.excessExp, { blank: true })}
+            {line("ct", "Total", addArr(r.crTotal, r.excessExp), { bold: true })}
+            {r.debit.map((h) => line(`d${h.label}`, h.label, h.vals))}
+            {line("ei", "Excess of Inc. over Exp.", r.excessInc, { blank: true })}
+            {line("dt", "Total", addArr(r.drTotal, r.excessInc), { bold: true })}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
 MASTER_LAYOUTS["LOCK02 - Monthly Journal Passed Details"] = {
   ...MASTER_LAYOUTS["LOCK01 - Status of Data Lock"],
   build: (data) =>
@@ -23138,8 +23238,9 @@ rows = filterReportRecordsByContext(
                   ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 07 - Income & Expenditure Consolidation - vazhvathram", month: clusterMonth } })
                   : String(clusterDisplayedSelection).startsWith("CR 08 -")
                   ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 08 - Income & Expenditure Consolidation - Month", month: clusterMonth } })
+                  : String(clusterDisplayedSelection).startsWith("CR 08A -")
+                  ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 08A - Journal Transactions - vazhvathram", month: clusterMonth } })
                   : openResultInNewTab({ page: "clusterReportFull", type: "all" })
-                
                 }
               >
                Execute
