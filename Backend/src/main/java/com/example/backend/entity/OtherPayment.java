@@ -8,7 +8,9 @@ public class OtherPayment {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-
+    
+    private String clusterName;
+    private String vazhvathramName;
     private String voucherNo, voucherDate, voucherType, accountType, bankBranch;
     private String accountNo, chequeNo, shg, sahayaCovid, roc, kdfsCovid;
     private String mfKdfs, rocKdfs, upnrmKdfs, hope, bankLoanPrincipalDate;
@@ -24,6 +26,10 @@ public class OtherPayment {
 
     public Long getId() { return id; }
 
+    public String getClusterName() { return clusterName; }
+    public void setClusterName(String v) { clusterName = v; }
+    public String getVazhvathramName() { return vazhvathramName; }
+    public void setVazhvathramName(String v) { vazhvathramName = v; }
     public String getVoucherNo() { return voucherNo; }
     public void setVoucherNo(String v) { voucherNo = v; }
     public String getVoucherDate() { return voucherDate; }
