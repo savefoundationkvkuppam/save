@@ -67,6 +67,8 @@ public class OtherPaymentController {
             existing.setSubLed7(updated.getSubLed7()); existing.setAmt7(updated.getAmt7());
             existing.setSubLed8(updated.getSubLed8()); existing.setAmt8(updated.getAmt8());
             existing.setNarration(updated.getNarration());
+            existing.setClusterName(updated.getClusterName());
+            existing.setVazhvathramName(updated.getVazhvathramName());
             existing.setTotal(updated.getTotal());
             return ResponseEntity.ok(repository.save(existing));
         }).orElse(ResponseEntity.notFound().build());
