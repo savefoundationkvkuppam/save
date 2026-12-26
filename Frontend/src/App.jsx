@@ -8645,6 +8645,18 @@ const crMonth = () => {
     to: new Date(year, mi + 1, 0, 23, 59, 59),
   };
 };
+
+const crAcct = () => {
+  const a = new URLSearchParams(window.location.search).get("acct") || "";
+  return a === "sb" ? "sb a/c" : a === "loan" ? "loan a/c" : "";
+};
+const crAcctTitle = () => (crAcct() === "sb a/c" ? " - SB A/C" : crAcct() === "loan a/c" ? " - LOAN A/C" : "");
+const crTitle = (title) => {
+  const c = new URLSearchParams(window.location.search).get("code");
+  return c ? title.replace(/^CR \w+/, c) : title;
+  const crFiltered = (src) => { const a = crAcct(); const all = crTransactions(src); return a ? all.filter((t) => t.acct === a) : all; };
+};
+
 // every receipt and payment of every Vazhvathram as one flat list
 // { g: group code, date, kind: "R" or "P", mode: "cash" or "bank", code, label, amount, branch }
 const crTransactions = ({ members, main, receipts, payments, otherReceipts, otherPayments }) => {
@@ -8653,14 +8665,16 @@ const crTransactions = ({ members, main, receipts, payments, otherReceipts, othe
   const groupOfName = {};
   main.forEach((v) => { groupOfName[`${normText(v.clusterName)}|${normText(v.vazhvathramName)}`] = normText(v.vazhvathramCode); });
   const tx = [];
+    let acct = "";
   const named = (code, name) => (code ? `${code}-${name}` : name);
   const codeOf = (text) => (String(text || "").match(/\d{4}/) || [""])[0];
   const fromText = (text) => String(cashCodeFirst(text)).replace(/^(\d{4})\s*-\s*/, "$1-");
   const push = (g, date, kind, mode, code, label, amount, branch) => {
-    if (g && date && amount) tx.push({ g, date, kind, mode, code, label, amount, branch: String(branch || "").trim() });
+        if (g && date && amount) tx.push({ g, date, kind, mode, code, label, amount, branch: String(branch || "").trim(), acct: normText(acct) });
   };
   receipts.forEach((r) => {
     const g = groupOfMember[String(r.memberCode || "").trim()];
+    acct = r.accountType;
     const d = ledgerDate(r.receiptDate);
     const mode = normText(r.cash) === "bank" ? "bank" : "cash";
     const add = (code, name, amt) => push(g, d, "R", mode, code, named(code, name), ledgerNum(amt), r.branch);
@@ -8677,6 +8691,7 @@ const crTransactions = ({ members, main, receipts, payments, otherReceipts, othe
   });
   payments.forEach((p) => {
     const g = groupOfMember[String(p.memberCode || "").trim()];
+    acct = p.accountType;
     const d = ledgerDate(p.voucherDate);
     const mode = normText(p.voucherType) === "bank" ? "bank" : "cash";
     const before = tx.length;
@@ -8696,6 +8711,7 @@ const crTransactions = ({ members, main, receipts, payments, otherReceipts, othe
   });
   otherReceipts.forEach((r) => {
     const g = groupOfName[`${normText(r.clusterName)}|${normText(r.vazhvathramName)}`];
+    acct = r.accountType;
     const d = ledgerDate(r.receiptDate);
     const mode = normText(r.receiptType) === "bank" ? "bank" : "cash";
     const lines = [{ text: r.subLedger, amount: ledgerNum(r.amount) }];
@@ -8706,6 +8722,7 @@ const crTransactions = ({ members, main, receipts, payments, otherReceipts, othe
   });
   otherPayments.forEach((p) => {
     const g = groupOfName[`${normText(p.clusterName)}|${normText(p.vazhvathramName)}`];
+    acct = p.accountType;
     const d = ledgerDate(p.voucherDate);
     const mode = normText(p.voucherType) === "bank" ? "bank" : "cash";
     const before = tx.length;
@@ -8731,7 +8748,7 @@ const crBucketLayout = (title, mode) => ({
   build: (src) => {
     const { main, clusters } = src;
     const { to, mi } = crMonth();
-    const bal = crBalances(crTransactions(src), mode, to);
+    const bal = crBalances(crFiltered(src), mode, to);
     const cc = {};
     clusters.forEach((c) => { cc[normText(c.clusterName)] = c.clusterCode; });
     const list = [...main]
@@ -8760,7 +8777,7 @@ const crBucketLayout = (title, mode) => ({
       <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", minHeight: "100vh", boxSizing: "border-box" }}>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <tbody>
-            <tr><td colSpan={9} style={{ ...head, fontSize: "20px" }}>{title} - Month : {r.month}</td></tr>
+            <tr><td colSpan={9} style={{ ...head, fontSize: "20px" }}>{crTitle(title)}{crAcctTitle()} - Month : {r.month}</td></tr>
             <tr>
               <td style={head}>Sl.No.</td><td style={head}>Clu. Code</td><td style={head}>Cluster Name</td>
               <td style={head}>Vazhvathram Code</td><td style={head}>Vazhvathram Name</td>
@@ -8795,7 +8812,7 @@ MASTER_LAYOUTS["CR 04A - Cash at Bank, Branchwise - vazhvathram"] = {
     const { main, clusters, branches } = src;
     const { to, mi } = crMonth();
     const bal = {};
-    crTransactions(src).forEach((t) => {
+      crFiltered(src).forEach((t) => {
       if (t.mode !== "bank" || t.date > to) return;
       const key = `${t.g}||${t.branch}`;
       bal[key] = (bal[key] || 0) + (t.kind === "R" ? t.amount : -t.amount);
@@ -8835,7 +8852,7 @@ MASTER_LAYOUTS["CR 04A - Cash at Bank, Branchwise - vazhvathram"] = {
       <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", minHeight: "100vh", boxSizing: "border-box" }}>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <tbody>
-            <tr><td colSpan={8} style={{ ...head, fontSize: "20px" }}>CR 04A - Status of Vazhvathram Cash at Bank - Month : {r.month}</td></tr>
+            <tr><td colSpan={8} style={{ ...head, fontSize: "20px" }}>{crTitle("CR 04A - Status of Vazhvathram Cash at Bank")}{crAcctTitle()} - Month : {r.month}</td></tr>
             <tr>
               <td style={head} rowSpan={2}>Sl.No.</td><td style={head} rowSpan={2}>Cluster</td>
               <td style={head} rowSpan={2}>Vazhvathram Code</td><td style={head} rowSpan={2}>Vazhvathram Name</td>
@@ -22317,6 +22334,14 @@ rows = filterReportRecordsByContext(
                   ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 04A - Cash at Bank, Branchwise - vazhvathram", month: clusterMonth } })
                   : String(clusterDisplayedSelection).startsWith("CR 05 -")
                   ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 05 - Receipts & Payments Consolidation - vazhvathram", month: clusterMonth } })
+                  : String(clusterDisplayedSelection).startsWith("CR 04SBAC")
+                  ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 04 - Cash at Bank - vazhvathram", month: clusterMonth, acct: "sb", code: "CR 04SBAC" } })
+                  : String(clusterDisplayedSelection).startsWith("CR 04LNAC")
+                  ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 04 - Cash at Bank - vazhvathram", month: clusterMonth, acct: "loan", code: "CR 04LNAC" } })
+                  : String(clusterDisplayedSelection).startsWith("CR 04ASB")
+                  ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 04A - Cash at Bank, Branchwise - vazhvathram", month: clusterMonth, acct: "sb", code: "CR 04ASB" } })
+                  : String(clusterDisplayedSelection).startsWith("CR 04ALN")
+                  ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 04A - Cash at Bank, Branchwise - vazhvathram", month: clusterMonth, acct: "loan", code: "CR 04ALN" } })
                   : openResultInNewTab({ page: "clusterReportFull", type: "all" })
                 
                 }
