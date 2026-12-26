@@ -9041,6 +9041,13 @@ MASTER_LAYOUTS["CR 06 - Receipts & Payments Consolidation - Month"] = {
             if (w) w.document.write('<div style="font-family:Arial,sans-serif;color:red;font-size:28px;padding:16px">No account heads selected. Please go back and tick at least one row.</div>');
             return;
           }
+          if (text === "Compare Account Heads") {
+            const u = new URL(window.location.href);
+            u.searchParams.set("report", "CR 06 - Account Head Comparison");
+            u.searchParams.set("heads", JSON.stringify(picked));
+            window.open(u.toString(), "_blank");
+            return;
+          }
           alert(`${text} will be added.`);
         }}
         style={{ background: color, color: "#fff", border: "none", padding: "9px 18px", margin: "0 8px", fontSize: "16px", cursor: "pointer" }}>{text}</button>
@@ -9077,6 +9084,84 @@ MASTER_LAYOUTS["CR 06 - Receipts & Payments Consolidation - Month"] = {
           {button("Compare Groups", "#f57c00")}
           {button("Compare Groups - Cumulative", "#e64a19")}
         </div>
+      </div>
+    );
+  },
+};
+// CR 06 - Account Head Comparison (line chart of the ticked rows)
+MASTER_LAYOUTS["CR 06 - Account Head Comparison"] = {
+  sources: CR_SOURCES,
+  build: (src) => {
+    const base = MASTER_LAYOUTS["CR 06 - Receipts & Payments Consolidation - Month"].build(src)[0];
+    let picked = [];
+    try { picked = JSON.parse(new URLSearchParams(window.location.search).get("heads") || "[]"); } catch (e) { picked = []; }
+    const all = [
+      { key: "oc", name: "R - Cash in Hand", vals: base.openCash },
+      { key: "ob", name: "R - Cash at Bank", vals: base.openBank },
+      ...base.rec.map((h) => ({ key: `r${h.label}`, name: `R - ${h.label}`, vals: h.vals })),
+      ...base.pay.map((h) => ({ key: `p${h.label}`, name: `P - ${h.label}`, vals: h.vals })),
+      { key: "cc", name: "P - Cash in Hand", vals: base.closeCash },
+      { key: "cb", name: "P - Cash at Bank", vals: base.closeBank },
+    ];
+    return [{ id: "cr06c", cluster: base.cluster, months: base.months, series: all.filter((s) => picked.includes(s.key)) }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    if (!r.series.length) {
+      return <div style={{ fontFamily: "Arial, sans-serif", color: "red", fontSize: "28px", padding: "16px" }}>No account heads selected. Please go back and tick at least one row.</div>;
+    }
+    const colors = ["#7cb5ec", "#434348", "#90ed7d", "#f7a35c", "#8085e9", "#f15c80", "#e4d354", "#2b908f", "#f45b5b", "#91e8e1", "#6699cc", "#cc9966"];
+    const W = 1300, H = 560, left = 80, right = 400, top = 110, bottom = 80;
+    const plotW = W - left - right, plotH = H - top - bottom;
+    const values = r.series.flatMap((s) => s.vals);
+    const lo = Math.min(0, ...values), hi = Math.max(1, ...values);
+    const rough = (hi - lo) / 6;
+    const mag = Math.pow(10, Math.floor(Math.log10(rough)));
+    const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= rough);
+    const topV = Math.ceil(hi / step) * step;
+    const botV = Math.floor(lo / step) * step;
+    const y = (v) => top + plotH - ((v - botV) / (topV - botV)) * plotH;
+    const n = r.months.length;
+    const x = (i) => left + ((i + 0.5) * plotW) / n;
+    const ticks = [];
+    for (let v = botV; v <= topV + 0.0001; v += step) ticks.push(v);
+    const fmt = (v) => (Math.abs(v) >= 1000 ? `${v / 1000}k` : String(v));
+    return (
+      <div style={{ fontFamily: "Arial, sans-serif", background: "#f1f1f1", minHeight: "100vh", padding: "16px", boxSizing: "border-box" }}>
+        <div style={{ fontSize: "24px", margin: "10px 20px 0" }}>
+          <b>Receipts &amp; Payments - Account Head Comparison</b>
+          <span style={{ marginLeft: "24px" }}>Cluster: {r.cluster}</span>
+        </div>
+        <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", maxWidth: "1500px" }}>
+          <text x={left + plotW / 2} y="40" textAnchor="middle" fontSize="22" fill="#333">Vazhvathram Accounts - Selected Head Comparison</text>
+          <text x={left + plotW / 2} y="68" textAnchor="middle" fontSize="16" fill="#666">Cluster: {r.cluster} (R = Receipt, P = Payment)</text>
+          {ticks.map((t) => (
+            <g key={t}>
+              <line x1={left} x2={left + plotW} y1={y(t)} y2={y(t)} stroke="#d8d8d8" />
+              <text x={left - 8} y={y(t) + 4} textAnchor="end" fontSize="13" fill="#555">{fmt(t)}</text>
+            </g>
+          ))}
+          <text x="22" y={top + plotH / 2} fontSize="16" fill="#555" textAnchor="middle" transform={`rotate(-90 22 ${top + plotH / 2})`}>Amount (Rs.)</text>
+          {r.months.map((m, i) => <text key={m} x={x(i)} y={top + plotH + 22} textAnchor="middle" fontSize="13" fill="#555">{m}</text>)}
+          <text x={left + plotW / 2} y={H - 18} textAnchor="middle" fontSize="18" fill="#555">Month</text>
+          {r.series.map((s, k) => {
+            const color = colors[k % colors.length];
+            return (
+              <g key={s.key}>
+                {n > 1 && <polyline fill="none" stroke={color} strokeWidth="2" points={s.vals.map((v, i) => `${x(i)},${y(v)}`).join(" ")} />}
+                {s.vals.map((v, i) => (
+                  <circle key={i} cx={x(i)} cy={y(v)} r="5" fill={color}>
+                    <title>{`${r.months[i]}: ${s.name}: ${v.toLocaleString("en-IN")}`}</title>
+                  </circle>
+                ))}
+                <line x1={left + plotW + 20} x2={left + plotW + 44} y1={top + 8 + k * 18} y2={top + 8 + k * 18} stroke={color} strokeWidth="2" />
+                <circle cx={left + plotW + 32} cy={top + 8 + k * 18} r="4" fill={color} />
+                <text x={left + plotW + 52} y={top + 12 + k * 18} fontSize="13" fill="#333">{s.name}</text>
+              </g>
+            );
+          })}
+        </svg>
       </div>
     );
   },
