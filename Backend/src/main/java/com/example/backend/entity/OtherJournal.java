@@ -9,6 +9,8 @@ public class OtherJournal {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    private String clusterName;
+    private String vazhvathramName;
     private String journalNumber;
     private String journalDate;
     private String generalLedger;
@@ -29,6 +31,10 @@ public class OtherJournal {
     public OtherJournal() {}
 
     public Long getId() { return id; }
+    public String getClusterName() { return clusterName; }
+    public void setClusterName(String v) { clusterName = v; }
+    public String getVazhvathramName() { return vazhvathramName; }
+    public void setVazhvathramName(String v) { vazhvathramName = v; }
     public String getJournalNumber() { return journalNumber; }
     public void setJournalNumber(String v) { journalNumber = v; }
     public String getJournalDate() { return journalDate; }
