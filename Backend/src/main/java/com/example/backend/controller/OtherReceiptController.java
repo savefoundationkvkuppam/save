@@ -56,6 +56,8 @@ public class OtherReceiptController {
                     existing.setInterestRate(updated.getInterestRate());
                     existing.setSubLedgerLines(updated.getSubLedgerLines());
                     existing.setNarration(updated.getNarration());
+                    existing.setClusterName(updated.getClusterName());
+                    existing.setVazhvathramName(updated.getVazhvathramName());
                     existing.setTotal(updated.getTotal());
                     return ResponseEntity.ok(repository.save(existing));
                 })
