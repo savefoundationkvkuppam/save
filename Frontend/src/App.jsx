@@ -9027,14 +9027,22 @@ MASTER_LAYOUTS["CR 06 - Receipts & Payments Consolidation - Month"] = {
     const sum = (vals) => vals.reduce((a, b) => a + b, 0);
     const line = (key, label, vals, total, opts = {}) => (
       <tr key={key} style={opts.bold ? { fontWeight: "bold" } : undefined}>
-        <td style={{ ...cell, textAlign: "center" }}>{opts.box ? <input type="checkbox" /> : ""}</td>
+        <td style={{ ...cell, textAlign: "center" }}>{opts.box ? <input type="checkbox" className="cr06-sel" data-sel={key} /> : ""}</td>
         <td style={cell}>{label}</td>
         {vals.map((v, i) => <td key={i} style={{ ...cell, textAlign: "right" }}>{opts.zero || v ? v : ""}</td>)}
         <td style={{ ...cell, textAlign: "right" }}>{opts.zero || total ? total : ""}</td>
       </tr>
     );
     const button = (text, color) => (
-      <button type="button" onClick={() => alert(`${text} will be added.`)}
+      <button type="button" onClick={() => {
+          const picked = Array.from(document.querySelectorAll(".cr06-sel")).filter((box) => box.checked).map((box) => box.getAttribute("data-sel"));
+          if (!picked.length) {
+            const w = window.open("", "_blank");
+            if (w) w.document.write('<div style="font-family:Arial,sans-serif;color:red;font-size:28px;padding:16px">No account heads selected. Please go back and tick at least one row.</div>');
+            return;
+          }
+          alert(`${text} will be added.`);
+        }}
         style={{ background: color, color: "#fff", border: "none", padding: "9px 18px", margin: "0 8px", fontSize: "16px", cursor: "pointer" }}>{text}</button>
     );
     return (
