@@ -9055,6 +9055,13 @@ MASTER_LAYOUTS["CR 06 - Receipts & Payments Consolidation - Month"] = {
             window.open(u.toString(), "_blank");
             return;
           }
+          if (text === "Compare Groups - Cumulative") {
+            const u = new URL(window.location.href);
+            u.searchParams.set("report", "CR 06 - Group Comparison - Cumulative");
+            u.searchParams.set("heads", JSON.stringify(picked));
+            window.open(u.toString(), "_blank");
+            return;
+          }
           alert(`${text} will be added.`);
         }}
         style={{ background: color, color: "#fff", border: "none", padding: "9px 18px", margin: "0 8px", fontSize: "16px", cursor: "pointer" }}>{text}</button>
@@ -9417,6 +9424,29 @@ MASTER_LAYOUTS["CR 06 - Group Comparison"] = {
   render: (rows) => (rows[0] ? cr06ChartPage(rows[0], {
     heading: "Receipts & Payments - Group Comparison",
     chartTitle: `Vazhvathram - Group Comparison (${rows[0].headLabel})`,
+    note: "",
+  }) : null),
+};
+// CR 06 - Group Comparison - Cumulative (running total from April)
+MASTER_LAYOUTS["CR 06 - Group Comparison - Cumulative"] = {
+  sources: CR_SOURCES,
+  build: (src) => {
+    const rows = MASTER_LAYOUTS["CR 06 - Group Comparison"].build(src);
+    const balanceHeads = ["R - Cash in Hand", "R - Cash at Bank", "P - Cash in Hand", "P - Cash at Bank"];
+    return rows.map((r) => {
+      if (balanceHeads.includes(r.headLabel)) return r;
+      return {
+        ...r,
+        series: r.series.map((s) => {
+          let running = 0;
+          return { ...s, vals: s.vals.map((v) => { running += v; return running; }) };
+        }),
+      };
+    });
+  },
+  render: (rows) => (rows[0] ? cr06ChartPage(rows[0], {
+    heading: "Receipts & Payments - Group Comparison - Cumulative",
+    chartTitle: `Vazhvathram - Group Comparison - Cumulative (${rows[0].headLabel})`,
     note: "",
   }) : null),
 };
