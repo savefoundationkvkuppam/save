@@ -8966,6 +8966,114 @@ MASTER_LAYOUTS["CR 05 - Receipts & Payments Consolidation - vazhvathram"] = {
   },
 };
 
+// CR 06 - Receipts & Payments consolidation at cluster level, month wise
+MASTER_LAYOUTS["CR 06 - Receipts & Payments Consolidation - Month"] = {
+  sources: CR_SOURCES,
+  build: (src) => {
+    const { main, clusters } = src;
+    const { params, mi } = crMonth();
+    const order = ["April", "May", "June", "July", "August", "September", "October", "November", "December", "January", "February", "March"];
+    const startYear = Number(CURRENT_FINANCIAL_YEAR.apiStartDate.slice(0, 4));
+    const upTo = Math.max(0, order.indexOf(CR_MONTHS[mi]));
+    const months = order.slice(0, upTo + 1).map((name) => {
+      const m = CR_MONTHS.indexOf(name);
+      const y = m <= 2 ? startYear + 1 : startYear;
+      return { name, from: new Date(y, m, 1, 0, 0, 0), to: new Date(y, m + 1, 0, 23, 59, 59) };
+    });
+    const wantedCluster = normText(params.get("cluster") || "");
+    const codes = new Set(main.filter((v) => !wantedCluster || normText(v.clusterName) === wantedCluster).map((v) => normText(v.vazhvathramCode)));
+    const tx = crTransactions(src).filter((t) => codes.has(t.g));
+    const balance = (mode, date) => tx.filter((t) => t.mode === mode && t.date <= date).reduce((s, t) => s + (t.kind === "R" ? t.amount : -t.amount), 0);
+    const heads = { R: {}, P: {} };
+    const groupCount = months.map(() => new Set());
+    tx.forEach((t) => {
+      const i = months.findIndex((m) => t.date >= m.from && t.date <= m.to);
+      if (i < 0) return;
+      groupCount[i].add(t.g);
+      const label = String(t.label).replace(/^\d{4}-/, "");
+      const h = heads[t.kind];
+      if (!h[label]) h[label] = { label, code: t.code, vals: months.map(() => 0) };
+      h[label].vals[i] += t.amount;
+    });
+    const sortHeads = (h) => Object.values(h).sort((a, b) =>
+      String(a.code || "9999").localeCompare(String(b.code || "9999")) || a.label.localeCompare(b.label));
+    const rec = sortHeads(heads.R);
+    const pay = sortHeads(heads.P);
+    const openCash = months.map((m) => balance("cash", new Date(m.from.getTime() - 1000)));
+    const openBank = months.map((m) => balance("bank", new Date(m.from.getTime() - 1000)));
+    const closeCash = months.map((m) => balance("cash", m.to));
+    const closeBank = months.map((m) => balance("bank", m.to));
+    const colSum = (list) => months.map((m, i) => list.reduce((s, h) => s + h.vals[i], 0));
+    const add = (a, b) => a.map((v, i) => v + b[i]);
+    const cl = clusters.find((c) => normText(c.clusterName) === wantedCluster) || {};
+    const fy = (d) => String(d).replace(/-/g, "/");
+    return [{
+      id: "cr06",
+      cluster: `${cl.clusterCode || ""} - ${cl.clusterName || params.get("cluster") || ""}`,
+      fy: `${fy(CURRENT_FINANCIAL_YEAR.startDate)} To ${fy(CURRENT_FINANCIAL_YEAR.endDate)}`,
+      months: months.map((m) => m.name.slice(0, 3)),
+      groups: groupCount.map((s) => s.size),
+      openCash, openBank, closeCash, closeBank, rec, pay,
+      recTotal: add(add(openCash, openBank), colSum(rec)),
+      payTotal: add(add(closeCash, closeBank), colSum(pay)),
+    }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #000", padding: "1px 4px", fontSize: "15px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    const last = r.months.length - 1;
+    const sum = (vals) => vals.reduce((a, b) => a + b, 0);
+    const line = (key, label, vals, total, opts = {}) => (
+      <tr key={key} style={opts.bold ? { fontWeight: "bold" } : undefined}>
+        <td style={{ ...cell, textAlign: "center" }}>{opts.box ? <input type="checkbox" /> : ""}</td>
+        <td style={cell}>{label}</td>
+        {vals.map((v, i) => <td key={i} style={{ ...cell, textAlign: "right" }}>{opts.zero || v ? v : ""}</td>)}
+        <td style={{ ...cell, textAlign: "right" }}>{opts.zero || total ? total : ""}</td>
+      </tr>
+    );
+    const button = (text, color) => (
+      <button type="button" onClick={() => alert(`${text} will be added.`)}
+        style={{ background: color, color: "#fff", border: "none", padding: "9px 18px", margin: "0 8px", fontSize: "16px", cursor: "pointer" }}>{text}</button>
+    );
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", minHeight: "100vh", boxSizing: "border-box" }}>
+        <table style={{ borderCollapse: "collapse", margin: "0 auto" }}>
+          <tbody>
+            <tr><td colSpan={r.months.length + 3} style={{ ...head, fontSize: "17px" }}>CR 06 - Consolidation of Monthwise Vazhvathram Accounts<br />at Cluster Level - Receipts &amp; Payments</td></tr>
+            <tr><td colSpan={r.months.length + 3} style={{ ...head, fontSize: "16px" }}>Cluster : {r.cluster}</td></tr>
+            <tr><td colSpan={r.months.length + 3} style={{ ...head, fontSize: "16px" }}>Financial Year - {r.fy}</td></tr>
+            <tr>
+              <td style={head}>Sel</td><td style={head}>Receipts</td>
+              {r.months.map((m) => <td key={m} style={head}>{m}</td>)}
+              <td style={head}>Total</td>
+            </tr>
+            <tr>
+              <td style={cell} /><td style={cell}>No. of Groups</td>
+              {r.groups.map((g, i) => <td key={i} style={{ ...cell, textAlign: "right" }}>{g}</td>)}
+              <td style={cell} />
+            </tr>
+            {line("oc", "Cash in Hand", r.openCash, r.openCash[0], { box: true, zero: true })}
+            {line("ob", "Cash at Bank", r.openBank, r.openBank[0], { box: true, zero: true })}
+            {r.rec.map((h) => line(`r${h.label}`, h.label, h.vals, sum(h.vals), { box: true }))}
+            {line("rt", "Total", r.recTotal, r.openCash[0] + r.openBank[0] + sum(r.rec.map((h) => sum(h.vals))), { bold: true, zero: true })}
+            {r.pay.map((h) => line(`p${h.label}`, h.label, h.vals, sum(h.vals), { box: true }))}
+            {line("cc", "Cash in Hand", r.closeCash, r.closeCash[last], { box: true, zero: true })}
+            {line("cb", "Cash at Bank", r.closeBank, r.closeBank[last], { box: true, zero: true })}
+            {line("pt", "Total", r.payTotal, r.closeCash[last] + r.closeBank[last] + sum(r.pay.map((h) => sum(h.vals))), { bold: true, zero: true })}
+          </tbody>
+        </table>
+        <div style={{ textAlign: "center", marginTop: "12px" }}>
+          {button("Compare Account Heads", "#29b6f6")}
+          {button("Compare Groups", "#f57c00")}
+          {button("Compare Groups - Cumulative", "#e64a19")}
+        </div>
+      </div>
+    );
+  },
+};
+
 MASTER_LAYOUTS["LOCK02 - Monthly Journal Passed Details"] = {
   ...MASTER_LAYOUTS["LOCK01 - Status of Data Lock"],
   build: (data) =>
@@ -22342,6 +22450,8 @@ rows = filterReportRecordsByContext(
                   ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 04A - Cash at Bank, Branchwise - vazhvathram", month: clusterMonth, acct: "sb", code: "CR 04ASB" } })
                   : String(clusterDisplayedSelection).startsWith("CR 04ALN")
                   ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 04A - Cash at Bank, Branchwise - vazhvathram", month: clusterMonth, acct: "loan", code: "CR 04ALN" } })
+                  : String(clusterDisplayedSelection).startsWith("CR 06 -")
+                  ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 06 - Receipts & Payments Consolidation - Month", month: clusterMonth } })
                   : openResultInNewTab({ page: "clusterReportFull", type: "all" })
                 
                 }
