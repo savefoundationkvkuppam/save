@@ -8654,8 +8654,8 @@ const crAcctTitle = () => (crAcct() === "sb a/c" ? " - SB A/C" : crAcct() === "l
 const crTitle = (title) => {
   const c = new URLSearchParams(window.location.search).get("code");
   return c ? title.replace(/^CR \w+/, c) : title;
-  const crFiltered = (src) => { const a = crAcct(); const all = crTransactions(src); return a ? all.filter((t) => t.acct === a) : all; };
 };
+const crFiltered = (src) => { const a = crAcct(); const all = crTransactions(src); return a ? all.filter((t) => t.acct === a) : all; };
 
 // every receipt and payment of every Vazhvathram as one flat list
 // { g: group code, date, kind: "R" or "P", mode: "cash" or "bank", code, label, amount, branch }
