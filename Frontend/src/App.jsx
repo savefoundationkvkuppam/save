@@ -9560,6 +9560,200 @@ MASTER_LAYOUTS["CR 07 - Income & Expenditure Consolidation - vazhvathram"] = {
   },
 };
 
+// CR 08 - Income & Expenditure consolidation at cluster level, month wise (with the three compare buttons)
+const crIEEntries = (src) => {
+  const { members, journals } = src;
+  const out = [];
+  crTransactions(src).forEach((t) => {
+    if (t.kind === "R" && /^3/.test(t.code)) out.push({ g: t.g, date: t.date, kind: "I", code: t.code, label: t.label, amount: t.amount });
+    if (t.kind === "P" && /^4/.test(t.code)) {
+      const mapped = t.label === "4120-Savings Incentive";
+      out.push({ g: t.g, date: t.date, kind: "E", code: mapped ? "4121" : t.code, label: mapped ? "4121-Member Incentives - Regular Savings" : t.label, amount: t.amount });
+    }
+  });
+  const groupOfMember = {};
+  members.forEach((m) => { groupOfMember[normText(m.memberCode)] = normText(m.vazhvathramCode); });
+  const splitCodeName = (text) => {
+    const t = String(text || "").trim();
+    const m = t.match(/^(.*?)[\s-]*-\s*(\d{3,5})\s*$/);
+    return m ? { name: m[1].trim(), code: m[2] } : { name: t, code: "" };
+  };
+  journals.forEach((j) => {
+    const d = ledgerDate(j.date);
+    if (!d) return;
+    const w = normText(j.member);
+    const g = groupOfMember[w] || groupOfMember[w.split(/[\s-]+/)[0]];
+    if (!g) return;
+    for (let i = 1; i <= 6; i += 1) {
+      const l = splitCodeName(j[`subLed${i}`]);
+      const amount = ledgerNum(j[`amt${i}`]);
+      if (!amount || !l.code) continue;
+      const credit = /cr/i.test(String(j[`type${i}`] || ""));
+      const label = `${l.code}-${l.name}`;
+      if (/^3/.test(l.code)) out.push({ g, date: d, kind: "I", code: l.code, label, amount: credit ? amount : -amount });
+      if (/^4/.test(l.code)) out.push({ g, date: d, kind: "E", code: l.code, label, amount: credit ? -amount : amount });
+    }
+  });
+  return out;
+};
+const crIEBase = (src) => {
+  const { main, clusters } = src;
+  const { params, mi } = crMonth();
+  const order = ["April", "May", "June", "July", "August", "September", "October", "November", "December", "January", "February", "March"];
+  const startYear = Number(CURRENT_FINANCIAL_YEAR.apiStartDate.slice(0, 4));
+  const upTo = Math.max(0, order.indexOf(CR_MONTHS[mi]));
+  const months = order.slice(0, upTo + 1).map((name) => {
+    const m = CR_MONTHS.indexOf(name);
+    const y = m <= 2 ? startYear + 1 : startYear;
+    return { name: name.slice(0, 3), from: new Date(y, m, 1, 0, 0, 0), to: new Date(y, m + 1, 0, 23, 59, 59) };
+  });
+  const wantedCluster = normText(params.get("cluster") || "");
+  const groups = main
+    .filter((v) => !wantedCluster || normText(v.clusterName) === wantedCluster)
+    .sort((a, b) => String(a.vazhvathramCode).localeCompare(String(b.vazhvathramCode), undefined, { numeric: true }));
+  const inCluster = new Set(groups.map((v) => normText(v.vazhvathramCode)));
+  const heads = { I: {}, E: {} };
+  const groupCount = months.map(() => new Set());
+  crIEEntries(src).forEach((t) => {
+    if (!inCluster.has(t.g)) return;
+    const i = months.findIndex((m) => t.date >= m.from && t.date <= m.to);
+    if (i < 0) return;
+    groupCount[i].add(t.g);
+    const h = heads[t.kind];
+    if (!h[t.label]) h[t.label] = { key: `${t.kind}${t.label}`, label: t.label, code: t.code, vals: months.map(() => 0), byGroup: {} };
+    h[t.label].vals[i] += t.amount;
+    const bg = h[t.label].byGroup;
+    if (!bg[t.g]) bg[t.g] = months.map(() => 0);
+    bg[t.g][i] += t.amount;
+  });
+  const sortHeads = (h) => Object.values(h).sort((a, b) =>
+    String(a.code).localeCompare(String(b.code)) || a.label.localeCompare(b.label));
+  const income = sortHeads(heads.I);
+  const exp = sortHeads(heads.E);
+  const colSum = (list) => months.map((m, i) => list.reduce((s, h) => s + h.vals[i], 0));
+  const incSum = colSum(income);
+  const expSum = colSum(exp);
+  const cl = clusters.find((c) => normText(c.clusterName) === wantedCluster) || {};
+  const fy = (d) => String(d).replace(/-/g, "/");
+  return {
+    cluster: `${cl.clusterCode || ""} - ${cl.clusterName || params.get("cluster") || ""}`,
+    fy: `${fy(CURRENT_FINANCIAL_YEAR.startDate)} To ${fy(CURRENT_FINANCIAL_YEAR.endDate)}`,
+    months: months.map((m) => m.name),
+    groups, groupCount: groupCount.map((s) => s.size),
+    income, exp,
+    excessExp: months.map((m, i) => Math.max(0, expSum[i] - incSum[i])),
+    excessInc: months.map((m, i) => Math.max(0, incSum[i] - expSum[i])),
+    incSum, expSum,
+  };
+};
+MASTER_LAYOUTS["CR 08 - Income & Expenditure Consolidation - Month"] = {
+  sources: { ...CR_SOURCES, journals: "/member-journals" },
+  build: (src) => {
+    const b = crIEBase(src);
+    return [{ id: "cr08", ...b, groups: undefined }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #000", padding: "1px 4px", fontSize: "15px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    const sum = (vals) => vals.reduce((a, b) => a + b, 0);
+    const addArr = (a, b) => a.map((v, i) => v + b[i]);
+    const line = (key, label, vals, opts = {}) => (
+      <tr key={key} style={opts.bold ? { fontWeight: "bold" } : undefined}>
+        <td style={{ ...cell, textAlign: "center" }}>{opts.box ? <input type="checkbox" className="cr08-sel" data-sel={opts.box} /> : ""}</td>
+        <td style={cell}>{label}</td>
+        {vals.map((v, i) => <td key={i} style={{ ...cell, textAlign: "right" }}>{opts.blank && !v ? "" : v}</td>)}
+        <td style={{ ...cell, textAlign: "right" }}>{opts.blank && !sum(vals) ? "" : sum(vals)}</td>
+      </tr>
+    );
+    const open = (text, mode) => {
+      const picked = Array.from(document.querySelectorAll(".cr08-sel")).filter((box) => box.checked).map((box) => box.getAttribute("data-sel"));
+      if (!picked.length) {
+        const w = window.open("", "_blank");
+        if (w) w.document.write('<div style="font-family:Arial,sans-serif;color:red;font-size:28px;padding:16px">No account heads selected. Please go back and tick at least one row.</div>');
+        return;
+      }
+      const u = new URL(window.location.href);
+      u.searchParams.set("report", "CR 08 - Comparison");
+      u.searchParams.set("mode", mode);
+      u.searchParams.set("heads", JSON.stringify(picked));
+      window.open(u.toString(), "_blank");
+    };
+    const button = (text, color, mode) => (
+      <button type="button" onClick={() => open(text, mode)}
+        style={{ background: color, color: "#fff", border: "none", padding: "9px 18px", margin: "0 8px", fontSize: "16px", cursor: "pointer" }}>{text}</button>
+    );
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", minHeight: "100vh", boxSizing: "border-box" }}>
+        <table style={{ borderCollapse: "collapse", margin: "0 auto" }}>
+          <tbody>
+            <tr><td colSpan={r.months.length + 3} style={{ ...head, fontSize: "17px" }}>CR 08 - Consolidation of Monthwise Vazhvathram Accounts at Cluster Level -<br />Income &amp; Expenditure</td></tr>
+            <tr><td colSpan={r.months.length + 3} style={{ ...head, fontSize: "16px" }}>Cluster : {r.cluster}</td></tr>
+            <tr><td colSpan={r.months.length + 3} style={{ ...head, fontSize: "16px" }}>Financial Year - {r.fy}</td></tr>
+            <tr>
+              <td style={head}>Sel</td><td style={head}>Income</td>
+              {r.months.map((m) => <td key={m} style={head}>{m}</td>)}
+              <td style={head}>Total</td>
+            </tr>
+            <tr>
+              <td style={cell} /><td style={cell}>No. of Groups</td>
+              {r.groupCount.map((g, i) => <td key={i} style={{ ...cell, textAlign: "right" }}>{g}</td>)}
+              <td style={cell} />
+            </tr>
+            {r.income.map((h) => line(`i${h.key}`, h.label, h.vals, { box: h.key }))}
+            {line("ee", "Excess of Exp. over Inc.", r.excessExp, { blank: true })}
+            {line("it", "Total", addArr(r.incSum, r.excessExp), { bold: true })}
+            {r.exp.map((h) => line(`e${h.key}`, h.label, h.vals, { box: h.key }))}
+            {line("ei", "Excess of Inc. over Exp.", r.excessInc, { blank: true })}
+            {line("et", "Total", addArr(r.expSum, r.excessInc), { bold: true })}
+          </tbody>
+        </table>
+        <div style={{ textAlign: "center", marginTop: "12px" }}>
+          {button("Compare Account Heads", "#29b6f6", "heads")}
+          {button("Compare Groups", "#f57c00", "groups")}
+          {button("Compare Groups - Cumulative", "#e64a19", "cumulative")}
+        </div>
+      </div>
+    );
+  },
+};
+// CR 08 - charts of the ticked rows (same chart page as CR 06)
+MASTER_LAYOUTS["CR 08 - Comparison"] = {
+  sources: { ...CR_SOURCES, journals: "/member-journals" },
+  build: (src) => {
+    const base = crIEBase(src);
+    const params = new URLSearchParams(window.location.search);
+    const mode = params.get("mode") || "heads";
+    let picked = [];
+    try { picked = JSON.parse(params.get("heads") || "[]"); } catch (e) { picked = []; }
+    const all = [...base.income, ...base.exp];
+    const nameOf = (h) => `${h.key[0]} - ${h.label}`;
+    if (mode === "heads") {
+      return [{ id: "cr08c", mode, cluster: base.cluster, months: base.months, headLabel: "", series: all.filter((h) => picked.includes(h.key)).map((h) => ({ key: h.key, name: nameOf(h), vals: h.vals })) }];
+    }
+    const head = all.find((h) => h.key === picked[0]);
+    if (!head) return [{ id: "cr08c", mode, cluster: base.cluster, months: [], headLabel: "", series: [] }];
+    const series = base.groups.map((v) => {
+      const vals = head.byGroup[normText(v.vazhvathramCode)] || base.months.map(() => 0);
+      let running = 0;
+      return { key: v.vazhvathramCode, name: `${v.vazhvathramCode} - ${v.vazhvathramName}`, vals: mode === "cumulative" ? vals.map((x) => { running += x; return running; }) : vals };
+    });
+    return [{ id: "cr08c", mode, cluster: base.cluster, months: base.months, headLabel: nameOf(head), series }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const titles = {
+      heads: ["Income & Expenditure - Account Head Comparison", "Vazhvathram Accounts - Selected Head Comparison", " (I = Income, E = Expenditure)"],
+      groups: ["Income & Expenditure - Group Comparison", `Vazhvathram - Group Comparison (${r.headLabel})`, ""],
+      cumulative: ["Income & Expenditure - Group Comparison - Cumulative", `Vazhvathram - Group Comparison - Cumulative (${r.headLabel})`, ""],
+    };
+    const t = titles[r.mode] || titles.heads;
+    return cr06ChartPage(r, { heading: t[0], chartTitle: t[1], note: t[2] });
+  },
+};
+
 MASTER_LAYOUTS["LOCK02 - Monthly Journal Passed Details"] = {
   ...MASTER_LAYOUTS["LOCK01 - Status of Data Lock"],
   build: (data) =>
@@ -22940,6 +23134,8 @@ rows = filterReportRecordsByContext(
                   ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 06 - Receipts & Payments Consolidation - Month", month: clusterMonth } })
                   : String(clusterDisplayedSelection).startsWith("CR 07 -")
                   ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 07 - Income & Expenditure Consolidation - vazhvathram", month: clusterMonth } })
+                  : String(clusterDisplayedSelection).startsWith("CR 08 -")
+                  ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 08 - Income & Expenditure Consolidation - Month", month: clusterMonth } })
                   : openResultInNewTab({ page: "clusterReportFull", type: "all" })
                 
                 }
