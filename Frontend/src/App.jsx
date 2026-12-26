@@ -9237,7 +9237,9 @@ const cr06ChartPage = (r, opts) => {
     const x = (i) => left + ((i + 0.5) * plotW) / n;
     const ticks = [];
     for (let v = botV; v <= topV + 0.0001; v += step) ticks.push(v);
-    const fmt = (v) => (Math.abs(v) >= 1000 ? `${v / 1000}k` : String(v));
+    const fmt = (v) => (step >= 1000 && v !== 0
+      ? `${String(Math.round(v / 1000)).replace(/\B(?=(\d{3})+(?!\d))/g, " ")}k`
+      : String(v));
     const spaced = (v) => String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
     const hideTip = () => {
       const t = document.getElementById("cr06-tip");
@@ -9737,15 +9739,15 @@ MASTER_LAYOUTS["CR 08 - Comparison"] = {
     const series = base.groups.map((v) => {
       const vals = head.byGroup[normText(v.vazhvathramCode)] || base.months.map(() => 0);
       let running = 0;
-      return { key: v.vazhvathramCode, name: `${v.vazhvathramCode} - ${v.vazhvathramName}`, vals: mode === "cumulative" ? vals.map((x) => { running += x; return running; }) : vals };
+      return { key: v.vazhvathramCode, name: `${v.vazhvathramCode} - ${v.vazhvathramName}`, vals: mode === "cumulative" ? [0, ...vals.map((x) => { running += x; return running; })] : vals };
     });
-    return [{ id: "cr08c", mode, cluster: base.cluster, months: base.months, headLabel: nameOf(head), series }];
+      return [{ id: "cr08c", mode, cluster: base.cluster, months: mode === "cumulative" ? ["Start", ...base.months] : base.months, headLabel: nameOf(head), series }];
   },
   render: (rows) => {
     const r = rows[0];
     if (!r) return null;
     const titles = {
-      heads: ["Income & Expenditure - Account Head Comparison", "Vazhvathram Accounts - Selected Head Comparison", " (I = Income, E = Expenditure)"],
+            heads: ["Income & Expenditure - Account Head Comparison", "Vazhvathram Accounts - Selected Head Comparison (Income & Expenditure)", " (I = Income, E = Expenditure)"],
       groups: ["Income & Expenditure - Group Comparison", `Vazhvathram - Group Comparison (${r.headLabel})`, ""],
       cumulative: ["Income & Expenditure - Group Comparison - Cumulative", `Vazhvathram - Group Comparison - Cumulative (${r.headLabel})`, ""],
     };
