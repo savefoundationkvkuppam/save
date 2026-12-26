@@ -9127,12 +9127,42 @@ MASTER_LAYOUTS["CR 06 - Account Head Comparison"] = {
     const ticks = [];
     for (let v = botV; v <= topV + 0.0001; v += step) ticks.push(v);
     const fmt = (v) => (Math.abs(v) >= 1000 ? `${v / 1000}k` : String(v));
+        const hideTip = () => {
+      const t = document.getElementById("cr06-tip");
+      if (t) t.style.display = "none";
+    };
+    const showTip = (e, month, name, color, value) => {
+      const t = document.getElementById("cr06-tip");
+      if (!t) return;
+      t.textContent = "";
+      const a = document.createElement("div");
+      a.textContent = month;
+      a.style.fontSize = "13px";
+      const b = document.createElement("div");
+      const dot = document.createElement("span");
+      dot.textContent = "\u25CF ";
+      dot.style.color = color;
+      const label = document.createElement("span");
+      label.textContent = `${name}: `;
+      const amount = document.createElement("b");
+      amount.textContent = String(Math.round(value)).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+      b.appendChild(dot);
+      b.appendChild(label);
+      b.appendChild(amount);
+      t.appendChild(a);
+      t.appendChild(b);
+      t.style.border = `2px solid ${color}`;
+      t.style.display = "block";
+      t.style.left = `${e.clientX - t.offsetWidth / 2}px`;
+      t.style.top = `${e.clientY - t.offsetHeight - 22}px`;
+    };
     return (
       <div style={{ fontFamily: "Arial, sans-serif", background: "#f1f1f1", minHeight: "100vh", padding: "16px", boxSizing: "border-box" }}>
         <div style={{ fontSize: "24px", margin: "10px 20px 0" }}>
           <b>Receipts &amp; Payments - Account Head Comparison</b>
           <span style={{ marginLeft: "24px" }}>Cluster: {r.cluster}</span>
         </div>
+        <div id="cr06-tip" style={{ display: "none", position: "fixed", pointerEvents: "none", background: "#f7f7f7", borderRadius: "4px", padding: "8px 10px", boxShadow: "1px 1px 4px rgba(0,0,0,0.3)", fontSize: "15px", zIndex: 10, whiteSpace: "nowrap" }} />
         <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", maxWidth: "1500px" }}>
           <text x={left + plotW / 2} y="40" textAnchor="middle" fontSize="22" fill="#333">Vazhvathram Accounts - Selected Head Comparison</text>
           <text x={left + plotW / 2} y="68" textAnchor="middle" fontSize="16" fill="#666">Cluster: {r.cluster} (R = Receipt, P = Payment)</text>
@@ -9151,9 +9181,10 @@ MASTER_LAYOUTS["CR 06 - Account Head Comparison"] = {
               <g key={s.key}>
                 {n > 1 && <polyline fill="none" stroke={color} strokeWidth="2" points={s.vals.map((v, i) => `${x(i)},${y(v)}`).join(" ")} />}
                 {s.vals.map((v, i) => (
-                  <circle key={i} cx={x(i)} cy={y(v)} r="5" fill={color}>
-                    <title>{`${r.months[i]}: ${s.name}: ${v.toLocaleString("en-IN")}`}</title>
-                  </circle>
+                  <circle key={i} cx={x(i)} cy={y(v)} r="6" fill={color} style={{ cursor: "pointer" }}
+                    onMouseEnter={(e) => showTip(e, r.months[i], s.name, color, v)}
+                    onMouseMove={(e) => showTip(e, r.months[i], s.name, color, v)}
+                    onMouseLeave={hideTip} />
                 ))}
                 <line x1={left + plotW + 20} x2={left + plotW + 44} y1={top + 8 + k * 18} y2={top + 8 + k * 18} stroke={color} strokeWidth="2" />
                 <circle cx={left + plotW + 32} cy={top + 8 + k * 18} r="4" fill={color} />
