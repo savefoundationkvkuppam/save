@@ -51,6 +51,8 @@ public class OtherJournalController {
             existing.setAmountMode(updated.getAmountMode());
             existing.setRowsJson(updated.getRowsJson());
             existing.setNarration(updated.getNarration());
+            existing.setClusterName(updated.getClusterName());
+            existing.setVazhvathramName(updated.getVazhvathramName());
             existing.setCreditTotal(updated.getCreditTotal());
             existing.setDebitTotal(updated.getDebitTotal());
 
