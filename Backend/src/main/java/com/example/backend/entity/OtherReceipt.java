@@ -9,6 +9,8 @@ public class OtherReceipt {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    private String clusterName;
+    private String vazhvathramName;
     private String receiptNo;
     private String receiptDate;
     private String receiptType;
@@ -34,6 +36,10 @@ public class OtherReceipt {
 
     public Long getId() { return id; }
     public String getReceiptNo() { return receiptNo; }
+    public String getClusterName() { return clusterName; }
+    public void setClusterName(String v) { clusterName = v; }
+    public String getVazhvathramName() { return vazhvathramName; }
+    public void setVazhvathramName(String v) { vazhvathramName = v; }
     public void setReceiptNo(String value) { this.receiptNo = value; }
     public String getReceiptDate() { return receiptDate; }
     public void setReceiptDate(String value) { this.receiptDate = value; }
