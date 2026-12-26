@@ -25659,6 +25659,8 @@ try {
 const payload = {
   ...otherPaymentForm,
   total: String(calculatedTotal),
+    clusterName: selectedCluster,
+    vazhvathramName: selectedVazhvathram,
 };
 
       let saved;
@@ -28617,6 +28619,8 @@ try {
       const payload = {
         ...otherJournalData,
         rowsJson: JSON.stringify(otherJournalData.rows || []),
+        clusterName: selectedCluster,
+        vazhvathramName: selectedVazhvathram,
       };
 
       delete payload.rows;
@@ -44976,6 +44980,8 @@ if (!otherReceiptForm.subLedger.trim()) {
         const payload = {
           ...otherReceiptForm,
           subLedgerLines: JSON.stringify(otherReceiptForm.subLedgerLines),
+          clusterName: selectedCluster,
+          vazhvathramName: selectedVazhvathram,
         };
         let saved;
         if (selectedOtherReceiptId) {
