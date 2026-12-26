@@ -10043,6 +10043,121 @@ MASTER_LAYOUTS["CR 08B - Comparison"] = {
   },
 };
 
+// CR 09 - Balance Sheet consolidation at cluster level (Vazhvathram wise, as on the end of the selected month)
+MASTER_LAYOUTS["CR 09 - Balance Sheet - vazhvathram"] = {
+  sources: { ...CR_SOURCES, journals: "/member-journals" },
+  build: (src) => {
+    const { main, clusters, members, journals } = src;
+    const { params, mi, year, to } = crMonth();
+    const wantedCluster = normText(params.get("cluster") || "");
+    const groups = main
+      .filter((v) => !wantedCluster || normText(v.clusterName) === wantedCluster)
+      .sort((a, b) => String(a.vazhvathramCode).localeCompare(String(b.vazhvathramCode), undefined, { numeric: true }));
+    const codes = groups.map((v) => normText(v.vazhvathramCode));
+    const idx = {};
+    codes.forEach((c, i) => { idx[c] = i; });
+    const liab = {};
+    const asset = {};
+    const add = (side, g, code, label, amount) => {
+      if (!(g in idx)) return;
+      const list = side === "L" ? liab : asset;
+      if (!list[label]) list[label] = { label, code, vals: codes.map(() => 0) };
+      list[label].vals[idx[g]] += amount;
+    };
+    const tx = crTransactions(src);
+    tx.forEach((t) => {
+      if (t.date > to) return;
+      if (/^1/.test(t.code)) add("L", t.g, t.code, t.label, t.kind === "R" ? t.amount : -t.amount);
+      else if (/^2/.test(t.code) && t.code !== "2111" && t.code !== "2112") add("A", t.g, t.code, t.label, t.kind === "P" ? t.amount : -t.amount);
+    });
+    const groupOfMember = {};
+    members.forEach((m) => { groupOfMember[normText(m.memberCode)] = normText(m.vazhvathramCode); });
+    const splitCodeName = (text) => {
+      const t = String(text || "").trim();
+      const m = t.match(/^(.*?)[\s-]*-\s*(\d{3,5})\s*$/);
+      return m ? { name: m[1].trim(), code: m[2] } : { name: t, code: "" };
+    };
+    journals.forEach((j) => {
+      const d = ledgerDate(j.date);
+      if (!d || d > to) return;
+      const w = normText(j.member);
+      const g = groupOfMember[w] || groupOfMember[w.split(/[\s-]+/)[0]];
+      if (!g) return;
+      for (let i = 1; i <= 6; i += 1) {
+        const l = splitCodeName(j[`subLed${i}`]);
+        const amount = ledgerNum(j[`amt${i}`]);
+        if (!amount || !l.code) continue;
+        const credit = /cr/i.test(String(j[`type${i}`] || ""));
+        const label = `${l.code}-${l.name}`;
+        if (/^1/.test(l.code)) add("L", g, l.code, label, credit ? amount : -amount);
+        else if (/^2/.test(l.code) && l.code !== "2111" && l.code !== "2112") add("A", g, l.code, label, credit ? -amount : amount);
+      }
+    });
+    const cashBal = crBalances(tx, "cash", to);
+    const bankBal = crBalances(tx, "bank", to);
+    const sortHeads = (h) => Object.values(h).sort((a, b) =>
+      String(a.code).localeCompare(String(b.code)) || a.label.localeCompare(b.label));
+    const liabList = sortHeads(liab);
+    const assetList = sortHeads(asset);
+    const cashRow = codes.map((c) => cashBal[c] || 0);
+    const bankRow = codes.map((c) => bankBal[c] || 0);
+    const sum = (list) => codes.map((c, i) => list.reduce((s, h) => s + h.vals[i], 0));
+    const assetTotal = sum(assetList).map((v, i) => v + cashRow[i] + bankRow[i]);
+    const liabOther = sum(liabList);
+    // General Fund is the balancing figure of each Vazhvathram
+    const general = assetTotal.map((v, i) => v - liabOther[i]);
+    const round = (arr) => arr.map((v) => Math.round(v * 100) / 100);
+    const cl = clusters.find((c) => normText(c.clusterName) === wantedCluster) || {};
+    return [{
+      id: "cr09", monthYear: `${mi + 1}/${year}`,
+      cluster: `${cl.clusterCode || ""} - ${cl.clusterName || params.get("cluster") || ""}`,
+      codes: groups.map((v) => String(v.vazhvathramCode)),
+      general: round(general),
+      liab: liabList.map((h) => ({ ...h, vals: round(h.vals) })),
+      assets: assetList.map((h) => ({ ...h, vals: round(h.vals) })),
+      cashRow: round(cashRow), bankRow: round(bankRow),
+      total: round(assetTotal),
+    }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #000", padding: "1px 3px", fontSize: "14px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    const sum = (arr) => Math.round(arr.reduce((a, b) => a + b, 0) * 100) / 100;
+    const line = (key, label, vals, bold) => (
+      <tr key={key} style={bold ? { fontWeight: "bold" } : undefined}>
+        <td style={cell}>{label}</td>
+        {vals.map((v, i) => <td key={i} style={{ ...cell, textAlign: "right" }}>{v}</td>)}
+        <td style={{ ...cell, textAlign: "right", fontWeight: "bold" }}>{sum(vals)}</td>
+      </tr>
+    );
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", minHeight: "100vh", boxSizing: "border-box", overflow: "auto" }}>
+        <table style={{ borderCollapse: "collapse", margin: "0 auto" }}>
+          <tbody>
+            <tr><td colSpan={r.codes.length + 2} style={{ ...head, fontSize: "16px" }}>CR 09 - Consolidation of Vazhvathramwise Accounts at Cluster Level - Balance Sheet as on {r.monthYear}</td></tr>
+            <tr><td colSpan={r.codes.length + 2} style={{ ...head, fontSize: "16px" }}>Cluster : {r.cluster}</td></tr>
+            <tr>
+              <td style={head} rowSpan={2}>Liabilities</td>
+              <td style={head} colSpan={r.codes.length}>Vazhvathram Code</td>
+              <td style={head} rowSpan={2}>Total</td>
+            </tr>
+            <tr>{r.codes.map((c, i) => <td key={i} style={head}>{c}</td>)}</tr>
+            {line("gf", "1011-General Fund", r.general)}
+            {r.liab.map((h) => line(`l${h.label}`, h.label, h.vals))}
+            {line("lt", "Total", r.total, true)}
+            {r.assets.map((h) => line(`a${h.label}`, h.label, h.vals))}
+            {line("cash", "2111-Cash in Hand", r.cashRow)}
+            {line("bank", "2112-Cash at Bank", r.bankRow)}
+            {line("at", "Total", r.total, true)}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
 MASTER_LAYOUTS["LOCK02 - Monthly Journal Passed Details"] = {
   ...MASTER_LAYOUTS["LOCK01 - Status of Data Lock"],
   build: (data) =>
@@ -23429,6 +23544,8 @@ rows = filterReportRecordsByContext(
                   ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 08A - Journal Transactions - vazhvathram", month: clusterMonth } })
                   : String(clusterDisplayedSelection).startsWith("CR 08B -")
                   ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 08B - Journal Transactions - Month", month: clusterMonth } })
+                  : String(clusterDisplayedSelection).startsWith("CR 09")
+                  ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 09 - Balance Sheet - vazhvathram", month: clusterMonth } })
                   : openResultInNewTab({ page: "clusterReportFull", type: "all" })
                 }
               >
