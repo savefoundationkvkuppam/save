@@ -9048,6 +9048,13 @@ MASTER_LAYOUTS["CR 06 - Receipts & Payments Consolidation - Month"] = {
             window.open(u.toString(), "_blank");
             return;
           }
+           if (text === "Compare Groups") {
+            const u = new URL(window.location.href);
+            u.searchParams.set("report", "CR 06 - Group Comparison");
+            u.searchParams.set("heads", JSON.stringify(picked));
+            window.open(u.toString(), "_blank");
+            return;
+          }
           alert(`${text} will be added.`);
         }}
         style={{ background: color, color: "#fff", border: "none", padding: "9px 18px", margin: "0 8px", fontSize: "16px", cursor: "pointer" }}>{text}</button>
@@ -9088,7 +9095,8 @@ MASTER_LAYOUTS["CR 06 - Receipts & Payments Consolidation - Month"] = {
     );
   },
 };
-// CR 06 - Account Head Comparison (line chart of the ticked rows, with the chart menu)
+
+// CR 06 - Account Head Comparison and Group Comparison (line charts of the ticked rows, with the chart menu)
 const cr06Download = (blob, name) => {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -9172,7 +9180,7 @@ const cr06Action = (action, r) => {
     const { text } = cr06SvgText();
     const w = window.open("", "_blank");
     if (w) {
-      w.document.write(`<html><head><title>Account Head Comparison</title></head><body style="margin:0">${text}</body></html>`);
+      w.document.write(`<html><head><title>Comparison</title></head><body style="margin:0">${text}</body></html>`);
       w.document.close();
       w.focus();
       w.print();
@@ -9202,31 +9210,14 @@ const cr06Action = (action, r) => {
     if (t) t.style.display = t.style.display === "none" ? "block" : "none";
   }
 };
-MASTER_LAYOUTS["CR 06 - Account Head Comparison"] = {
-  sources: CR_SOURCES,
-  build: (src) => {
-    const base = MASTER_LAYOUTS["CR 06 - Receipts & Payments Consolidation - Month"].build(src)[0];
-    let picked = [];
-    try { picked = JSON.parse(new URLSearchParams(window.location.search).get("heads") || "[]"); } catch (e) { picked = []; }
-    const all = [
-      { key: "oc", name: "R - Cash in Hand", vals: base.openCash },
-      { key: "ob", name: "R - Cash at Bank", vals: base.openBank },
-      ...base.rec.map((h) => ({ key: `r${h.label}`, name: `R - ${h.label}`, vals: h.vals })),
-      ...base.pay.map((h) => ({ key: `p${h.label}`, name: `P - ${h.label}`, vals: h.vals })),
-      { key: "cc", name: "P - Cash in Hand", vals: base.closeCash },
-      { key: "cb", name: "P - Cash at Bank", vals: base.closeBank },
-    ];
-    return [{ id: "cr06c", cluster: base.cluster, months: base.months, series: all.filter((s) => picked.includes(s.key)) }];
-  },
-  render: (rows) => {
-    const r = rows[0];
-    if (!r) return null;
+const cr06ChartPage = (r, opts) => {
     if (!r.series.length) {
       return <div style={{ fontFamily: "Arial, sans-serif", color: "red", fontSize: "28px", padding: "16px" }}>No account heads selected. Please go back and tick at least one row.</div>;
     }
     const colors = ["#7cb5ec", "#434348", "#90ed7d", "#f7a35c", "#8085e9", "#f15c80", "#e4d354", "#2b908f", "#f45b5b", "#91e8e1", "#6699cc", "#cc9966"];
-    const W = 1300, H = 560, left = 80, right = 400, top = 110, bottom = 80;
-    const plotW = W - left - right, plotH = H - top - bottom;
+    const W = 1300, left = 80, right = 400, top = 110, bottom = 80, plotH = 370;
+    const H = Math.max(top + plotH + bottom, top + 30 + r.series.length * 18);
+    const plotW = W - left - right;
     const values = r.series.flatMap((s) => s.vals);
     const lo = Math.min(0, ...values), hi = Math.max(1, ...values);
     const rough = (hi - lo) / 6;
@@ -9285,8 +9276,9 @@ MASTER_LAYOUTS["CR 06 - Account Head Comparison"] = {
     return (
       <div id="cr06-chart" style={{ fontFamily: "Arial, sans-serif", background: "#f1f1f1", minHeight: "100vh", padding: "16px", boxSizing: "border-box", position: "relative" }}>
         <div style={{ fontSize: "24px", margin: "10px 20px 0" }}>
-          <b>Receipts &amp; Payments - Account Head Comparison</b>
+          <b>{opts.heading}</b>
           <span style={{ marginLeft: "24px" }}>Cluster: {r.cluster}</span>
+          {r.headLabel ? <span style={{ marginLeft: "24px" }}>Head: {r.headLabel}</span> : null}
         </div>
         <div style={{ position: "absolute", right: "40px", top: "110px", zIndex: 5 }}>
           <div onClick={toggleMenu} style={{ background: "#fff", borderRadius: "3px", padding: "6px 8px", cursor: "pointer", display: "inline-block", float: "right" }}>
@@ -9310,8 +9302,8 @@ MASTER_LAYOUTS["CR 06 - Account Head Comparison"] = {
         </div>
         <div id="cr06-tip" style={{ display: "none", position: "fixed", pointerEvents: "none", background: "#f7f7f7", borderRadius: "4px", padding: "8px 10px", boxShadow: "1px 1px 4px rgba(0,0,0,0.3)", fontSize: "15px", zIndex: 10, whiteSpace: "nowrap" }} />
         <svg id="cr06-svg" viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", maxWidth: "1500px" }}>
-          <text x={left + plotW / 2} y="40" textAnchor="middle" fontSize="22" fill="#333">Vazhvathram Accounts - Selected Head Comparison</text>
-          <text x={left + plotW / 2} y="68" textAnchor="middle" fontSize="16" fill="#666">Cluster: {r.cluster} (R = Receipt, P = Payment)</text>
+          <text x={left + plotW / 2} y="40" textAnchor="middle" fontSize="22" fill="#333">{opts.chartTitle}</text>
+          <text x={left + plotW / 2} y="68" textAnchor="middle" fontSize="16" fill="#666">Cluster: {r.cluster}{opts.note || ""}</text>
           {ticks.map((t) => (
             <g key={t}>
               <line x1={left} x2={left + plotW} y1={y(t)} y2={y(t)} stroke="#d8d8d8" />
@@ -9351,7 +9343,82 @@ MASTER_LAYOUTS["CR 06 - Account Head Comparison"] = {
         </div>
       </div>
     );
+};
+MASTER_LAYOUTS["CR 06 - Account Head Comparison"] = {
+  sources: CR_SOURCES,
+  build: (src) => {
+    const base = MASTER_LAYOUTS["CR 06 - Receipts & Payments Consolidation - Month"].build(src)[0];
+    let picked = [];
+    try { picked = JSON.parse(new URLSearchParams(window.location.search).get("heads") || "[]"); } catch (e) { picked = []; }
+    const all = [
+      { key: "oc", name: "R - Cash in Hand", vals: base.openCash },
+      { key: "ob", name: "R - Cash at Bank", vals: base.openBank },
+      ...base.rec.map((h) => ({ key: `r${h.label}`, name: `R - ${h.label}`, vals: h.vals })),
+      ...base.pay.map((h) => ({ key: `p${h.label}`, name: `P - ${h.label}`, vals: h.vals })),
+      { key: "cc", name: "P - Cash in Hand", vals: base.closeCash },
+      { key: "cb", name: "P - Cash at Bank", vals: base.closeBank },
+    ];
+    return [{ id: "cr06c", cluster: base.cluster, months: base.months, series: all.filter((s) => picked.includes(s.key)) }];
   },
+  render: (rows) => (rows[0] ? cr06ChartPage(rows[0], {
+    heading: "Receipts & Payments - Account Head Comparison",
+    chartTitle: "Vazhvathram Accounts - Selected Head Comparison",
+    note: " (R = Receipt, P = Payment)",
+  }) : null),
+};
+// CR 06 - Group Comparison (one ticked head, one line for each Vazhvathram)
+MASTER_LAYOUTS["CR 06 - Group Comparison"] = {
+  sources: CR_SOURCES,
+  build: (src) => {
+    const { main, clusters } = src;
+    const { params, mi } = crMonth();
+    const order = ["April", "May", "June", "July", "August", "September", "October", "November", "December", "January", "February", "March"];
+    const startYear = Number(CURRENT_FINANCIAL_YEAR.apiStartDate.slice(0, 4));
+    const upTo = Math.max(0, order.indexOf(CR_MONTHS[mi]));
+    const months = order.slice(0, upTo + 1).map((name) => {
+      const m = CR_MONTHS.indexOf(name);
+      const y = m <= 2 ? startYear + 1 : startYear;
+      return { name: name.slice(0, 3), from: new Date(y, m, 1, 0, 0, 0), to: new Date(y, m + 1, 0, 23, 59, 59) };
+    });
+    const wantedCluster = normText(params.get("cluster") || "");
+    const groups = main
+      .filter((v) => !wantedCluster || normText(v.clusterName) === wantedCluster)
+      .sort((a, b) => String(a.vazhvathramCode).localeCompare(String(b.vazhvathramCode), undefined, { numeric: true }));
+    let picked = [];
+    try { picked = JSON.parse(params.get("heads") || "[]"); } catch (e) { picked = []; }
+    const key = picked[0] || "";
+    const cl = clusters.find((c) => normText(c.clusterName) === wantedCluster) || {};
+    const clusterText = `${cl.clusterCode || ""} - ${cl.clusterName || params.get("cluster") || ""}`;
+    if (!key) return [{ id: "cr06g", cluster: clusterText, months: [], series: [], headLabel: "" }];
+    const all = crTransactions(src);
+    const mine = {};
+    all.forEach((t) => { (mine[t.g] = mine[t.g] || []).push(t); });
+    const balance = (list, mode, date) => list.filter((t) => t.mode === mode && t.date <= date).reduce((s, t) => s + (t.kind === "R" ? t.amount : -t.amount), 0);
+    const before = (m) => new Date(m.from.getTime() - 1000);
+    const kind = key[0] === "r" ? "R" : "P";
+    const label = key.slice(1);
+    const names = { oc: "R - Cash in Hand", ob: "R - Cash at Bank", cc: "P - Cash in Hand", cb: "P - Cash at Bank" };
+    const headLabel = names[key] || `${kind} - ${label}`;
+    const valueOf = (list, m) => {
+      if (key === "oc") return balance(list, "cash", before(m));
+      if (key === "ob") return balance(list, "bank", before(m));
+      if (key === "cc") return balance(list, "cash", m.to);
+      if (key === "cb") return balance(list, "bank", m.to);
+      return list
+        .filter((t) => t.kind === kind && t.date >= m.from && t.date <= m.to && String(t.label).replace(/^\d{4}-/, "") === label)
+        .reduce((s, t) => s + t.amount, 0);
+    };
+    const series = groups.map((v) => {
+      const list = mine[normText(v.vazhvathramCode)] || [];
+      return { key: v.vazhvathramCode, name: `${v.vazhvathramCode} - ${v.vazhvathramName}`, vals: months.map((m) => valueOf(list, m)) };
+    });
+    return [{ id: "cr06g", cluster: clusterText, months: months.map((m) => m.name), series, headLabel }];
+  },
+  render: (rows) => (rows[0] ? cr06ChartPage(rows[0], {
+    heading: "Receipts & Payments - Group Comparison",
+    chartTitle: `Vazhvathram - Group Comparison (${rows[0].headLabel})`,
+    note: "",
+  }) : null),
 };
 
 MASTER_LAYOUTS["LOCK02 - Monthly Journal Passed Details"] = {
