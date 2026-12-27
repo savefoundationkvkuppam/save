@@ -10444,6 +10444,89 @@ MASTER_LAYOUTS["CR 11 - Programme Support Outstanding - vazhvathram"] = {
   },
 };
 
+// CR 12 - Status of Programme Support for Poverty Reduction repayment to Bank / Federation (one month)
+const CR12_COLS = [
+  { top: "Bank", name: "SHG", test: (c, l) => c === "1221" || /shg linkage/i.test(l) },
+  { top: "Bank", name: "SGSY-EA", test: (c, l) => /sgsy.*ea/i.test(l) },
+  { top: "Bank", name: "SGSY-RFA", test: (c, l) => /sgsy.*rf/i.test(l) },
+  { top: "Bank", name: "ROC", test: (c) => c === "1223" },
+  { top: "Federation", name: "M.F.", test: (c, l) => /\bm\.?f\b.*federation|federation.*\bm\.?f\b/i.test(l) },
+  { top: "Federation", name: "Hou.Upg", test: (c, l) => /housing upg/i.test(l) },
+  { top: "Federation", name: "Hou. New", test: (c, l) => c === "1251" || /housing loan - hope/i.test(l) },
+  { top: "Bank ", name: "Deposit on A/C", test: (c, l) => /deposit on|deposit to bank|bank deposit/i.test(l) },
+  { top: "Bank ", name: "Withdrawal from A/C", test: (c, l) => /withdraw/i.test(l) },
+  { top: "Bank ", name: "Bank Charges", test: (c, l) => c === "4415" || c === "4420" || /bank charges/i.test(l) },
+];
+MASTER_LAYOUTS["CR 12 - Programme Support Repayment Status"] = {
+  sources: { ...CR_SOURCES },
+  build: (src) => {
+    const { main, clusters } = src;
+    const { params, mi, from, to } = crMonth();
+    const wantedCluster = normText(params.get("cluster") || "");
+    const groups = main
+      .filter((v) => !wantedCluster || normText(v.clusterName) === wantedCluster)
+      .sort((a, b) => String(a.vazhvathramCode).localeCompare(String(b.vazhvathramCode), undefined, { numeric: true }));
+    const idx = {};
+    groups.forEach((v, i) => { idx[normText(v.vazhvathramCode)] = i; });
+    const grid = groups.map(() => CR12_COLS.map(() => 0));
+    const seen = new Set();
+    crTransactions(src).forEach((t) => {
+      if (!(t.g in idx) || t.date < from || t.date > to) return;
+      const c = CR12_COLS.findIndex((col) => col.test(t.code, t.label));
+      if (c < 0) return;
+      // repayment and charges are payments; deposit / withdrawal are counted whichever side they are on
+      if (c < 7 && t.kind !== "P") return;
+      if (c === 9 && t.kind !== "P") return;
+      grid[idx[t.g]][c] += t.amount;
+      seen.add(idx[t.g]);
+    });
+    const cl = clusters.find((c) => normText(c.clusterName) === wantedCluster) || {};
+    const shown = groups.map((v, i) => i).filter((i) => seen.has(i));
+    return [{
+      id: "cr12",
+      month: String(mi + 1).padStart(2, "0"),
+      clusterCode: cl.clusterCode || "", clusterName: cl.clusterName || params.get("cluster") || "",
+      groups: shown.map((i) => ({ code: groups[i].vazhvathramCode, name: groups[i].vazhvathramName })),
+      grid: shown.map((i) => grid[i].map((v) => Math.round(v * 100) / 100)),
+    }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #888", padding: "1px 4px", fontSize: "15px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    const tops = ["Bank", "Federation", "Bank "];
+    const totals = CR12_COLS.map((c, ci) => Math.round(r.grid.reduce((s, row) => s + row[ci], 0) * 100) / 100);
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", minHeight: "100vh", boxSizing: "border-box", overflow: "auto" }}>
+        <div style={{ textAlign: "center", fontWeight: "bold", fontSize: "17px", margin: "10px 0 14px" }}>CR 12 - Status of Programme Support for Poverty Reduction Repayment to Bank / Federation</div>
+        <table style={{ borderCollapse: "collapse", margin: "0 auto" }}>
+          <tbody>
+            <tr><td colSpan={CR12_COLS.length + 2} style={{ ...head, fontSize: "16px" }}>Cluster Code : {r.clusterCode} Cluster Name : {r.clusterName} Month : {r.month}</td></tr>
+            <tr>
+              <td style={head} rowSpan={2}>Sl.No.</td>
+              <td style={head} rowSpan={2}>Vazhvathram<br />Name</td>
+              {tops.map((t) => <td key={t} style={head} colSpan={CR12_COLS.filter((c) => c.top === t).length}>{t.trim()}</td>)}
+            </tr>
+            <tr>{CR12_COLS.map((c, i) => <td key={i} style={head}>{c.name}</td>)}</tr>
+            {r.groups.map((g, gi) => (
+              <tr key={g.code}>
+                <td style={{ ...cell, textAlign: "right" }}>{gi + 1}</td>
+                <td style={cell}>{String(g.name || "").toUpperCase()}</td>
+                {r.grid[gi].map((v, ci) => <td key={ci} style={{ ...cell, textAlign: "right", minWidth: "40px" }}>{v || ""}</td>)}
+              </tr>
+            ))}
+            <tr style={{ fontWeight: "bold" }}>
+              <td style={{ ...cell, textAlign: "center" }} colSpan={2}>Total</td>
+              {totals.map((v, i) => <td key={i} style={{ ...cell, textAlign: "right" }}>{v}</td>)}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
 MASTER_LAYOUTS["LOCK02 - Monthly Journal Passed Details"] = {
   ...MASTER_LAYOUTS["LOCK01 - Status of Data Lock"],
   build: (data) =>
@@ -23836,6 +23919,8 @@ rows = filterReportRecordsByContext(
                   ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 10 - Balance Sheet - Month", month: clusterMonth } })
                   : String(clusterDisplayedSelection).startsWith("CR 11")
                   ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 11 - Programme Support Outstanding - vazhvathram", month: clusterMonth } })
+                  : String(clusterDisplayedSelection).startsWith("CR 12")
+                  ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 12 - Programme Support Repayment Status", month: clusterMonth } })
                   : openResultInNewTab({ page: "clusterReportFull", type: "all" })
                 }
               >
