@@ -24898,6 +24898,85 @@ function App() {
   // OTHERS -> REQUEST FOR GROUPS MEETING DATE CHANGE
   // PostgreSQL-backed request records.
   // =========================================================
+
+    // Req.Mt.Dt.Change - one row for every group of the selected cluster (like the old Dhanam screen)
+  const MEETING_NO_CHANGE = "No Need For Change of Meeting Date";
+  const MEETING_REQUEST = "Request for Change of Meeting Date";
+  const [meetingDateGroups, setMeetingDateGroups] = useState([]);
+
+  const loadMeetingDateGroups = async () => {
+    if (!meetingDateChangeRequestedDate) {
+      alert("Please select Requested Date.");
+      return;
+    }
+    try {
+      setMeetingDateChangeLoading(true);
+      const [vazhvathrams, saved] = await Promise.all([
+        apiRequest("/vazhvathrams"),
+        apiRequest(`/meeting-date-change?requestedDate=${encodeURIComponent(meetingDateChangeRequestedDate)}`),
+      ]);
+      const wanted = String(selectedCluster || "").trim().toLowerCase();
+      const savedByGroup = {};
+      (Array.isArray(saved) ? saved : []).forEach((record) => {
+        savedByGroup[String(record.groupName || "").trim().toLowerCase()] = record;
+      });
+      const list = (Array.isArray(vazhvathrams) ? vazhvathrams : [])
+        .filter((v) => !wanted || String(v.clusterName || "").trim().toLowerCase() === wanted)
+        .sort((a, b) => String(a.vazhvathramCode).localeCompare(String(b.vazhvathramCode), undefined, { numeric: true }))
+        .map((v) => {
+          const label = `${v.vazhvathramCode} - ${String(v.vazhvathramName || "").toUpperCase()}`;
+          const record = savedByGroup[label.toLowerCase()];
+          return {
+            label,
+            id: record ? record.id : null,
+            option: record && /^request/i.test(String(record.option || "")) ? MEETING_REQUEST : MEETING_NO_CHANGE,
+          };
+        });
+      setMeetingDateGroups(list);
+    } catch (error) {
+      console.error("Could not load meeting date change groups:", error);
+      alert(`Unable to load Meeting Date Change data from database.\n${error.message}`);
+    } finally {
+      setMeetingDateChangeLoading(false);
+    }
+  };
+
+  const setMeetingDateGroupOption = (label, option) => {
+    setMeetingDateGroups((previous) => previous.map((row) => (row.label === label ? { ...row, option } : row)));
+  };
+
+  const saveMeetingDateGroups = async () => {
+    if (!meetingDateChangeRequestedDate) {
+      alert("Please enter Requested Date.");
+      return;
+    }
+    if (meetingDateGroups.length === 0) {
+      alert("Please click List first.");
+      return;
+    }
+    try {
+      setMeetingDateChangeLoading(true);
+      for (const row of meetingDateGroups) {
+        const wantsChange = row.option === MEETING_REQUEST;
+        const payload = { requestedDate: meetingDateChangeRequestedDate, groupName: row.label, option: row.option };
+        if (wantsChange && row.id) {
+          await apiRequest(`/meeting-date-change/${row.id}`, { method: "PUT", body: JSON.stringify(payload) });
+        } else if (wantsChange) {
+          await apiRequest("/meeting-date-change", { method: "POST", body: JSON.stringify(payload) });
+        } else if (row.id) {
+          await apiRequest(`/meeting-date-change/${row.id}`, { method: "DELETE" });
+        }
+      }
+      alert("Meeting Date Change requests saved successfully!");
+      await loadMeetingDateGroups();
+    } catch (error) {
+      console.error("Meeting Date Change save error:", error);
+      alert(`Unable to save Meeting Date Change requests.\n${error.message}`);
+    } finally {
+      setMeetingDateChangeLoading(false);
+    }
+  };
+  
   const [meetingDateChangeRows, setMeetingDateChangeRows] = useState([]);
   const [meetingDateChangeLoading, setMeetingDateChangeLoading] = useState(false);
   const [selectedMeetingDateChangeId, setSelectedMeetingDateChangeId] = useState(null);
@@ -44828,369 +44907,62 @@ if (item === "External Debt") {
     </div>
   );
 }
-
 if (item === "Req.Mt.Dt.Change") {
+  const mdCell = { border: "1px solid #777", padding: "3px 4px", background: "#dcebd7", fontSize: "15px" };
+  const mdButton = { padding: "4px 14px", border: "1px solid #777", background: "#f4fbf1", cursor: "pointer", fontSize: "15px" };
   return (
-    <div className="request-meeting-change-page">
-      <div
-        className="request-meeting-change-card"
-        style={{
-          width: "min(1000px, calc(100vw - 290px))",
-          maxWidth: "1000px",
-          minWidth: "760px",
-          margin: "28px auto",
-          background: "#eef7f2",
-          border: "1px solid #cfe3da",
-          borderRadius: "18px",
-          boxShadow: "0 14px 34px rgba(25, 70, 55, 0.12)",
-          overflow: "hidden",
-        }}
-      >
-        <div
-          style={{
-            padding: "20px 24px",
-            background: "#dfeee7",
-            borderBottom: "1px solid #c7ddd4",
-          }}
-        >
-          <div
-            style={{
-              fontSize: "23px",
-              fontWeight: "800",
-              color: "#164d3d",
-            }}
-          >
-            Request for Groups Meeting Date Change
-          </div>
-          <div
-            style={{
-              marginTop: "5px",
-              color: "#62786f",
-              fontSize: "13px",
-            }}
-          >
-            Create and manage meeting-date change requests
-          </div>
-        </div>
-
-        <div
-          style={{
-            padding: "18px 20px",
-            display: "flex",
-            alignItems: "center",
-            gap: "10px",
-            flexWrap: "wrap",
-            background: "#fff",
-            borderBottom: "1px solid #d9e7e1",
-          }}
-        >
-          <strong style={{ color: "#31584c" }}>Requested Date :</strong>
-          <input
-            type="date"
-            value={meetingDateChangeRequestedDate}
-            onChange={(e) => setMeetingDateChangeRequestedDate(e.target.value)}
-            style={{
-              padding: "9px 10px",
-              border: "1px solid #c8dcd3",
-              borderRadius: "7px",
-              color: "#18382f",
-              background: "#fbfdfc",
-            }}
-          />
-
-          <button
-            type="button"
-            onClick={loadMeetingDateChangeFromDatabase}
-            disabled={meetingDateChangeLoading}
-            style={{
-              border: "none",
-              borderRadius: "8px",
-              padding: "10px 18px",
-              background: "#19785b",
-              color: "#fff",
-              fontWeight: "700",
-              cursor: "pointer",
-            }}
-          >
-            {meetingDateChangeLoading ? "Loading..." : "List"}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              resetMeetingDateChangeForm();
-              setMeetingDateChangeRequestedDate("");
-            }}
-            style={{
-              border: "1px solid #c5dcd2",
-              borderRadius: "8px",
-              padding: "10px 18px",
-              background: "#fff",
-              color: "#31584c",
-              fontWeight: "700",
-              cursor: "pointer",
-            }}
-          >
-            New
-          </button>
-        </div>
-
-        <div style={{ padding: "20px" }}>
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "1.2fr 1fr auto",
-              gap: "10px",
-              alignItems: "center",
-              padding: "12px 14px",
-              background: "#dfeee7",
-              color: "#164d3d",
-              fontWeight: "800",
-              borderRadius: "9px 9px 0 0",
-            }}
-          >
-            <div>Group</div>
-            <div>Choose the option</div>
-            <button
-              type="button"
-              onClick={saveMeetingDateChange}
-              disabled={meetingDateChangeLoading}
-              style={{
-                border: "none",
-                borderRadius: "7px",
-                padding: "8px 15px",
-                background: "#19785b",
-                color: "#fff",
-                fontWeight: "700",
-                cursor: "pointer",
-              }}
-            >
-              Save
-            </button>
-          </div>
-
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "1.2fr 1fr auto",
-              gap: "10px",
-              alignItems: "center",
-              padding: "12px 14px",
-              background: "#fff",
-              border: "1px solid #d5e5de",
-              borderTop: "none",
-            }}
-          >
-            <input
-              type="text"
-              placeholder="Enter Group"
-              value={meetingDateChangeForm.groupName}
-              onChange={(e) =>
-                updateMeetingDateChangeField("groupName", e.target.value)
-              }
-              style={{
-                width: "100%",
-                boxSizing: "border-box",
-                padding: "9px 10px",
-                border: "1px solid #c8dcd3",
-                borderRadius: "7px",
-              }}
-            />
-
-            <select
-              value={meetingDateChangeForm.option}
-              onChange={(e) =>
-                updateMeetingDateChangeField("option", e.target.value)
-              }
-              style={{
-                width: "100%",
-                boxSizing: "border-box",
-                padding: "9px 10px",
-                border: "1px solid #c8dcd3",
-                borderRadius: "7px",
-                background: "#fbfdfc",
-              }}
-            >
-              <option>No Need for Change</option>
-              <option>Request for Change</option>
-            </select>
-
-            <button
-              type="button"
-              onClick={resetMeetingDateChangeForm}
-              style={{
-                border: "1px solid #c5dcd2",
-                borderRadius: "7px",
-                padding: "8px 14px",
-                background: "#fff",
-                color: "#31584c",
-                fontWeight: "700",
-              }}
-            >
-              Clear
-            </button>
-          </div>
-
-          <div
-            style={{
-              marginTop: "20px",
-              border: "1px solid #d5e5de",
-              borderRadius: "10px",
-              background: "#fff",
-              overflow: "hidden",
-            }}
-          >
-            <div
-              style={{
-                padding: "12px 14px",
-                background: "#edf5f1",
-                color: "#194f40",
-                fontWeight: "800",
-              }}
-            >
-              Saved Requests
-            </div>
-
-            {meetingDateChangeRows.length === 0 ? (
-              <div
-                style={{
-                  padding: "25px",
-                  textAlign: "center",
-                  color: "#71847c",
-                }}
-              >
-                Select a requested date and click List to load requests.
-              </div>
-            ) : (
-              <div style={{ overflowX: "auto" }}>
-                <table
-                  style={{
-                    width: "100%",
-                    borderCollapse: "collapse",
-                    fontSize: "13px",
-                  }}
+    <div style={{ padding: "12px", fontFamily: "'Times New Roman', serif" }}>
+      <table style={{ borderCollapse: "collapse", margin: "0 auto", width: "700px", maxWidth: "100%" }}>
+        <tbody>
+          <tr><td colSpan={2} style={{ ...mdCell, textAlign: "center", fontWeight: "bold", fontSize: "19px" }}>Request for Groups Meeting Date Change</td></tr>
+          <tr>
+            <td colSpan={2} style={{ ...mdCell, textAlign: "center" }}>
+              <strong>Requested Date : </strong>
+              <input
+                type="date"
+                value={meetingDateChangeRequestedDate}
+                onChange={(e) => setMeetingDateChangeRequestedDate(e.target.value)}
+                style={{ padding: "3px 5px", border: "1px solid #777" }}
+              />{" "}
+              <button type="button" style={mdButton} disabled={meetingDateChangeLoading} onClick={loadMeetingDateGroups}>
+                {meetingDateChangeLoading ? "Loading..." : "List"}
+              </button>
+            </td>
+          </tr>
+          <tr>
+            <td style={{ ...mdCell, textAlign: "center", fontWeight: "bold", fontSize: "18px" }}>Group</td>
+            <td style={{ ...mdCell, textAlign: "center", fontWeight: "bold", fontSize: "18px" }}>
+              Choose the option{" "}
+              <button type="button" style={mdButton} disabled={meetingDateChangeLoading} onClick={saveMeetingDateGroups}>Save</button>
+            </td>
+          </tr>
+          {meetingDateGroups.map((row) => (
+            <tr key={row.label}>
+              <td style={mdCell}>{row.label}</td>
+              <td style={mdCell}>
+                <select
+                  value={row.option}
+                  onChange={(e) => setMeetingDateGroupOption(row.label, e.target.value)}
+                  style={{ width: "100%", padding: "4px", fontSize: "15px" }}
                 >
-                  <thead>
-                    <tr>
-                      <th style={{ padding: "10px", textAlign: "left" }}>
-                        Requested Date
-                      </th>
-                      <th style={{ padding: "10px", textAlign: "left" }}>
-                        Group
-                      </th>
-                      <th style={{ padding: "10px", textAlign: "left" }}>
-                        Option
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {meetingDateChangeRows.map((record) => (
-                      <tr
-                        key={record.id}
-                        onClick={() => selectMeetingDateChangeRecord(record)}
-                        style={{
-                          cursor: "pointer",
-                          background:
-                            Number(record.id) ===
-                            Number(selectedMeetingDateChangeId)
-                              ? "#e6f3ed"
-                              : "#fff",
-                        }}
-                      >
-                        <td
-                          style={{
-                            padding: "10px",
-                            borderTop: "1px solid #e7efeb",
-                          }}
-                        >
-                          {record.requestedDate || ""}
-                        </td>
-                        <td
-                          style={{
-                            padding: "10px",
-                            borderTop: "1px solid #e7efeb",
-                          }}
-                        >
-                          {record.groupName || ""}
-                        </td>
-                        <td
-                          style={{
-                            padding: "10px",
-                            borderTop: "1px solid #e7efeb",
-                          }}
-                        >
-                          {record.option || ""}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-
-          <div
-            style={{
-              marginTop: "14px",
-              display: "flex",
-              gap: "9px",
-              flexWrap: "wrap",
-            }}
-          >
-            <button
-              type="button"
-              onClick={saveMeetingDateChange}
-              disabled={meetingDateChangeLoading}
-              style={{
-                border: "none",
-                borderRadius: "8px",
-                padding: "10px 20px",
-                background: "#0f5f48",
-                color: "#fff",
-                fontWeight: "700",
-              }}
-            >
-              Save
-            </button>
-
-            <button
-              type="button"
-              onClick={deleteMeetingDateChange}
-              disabled={meetingDateChangeLoading}
-              style={{
-                border: "none",
-                borderRadius: "8px",
-                padding: "10px 20px",
-                background: "#b94a48",
-                color: "#fff",
-                fontWeight: "700",
-              }}
-            >
-              Delete
-            </button>
-
-            <button
-              type="button"
-              onClick={loadMeetingDateChangeFromDatabase}
-              disabled={meetingDateChangeLoading}
-              style={{
-                border: "1px solid #c5dcd2",
-                borderRadius: "8px",
-                padding: "10px 20px",
-                background: "#fff",
-                color: "#31584c",
-                fontWeight: "700",
-              }}
-            >
-              List
-            </button>
-          </div>
-        </div>
-      </div>
+                  <option>{MEETING_NO_CHANGE}</option>
+                  <option>{MEETING_REQUEST}</option>
+                </select>
+              </td>
+            </tr>
+          ))}
+          <tr>
+            <td colSpan={2} style={{ ...mdCell, textAlign: "center" }}>
+              <button type="button" style={mdButton} disabled={meetingDateChangeLoading} onClick={saveMeetingDateGroups}>Save</button>{" "}
+              <button type="button" style={mdButton} disabled={meetingDateChangeLoading} onClick={loadMeetingDateGroups}>List</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   );
 }
-
+ 
 if (item === "Req.for Data Entry Extn") {
   return (
     <div className="req-data-entry-extension-page">
