@@ -10903,6 +10903,62 @@ MASTER_LAYOUTS["CR 16 - Income & Expenditure - Period"] = {
   },
 };
 
+// Req.Mt.Dt.Change -> List: groups of the cluster that asked for a meeting date change but are not approved / updated yet
+MASTER_LAYOUTS["Meeting Date Change Requests Pending"] = {
+  sources: { requests: "/meeting-date-change", approvals: "/change-meeting-date", groups: "/vazhvathrams", clusters: "/clusters" },
+  build: ({ requests, approvals, groups, clusters }) => {
+    const params = new URLSearchParams(window.location.search);
+    const wantedCluster = normText(params.get("cluster") || "");
+    const codeOf = (text) => (String(text || "").match(/\d{5,8}/) || [""])[0];
+    const approvedCodes = new Set(
+      approvals.filter((a) => a.approved).map((a) => codeOf(a.groupName)).filter(Boolean)
+    );
+    const groupOf = {};
+    groups.forEach((v) => { groupOf[String(v.vazhvathramCode).trim()] = v; });
+    const items = [];
+    requests.forEach((q) => {
+      if (!/^request/i.test(String(q.option || ""))) return;
+      const code = codeOf(q.groupName);
+      const v = groupOf[code];
+      if (!v || (wantedCluster && normText(v.clusterName) !== wantedCluster)) return;
+      if (approvedCodes.has(code)) return;
+      items.push({ code, name: String(v.vazhvathramName || "").toUpperCase(), date: String(q.requestedDate || "") });
+    });
+    items.sort((a, b) => a.date.localeCompare(b.date) || a.code.localeCompare(b.code));
+    const cl = clusters.find((c) => normText(c.clusterName) === wantedCluster) || {};
+    return [{ id: "mdc", cluster: `${cl.clusterCode || ""} - ${cl.clusterName || params.get("cluster") || ""}`, items }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #000", padding: "1px 4px", fontSize: "15px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    return (
+      <div style={{ padding: "12px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", minHeight: "100vh", boxSizing: "border-box" }}>
+        <table style={{ borderCollapse: "collapse", margin: "0 auto" }}>
+          <tbody>
+            <tr><td colSpan={5} style={{ ...head, fontSize: "19px", textAlign: "left" }}>List of Groups Requested for Changing Meeting Date But Not Approved/Updated</td></tr>
+            <tr><td colSpan={5} style={{ ...head, fontSize: "15px" }}>Cluster : {r.cluster}</td></tr>
+            <tr>
+              <td style={head}>Group Code</td><td style={head}>Group Name</td><td style={head}>Requested Date</td>
+              <td style={head}>Approved</td><td style={head}>Updated</td>
+            </tr>
+            {r.items.map((x, i) => (
+              <tr key={i}>
+                <td style={{ ...cell, textAlign: "center" }}>{x.code}</td>
+                <td style={cell}>{x.name}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{x.date}</td>
+                <td style={{ ...cell, textAlign: "center" }}>N</td>
+                <td style={{ ...cell, textAlign: "center" }}>N</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
 MASTER_LAYOUTS["LOCK02 - Monthly Journal Passed Details"] = {
   ...MASTER_LAYOUTS["LOCK01 - Status of Data Lock"],
   build: (data) =>
@@ -44960,7 +45016,7 @@ if (item === "Req.Mt.Dt.Change") {
           <tr>
             <td colSpan={2} style={{ ...mdCell, textAlign: "center" }}>
               <button type="button" style={mdButton} disabled={meetingDateChangeLoading} onClick={saveMeetingDateGroups}>Save</button>{" "}
-              <button type="button" style={mdButton} disabled={meetingDateChangeLoading} onClick={loadMeetingDateGroups}>List</button>
+              <button type="button" style={mdButton} onClick={() => openResultInNewTab({ page: "masterList", type: "all", extra: { report: "Meeting Date Change Requests Pending" } })}>List</button>
             </td>
           </tr>
         </tbody>
