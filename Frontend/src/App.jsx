@@ -10627,6 +10627,82 @@ MASTER_LAYOUTS["CR 13 - Member Poverty Reduction Fund Details"] = {
   },
 };
 
+// CR 14 - Insurance Paid Details (social security receipts of the members of the cluster, whole financial year)
+const CR14_HEADS = [
+  ["memberLife", "1311", "Social Security Programme - Member Life", "Member Life"],
+  ["spouseLife", "1312", "Social Security Programme - Spouse Life", "Spouse Life"],
+  ["livestock", "1313", "Social Security Programme - Livestock", "Livestock"],
+  ["health", "1314", "Social Security Programme - Health", "Health"],
+  ["pension", "1315", "Social Security Programme - Pension", "Pension"],
+  ["endowment", "1316", "Social Security Programme - Endowment", "Endowment"],
+  ["crop", "1317", "Social Security Programme - Crop", "Crop"],
+  ["tataAiaMember", "1318", "Tata-AIA-Member", "Tata AIA - Member"],
+  ["tataAiaSpouse", "1319", "Tata AIA - Spouse", "Tata AIA - Spouse"],
+];
+MASTER_LAYOUTS["CR 14 - Insurance Paid Details"] = {
+  sources: { ...CR_SOURCES },
+  build: (src) => {
+    const { main, members, receipts } = src;
+    const params = new URLSearchParams(window.location.search);
+    const wantedCluster = normText(params.get("cluster") || "");
+    const startYear = Number(CURRENT_FINANCIAL_YEAR.apiStartDate.slice(0, 4));
+    const from = new Date(startYear, 3, 1, 0, 0, 0);
+    const to = new Date(startYear + 1, 2, 31, 23, 59, 59);
+    const groupOf = {};
+    main.forEach((v) => { groupOf[normText(v.vazhvathramCode)] = v; });
+    const memberOf = {};
+    members.forEach((m) => { memberOf[String(m.memberCode || "").trim()] = m; });
+    const items = [];
+    receipts.forEach((r) => {
+      const d = ledgerDate(r.receiptDate);
+      if (!d || d < from || d > to) return;
+      const m = memberOf[String(r.memberCode || "").trim()];
+      if (!m) return;
+      const v = groupOf[normText(m.vazhvathramCode)];
+      if (!v || (wantedCluster && normText(v.clusterName) !== wantedCluster)) return;
+      CR14_HEADS.forEach(([field, code, name, scheme]) => {
+        const amount = ledgerNum(r[field]);
+        if (!amount) return;
+        const yob = Number(String(m.yearOfBirth || "").slice(0, 4)) || 0;
+        items.push({
+          cluster: v.clusterName, group: v.vazhvathramName, village: v.villageName || "",
+          memberCode: m.memberCode, memberName: m.memberName, yob: yob || "", age: yob ? startYear - yob : "",
+          husband: m.husbandFatherName || "", date: d, dateText: ledgerText(d), code, name, amount, scheme,
+        });
+      });
+    });
+    items.sort((a, b) => String(a.memberCode).localeCompare(String(b.memberCode), undefined, { numeric: true }) || a.date - b.date);
+    return [{ id: "cr14", year: startYear, items }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #000", padding: "1px 3px", fontSize: "15px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    const heads = ["Sl. No.", "Cluster", "Vazhvathram", "Village", "Member Code", "Member Name", "Year of Birth", `Age as on ${r.year}`, "Husband / Father Name", "Receipt Date", "Sub Ledger Code", "Sub Ledger Name", "Receipt Amount", "Scheme"];
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", minHeight: "100vh", boxSizing: "border-box", overflow: "auto" }}>
+        <table style={{ borderCollapse: "collapse", width: "100%" }}>
+          <tbody>
+            <tr><td colSpan={heads.length} style={{ ...head, fontSize: "20px" }}>CR 14 - Insurance Paid Details</td></tr>
+            <tr>{heads.map((h) => <td key={h} style={head}>{h}</td>)}</tr>
+            {r.items.map((x, i) => (
+              <tr key={i}>
+                <td style={{ ...cell, textAlign: "right" }}>{i + 1}</td><td style={cell}>{x.cluster}</td><td style={cell}>{x.group}</td><td style={cell}>{x.village}</td>
+                <td style={cell}>{x.memberCode}</td><td style={cell}>{x.memberName}</td>
+                <td style={{ ...cell, textAlign: "right" }}>{x.yob}</td><td style={{ ...cell, textAlign: "right" }}>{x.age}</td>
+                <td style={cell}>{x.husband}</td><td style={{ ...cell, textAlign: "center" }}>{x.dateText}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{x.code}</td><td style={cell}>{x.name}</td>
+                <td style={{ ...cell, textAlign: "right" }}>{x.amount}</td><td style={cell}>{x.scheme}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
 MASTER_LAYOUTS["LOCK02 - Monthly Journal Passed Details"] = {
   ...MASTER_LAYOUTS["LOCK01 - Status of Data Lock"],
   build: (data) =>
@@ -24023,6 +24099,8 @@ rows = filterReportRecordsByContext(
                   ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 12 - Programme Support Repayment Status", month: clusterMonth } })
                   : String(clusterDisplayedSelection).startsWith("CR 13")
                   ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 13 - Member Poverty Reduction Fund Details", month: clusterMonth } })
+                  : String(clusterDisplayedSelection).startsWith("CR 14")
+                  ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 14 - Insurance Paid Details", month: clusterMonth } })
                   : openResultInNewTab({ page: "clusterReportFull", type: "all" })
                 }
               >
