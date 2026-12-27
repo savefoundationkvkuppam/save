@@ -10978,7 +10978,7 @@ MASTER_LAYOUTS["Data Entry Extension Requests"] = {
       const code = codeOf(q.groupName);
       const v = groupOf[code];
       if (!v || (wantedCluster && normText(v.clusterName) !== wantedCluster)) return;
-      items.push({ code, name: String(v.vazhvathramName || "").toUpperCase(), date: String(q.requestedUpto || ""), approved: q.approved ? "Y" : "N" });
+      items.push({ code, name: String(v.vazhvathramName || "").toUpperCase(), reqDate: String(q.requestedDate || ""), date: String(q.requestedUpto || ""), approvedUpto: q.approved ? String(q.requestedUpto || "") : "", approved: q.approved ? "Y" : "N" });
     });
     items.sort((a, b) => a.date.localeCompare(b.date) || a.code.localeCompare(b.code));
     const cl = clusters.find((c) => normText(c.clusterName) === wantedCluster) || {};
@@ -10993,14 +10993,20 @@ MASTER_LAYOUTS["Data Entry Extension Requests"] = {
       <div style={{ padding: "12px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", minHeight: "100vh", boxSizing: "border-box" }}>
         <table style={{ borderCollapse: "collapse", margin: "0 auto" }}>
           <tbody>
-            <tr><td colSpan={4} style={{ ...head, fontSize: "19px", textAlign: "left" }}>List of Groups {r.approvedOnly ? "Approved" : "Requested"} for Data Entry Extension</td></tr>
-            <tr><td colSpan={4} style={{ ...head, fontSize: "15px" }}>Cluster : {r.cluster}</td></tr>
-            <tr><td style={head}>Group Code</td><td style={head}>Group Name</td><td style={head}>Requested Upto</td><td style={head}>Approved</td></tr>
+            <tr><td colSpan={r.approvedOnly ? 6 : 5} style={{ ...head, fontSize: "19px" }}>{r.approvedOnly ? "List of Groups Approved for Extension" : "List of Groups Requested for Data Entry Extension"}</td></tr>
+            <tr><td colSpan={r.approvedOnly ? 6 : 5} style={{ ...head, fontSize: "15px" }}>Cluster : {r.cluster}</td></tr>
+            <tr>
+              <td style={head}>Group Code</td><td style={head}>Group Name</td><td style={head}>Requested Date</td><td style={head}>Requested Upto</td>
+              {r.approvedOnly ? <td style={head}>Approved Upto</td> : null}
+              <td style={head}>Approved</td>
+            </tr>
             {r.items.map((x, i) => (
               <tr key={i}>
                 <td style={{ ...cell, textAlign: "center" }}>{x.code}</td>
                 <td style={cell}>{x.name}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{x.reqDate}</td>
                 <td style={{ ...cell, textAlign: "center" }}>{x.date}</td>
+                {r.approvedOnly ? <td style={{ ...cell, textAlign: "center" }}>{x.approvedUpto}</td> : null}
                 <td style={{ ...cell, textAlign: "center" }}>{x.approved}</td>
               </tr>
             ))}
@@ -24901,7 +24907,7 @@ function App() {
         if (wantsExtension && row.id) {
           await apiRequest(`/data-entry-extension/${row.id}`, { method: "PUT", body: JSON.stringify(payload) });
         } else if (wantsExtension) {
-          await apiRequest("/data-entry-extension", { method: "POST", body: JSON.stringify(payload) });
+          await apiRequest("/data-entry-extension", { method: "POST", body: JSON.stringify({ ...payload, requestedDate: new Date().toLocaleDateString("en-CA") }) });
         } else if (row.id) {
           await apiRequest(`/data-entry-extension/${row.id}`, { method: "DELETE" });
         }
