@@ -11017,6 +11017,64 @@ MASTER_LAYOUTS["Data Entry Extension Requests"] = {
   },
 };
 
+// Req. For Edit -> Requested List / Approved List
+MASTER_LAYOUTS["Edit Requests"] = {
+  sources: { requests: "/request-edit-transactions", groups: "/vazhvathrams", clusters: "/clusters" },
+  build: ({ requests, groups, clusters }) => {
+    const params = new URLSearchParams(window.location.search);
+    const wantedCluster = normText(params.get("cluster") || "");
+    const approvedOnly = params.get("kind") === "approved";
+    const upto = params.get("upto") || "";
+    const codeOf = (text) => (String(text || "").match(/\d{5,8}/) || [""])[0];
+    const groupOf = {};
+    groups.forEach((v) => { groupOf[String(v.vazhvathramCode).trim()] = v; });
+    const items = [];
+    requests.forEach((q) => {
+      if (!/^request/i.test(String(q.option || ""))) return;
+      if (approvedOnly && !q.approved) return;
+      if (upto && String(q.requestedUpto || "") !== upto) return;
+      const code = codeOf(q.groupName);
+      const v = groupOf[code];
+      if (!v || (wantedCluster && normText(v.clusterName) !== wantedCluster)) return;
+      items.push({ code, name: String(v.vazhvathramName || "").toUpperCase(), reqDate: String(q.requestedDate || ""), date: String(q.requestedUpto || ""), approvedUpto: q.approved ? String(q.requestedUpto || "") : "", approved: q.approved ? "Y" : "N" });
+    });
+    const cl = clusters.find((c) => normText(c.clusterName) === wantedCluster) || {};
+    return [{ id: "edr", approvedOnly, cluster: `${cl.clusterCode || ""} - ${cl.clusterName || params.get("cluster") || ""}`, items }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #000", padding: "1px 4px", fontSize: "15px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    const span = r.approvedOnly ? 6 : 5;
+    return (
+      <div style={{ padding: "12px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", minHeight: "100vh", boxSizing: "border-box" }}>
+        <table style={{ borderCollapse: "collapse", margin: "0 auto" }}>
+          <tbody>
+            <tr><td colSpan={span} style={{ ...head, fontSize: "19px" }}>{r.approvedOnly ? "List of Groups Approved for Editing" : "List of Groups Requested for Editing"}</td></tr>
+            <tr><td colSpan={span} style={{ ...head, fontSize: "15px" }}>Cluster : {r.cluster}</td></tr>
+            <tr>
+              <td style={head}>Group Code</td><td style={head}>Group Name</td><td style={head}>Requested Date</td><td style={head}>Requested Upto</td>
+              {r.approvedOnly ? <td style={head}>Approved Upto</td> : null}
+              <td style={head}>Approved</td>
+            </tr>
+            {r.items.map((x, i) => (
+              <tr key={i}>
+                <td style={{ ...cell, textAlign: "center" }}>{x.code}</td>
+                <td style={cell}>{x.name}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{x.reqDate}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{x.date}</td>
+                {r.approvedOnly ? <td style={{ ...cell, textAlign: "center" }}>{x.approvedUpto}</td> : null}
+                <td style={{ ...cell, textAlign: "center" }}>{x.approved}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
 MASTER_LAYOUTS["LOCK02 - Monthly Journal Passed Details"] = {
   ...MASTER_LAYOUTS["LOCK01 - Status of Data Lock"],
   build: (data) =>
@@ -24575,6 +24633,85 @@ function App() {
   // REQUEST FOR EDITING TRANSACTIONS
   // PostgreSQL-backed state
   // =========================================================
+
+    // Req. For Edit - one row for every group of the selected cluster (like the old Dhanam screen)
+  const EDIT_NO_NEED = "No Need for Edit";
+  const EDIT_REQUEST = "Request for Edit";
+  const [reqEditGroups, setReqEditGroups] = useState([]);
+
+  const loadReqEditGroups = async () => {
+    try {
+      setReqEditLoading(true);
+      const [vazhvathrams, saved] = await Promise.all([
+        apiRequest("/vazhvathrams"),
+        reqEditRequestDate
+          ? apiRequest(`/request-edit-transactions?requestedUpto=${encodeURIComponent(reqEditRequestDate)}`)
+          : Promise.resolve([]),
+      ]);
+      const wanted = String(selectedCluster || "").trim().toLowerCase();
+      const savedByGroup = {};
+      (Array.isArray(saved) ? saved : []).forEach((record) => {
+        savedByGroup[String(record.groupName || "").trim().toLowerCase()] = record;
+      });
+      const list = (Array.isArray(vazhvathrams) ? vazhvathrams : [])
+        .filter((v) => !wanted || String(v.clusterName || "").trim().toLowerCase() === wanted)
+        .sort((a, b) => String(a.vazhvathramCode).localeCompare(String(b.vazhvathramCode), undefined, { numeric: true }))
+        .map((v) => {
+          const label = `${v.vazhvathramCode} - ${String(v.vazhvathramName || "").toUpperCase()}`;
+          const record = savedByGroup[label.toLowerCase()];
+          return {
+            label,
+            id: record ? record.id : null,
+            approved: record ? !!record.approved : false,
+            option: record && /^request/i.test(String(record.option || "")) ? EDIT_REQUEST : EDIT_NO_NEED,
+          };
+        });
+      setReqEditGroups(list);
+    } catch (error) {
+      console.error("Could not load Request for Editing groups:", error);
+      alert(`Unable to load Request for Editing data.\n${error.message}`);
+    } finally {
+      setReqEditLoading(false);
+    }
+  };
+
+  const setReqEditGroupOption = (label, option) => {
+    setReqEditGroups((previous) => previous.map((row) => (row.label === label ? { ...row, option } : row)));
+  };
+
+  const saveReqEditGroups = async () => {
+    if (!reqEditRequestDate) {
+      alert("Please enter Requested Upto.");
+      return;
+    }
+    if (reqEditGroups.length === 0) {
+      alert("There are no groups to save.");
+      return;
+    }
+    try {
+      setReqEditLoading(true);
+      for (const row of reqEditGroups) {
+        const wantsEdit = row.option === EDIT_REQUEST;
+        const payload = { requestedUpto: reqEditRequestDate, groupName: row.label, option: row.option, approved: row.approved };
+        if (wantsEdit && row.id) {
+          await apiRequest(`/request-edit-transactions/${row.id}`, { method: "PUT", body: JSON.stringify(payload) });
+        } else if (wantsEdit) {
+          await apiRequest("/request-edit-transactions", { method: "POST", body: JSON.stringify({ ...payload, requestedDate: new Date().toLocaleDateString("en-CA") }) });
+        } else if (row.id) {
+          await apiRequest(`/request-edit-transactions/${row.id}`, { method: "DELETE" });
+        }
+      }
+      alert("Request for Editing requests saved successfully!");
+      await loadReqEditGroups();
+    } catch (error) {
+      console.error("Request for Editing save error:", error);
+      alert(`Unable to save Request for Editing requests.\n${error.message}`);
+    } finally {
+      setReqEditLoading(false);
+    }
+  };
+
+  
   const [reqEditRequestDate, setReqEditRequestDate] = useState("");
   const [reqEditRows, setReqEditRows] = useState([]);
   const [reqEditLoading, setReqEditLoading] = useState(false);
@@ -26615,7 +26752,15 @@ useEffect(() => {
   const [selectedCluster, setSelectedCluster] = useState("");
 
   const [selectedVazhvathram, setSelectedVazhvathram] = useState("");
-
+  
+  // Req. For Edit: show the groups as soon as the screen is opened (or the cluster / date is changed)
+  useEffect(() => {
+    if (selectedOthersItem === "Req. For Edit") {
+      loadReqEditGroups();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedOthersItem, selectedCluster, reqEditRequestDate]);
+  
   
   // Req.for Data Entry Extn: show the groups as soon as the screen is opened (or the cluster / date is changed)
   useEffect(() => {
@@ -45226,108 +45371,65 @@ if (item === "Req.Mt.Dt.Change") {
     </div>
   );
 }
- 
-if (item === "Req. For Edit") {
+ if (item === "Req. For Edit") {
+  const edCell = { border: "1px solid #777", padding: "3px 4px", background: "#dcebd7", fontSize: "15px" };
+  const edButton = { padding: "4px 14px", border: "1px solid #777", background: "#f4fbf1", cursor: "pointer", fontSize: "15px" };
+  const openEditList = (kind) => openResultInNewTab({
+    page: "masterList", type: "all",
+    extra: { report: "Edit Requests", kind, upto: reqEditRequestDate || "" },
+  });
   return (
-    <div className="req-edit-transactions-page">
-      <div className="req-edit-transactions-card">
-
-        <div className="req-edit-title">
-          Request for Editing the Transactions
-        </div>
-
-        <div className="req-edit-request-row">
-          <strong>Requested Upto</strong>
-
-          <input
-            type="date"
-            className="req-edit-date-input"
-            value={reqEditRequestDate}
-            onChange={(e) => setReqEditRequestDate(e.target.value)}
-          />
-
-          <button
-            type="button"
-            onClick={() => loadReqEditRows(false)}
-            disabled={reqEditLoading}
-          >
-            Requested List
-          </button>
-
-          <button
-            type="button"
-            onClick={() => loadReqEditRows(true)}
-            disabled={reqEditLoading}
-          >
-            Approved List
-          </button>
-        </div>
-
-        <div className="req-edit-table-header">
-          <strong>Group</strong>
-          <strong>Choose the option</strong>
-
-          <button
-            type="button"
-            onClick={saveReqEditRows}
-            disabled={reqEditLoading}
-          >
-            Save
-          </button>
-        </div>
-
-        <div className="req-edit-data-rows">
-          {reqEditRows.length ? (
-            reqEditRows.map((row, index) => (
-              <div
-                className={`req-edit-data-row ${
-                  selectedReqEditId === row.id ? "req-edit-selected" : ""
-                }`}
-                key={row.id || `${row.groupName}-${index}`}
-                onClick={() => row.id && setSelectedReqEditId(row.id)}
-              >
-                <span>{row.groupName}</span>
-                <input
-                  type="text"
+    <div style={{ padding: "12px", fontFamily: "'Times New Roman', serif" }}>
+      <table style={{ borderCollapse: "collapse", margin: "0 auto", width: "700px", maxWidth: "100%" }}>
+        <tbody>
+          <tr><td colSpan={2} style={{ ...edCell, textAlign: "center", fontWeight: "bold", fontSize: "19px" }}>Request for Editing the Transactions</td></tr>
+          <tr>
+            <td colSpan={2} style={{ ...edCell, textAlign: "center" }}>
+              <strong>Requested Upto : </strong>
+              <input
+                type="date"
+                value={reqEditRequestDate}
+                onChange={(e) => setReqEditRequestDate(e.target.value)}
+                style={{ padding: "3px 5px", border: "1px solid #777" }}
+              />{" "}
+              <button type="button" style={edButton} onClick={() => openEditList("requested")}>Requested List</button>{" "}
+              <button type="button" style={edButton} onClick={() => openEditList("approved")}>Approved List</button>
+            </td>
+          </tr>
+          <tr>
+            <td style={{ ...edCell, textAlign: "center", fontWeight: "bold", fontSize: "18px" }}>Group</td>
+            <td style={{ ...edCell, textAlign: "center", fontWeight: "bold", fontSize: "18px" }}>
+              Choose the option{" "}
+              <button type="button" style={edButton} disabled={reqEditLoading} onClick={saveReqEditGroups}>Save</button>
+            </td>
+          </tr>
+          {reqEditGroups.map((row) => (
+            <tr key={row.label}>
+              <td style={edCell}>{row.label}</td>
+              <td style={edCell}>
+                <select
                   value={row.option}
-                  onChange={(e) =>
-                    setReqEditRows((previous) =>
-                      previous.map((record, rowIndex) =>
-                        rowIndex === index
-                          ? { ...record, option: e.target.value }
-                          : record
-                      )
-                    )
-                  }
-                  placeholder="Enter option"
-                />
-              </div>
-            ))
-          ) : (
-            <div className="req-edit-empty-row">
-              Click List to load groups from PostgreSQL.
-            </div>
-          )}
-        </div>
-
-        <div className="req-edit-bottom-buttons">
-          <button type="button" onClick={saveReqEditRows} disabled={reqEditLoading}>
-            Save
-          </button>
-
-          <button type="button" onClick={listReqEditGroups} disabled={reqEditLoading}>
-            List
-          </button>
-
-          <button type="button" onClick={deleteReqEditRequest} disabled={reqEditLoading}>
-            Delete
-          </button>
-        </div>
-
-      </div>
+                  onChange={(e) => setReqEditGroupOption(row.label, e.target.value)}
+                  style={{ width: "100%", padding: "4px", fontSize: "15px" }}
+                >
+                  <option>{EDIT_NO_NEED}</option>
+                  <option>{EDIT_REQUEST}</option>
+                </select>
+              </td>
+            </tr>
+          ))}
+          <tr>
+            <td colSpan={2} style={{ ...edCell, textAlign: "center" }}>
+              <button type="button" style={edButton} disabled={reqEditLoading} onClick={saveReqEditGroups}>Save</button>{" "}
+              <button type="button" style={edButton} onClick={() => openEditList("requested")}>List</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   );
 }
+
     // =========================================================
     // REQUEST MEMBER LOAN INTEREST RATE CHANGE
     // Legacy SAVE table screen
