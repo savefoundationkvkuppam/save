@@ -17,6 +17,7 @@ public class RequestEditTransaction {
     private String option;
 
     private boolean approved = false;
+    private String requestedDate;
 
     public RequestEditTransaction() {}
 
@@ -29,5 +30,11 @@ public class RequestEditTransaction {
     public void setOption(String option) { this.option = option; }
     public boolean isApproved() { return approved; }
     public void setApproved(boolean approved) { this.approved = approved; }
+    public String getRequestedDate() {
+        return requestedDate;
+    }
+    public void setRequestedDate(String requestedDate) {
+        this.requestedDate = requestedDate;
+    }
 }
 
