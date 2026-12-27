@@ -24974,14 +24974,6 @@ function App() {
       setMeetingDateChangeLoading(false);
     }
   };
-
-  // show the groups as soon as the screen is opened (or the cluster is changed)
-  useEffect(() => {
-    if (selectedOthersItem === "Req.Mt.Dt.Change") {
-      loadMeetingDateGroups();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedOthersItem, selectedCluster]);
   
   const [meetingDateChangeRows, setMeetingDateChangeRows] = useState([]);
   const [meetingDateChangeLoading, setMeetingDateChangeLoading] = useState(false);
@@ -26432,6 +26424,14 @@ useEffect(() => {
   const [selectedCluster, setSelectedCluster] = useState("");
 
   const [selectedVazhvathram, setSelectedVazhvathram] = useState("");
+  
+  // Req.Mt.Dt.Change: show the groups as soon as the screen is opened (or the cluster is changed)
+  useEffect(() => {
+    if (selectedOthersItem === "Req.Mt.Dt.Change") {
+      loadMeetingDateGroups();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedOthersItem, selectedCluster]);
 
   // =========================================================
 // OPEN LIST / EXECUTE RESULT IN NEW TAB
