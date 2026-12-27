@@ -11133,6 +11133,62 @@ MASTER_LAYOUTS["Interest Rate Requests"] = {
   },
 };
 
+// Change Meeting Dt. -> groups approved for changing the meeting date but not updated yet
+MASTER_LAYOUTS["Meeting Date Approved Not Updated"] = {
+  sources: { requests: "/meeting-date-change", approvals: "/change-meeting-date", groups: "/vazhvathrams", clusters: "/clusters" },
+  build: ({ requests, approvals, groups, clusters }) => {
+    const params = new URLSearchParams(window.location.search);
+    const wantedCluster = normText(params.get("cluster") || "");
+    const codeOf = (text) => (String(text || "").match(/\d{5,8}/) || [""])[0];
+    const groupOf = {};
+    groups.forEach((v) => { groupOf[String(v.vazhvathramCode).trim()] = v; });
+    const requestDate = {};
+    requests.forEach((q) => { requestDate[codeOf(q.groupName)] = String(q.requestedDate || ""); });
+    const items = [];
+    approvals.forEach((a) => {
+      if (!a.approved) return;
+      const code = codeOf(a.groupName);
+      const v = groupOf[code];
+      if (!v || (wantedCluster && normText(v.clusterName) !== wantedCluster)) return;
+      const updated = String(v.meetingDate || "").trim() === String(a.meetingDate || "").trim();
+      if (updated) return;
+      items.push({ code, name: String(v.vazhvathramName || "").toUpperCase(), reqDate: requestDate[code] || "", upto: String(a.changeDate || ""), approved: "Y", updated: "N" });
+    });
+    const cl = clusters.find((c) => normText(c.clusterName) === wantedCluster) || {};
+    return [{ id: "cmu", cluster: `${cl.clusterCode || ""} - ${cl.clusterName || params.get("cluster") || ""}`, items }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #000", padding: "1px 4px", fontSize: "15px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    return (
+      <div style={{ padding: "12px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", minHeight: "100vh", boxSizing: "border-box" }}>
+        <table style={{ borderCollapse: "collapse", margin: "0 auto" }}>
+          <tbody>
+            <tr><td colSpan={6} style={{ ...head, fontSize: "19px" }}>List of Groups Approved for Changing Meeting Date but Not Updated the Meeting Date</td></tr>
+            <tr><td colSpan={6} style={{ ...head, fontSize: "15px" }}>Cluster : {r.cluster}</td></tr>
+            <tr>
+              <td style={head}>Group Code</td><td style={head}>Group Name</td><td style={head}>Requested Date</td>
+              <td style={head}>Approved Upto</td><td style={head}>Approved</td><td style={head}>Updated</td>
+            </tr>
+            {r.items.map((x, i) => (
+              <tr key={i}>
+                <td style={{ ...cell, textAlign: "center" }}>{x.code}</td>
+                <td style={cell}>{x.name}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{x.reqDate}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{x.upto}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{x.approved}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{x.updated}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
 MASTER_LAYOUTS["LOCK02 - Monthly Journal Passed Details"] = {
   ...MASTER_LAYOUTS["LOCK01 - Status of Data Lock"],
   build: (data) =>
@@ -41124,6 +41180,27 @@ const [selectedInterestRateId, setSelectedInterestRateId] = useState(null);
     // PostgreSQL-backed meeting date changes.
     // =========================================================
     const [changeMeetingDate, setChangeMeetingDate] = useState("");
+    
+    // Change Meeting Dt. - group details of the selected cluster (like the old Dhanam screen)
+    const [cmGroups, setCmGroups] = useState({ cluster: "", rows: [] });
+    useEffect(() => {
+      if (selectedOthersItem !== "Change Meeting Dt.") return;
+      (async () => {
+        try {
+          const [vazhvathrams, clusters] = await Promise.all([apiRequest("/vazhvathrams"), apiRequest("/clusters")]);
+          const wanted = String(selectedCluster || "").trim().toLowerCase();
+          const cl = (Array.isArray(clusters) ? clusters : []).find((c) => String(c.clusterName || "").trim().toLowerCase() === wanted) || {};
+          const rows = (Array.isArray(vazhvathrams) ? vazhvathrams : [])
+            .filter((v) => !wanted || String(v.clusterName || "").trim().toLowerCase() === wanted)
+            .sort((a, b) => String(a.vazhvathramCode).localeCompare(String(b.vazhvathramCode), undefined, { numeric: true }));
+          setCmGroups({ cluster: `${cl.clusterCode || ""} - ${cl.clusterName || selectedCluster || ""}`, rows });
+        } catch (error) {
+          console.error("Could not load group details:", error);
+          alert(`Unable to load group details.\n${error.message}`);
+        }
+      })();
+    }, [selectedOthersItem, selectedCluster]);
+    
     const [changeMeetingRows, setChangeMeetingRows] = useState([]);
     const [changeMeetingLoading, setChangeMeetingLoading] = useState(false);
 
@@ -45729,155 +45806,51 @@ if (item === "Mark Dissolved Gps") {
     // the database later.
     // =========================================================
     if (item === "Change Meeting Dt.") {
-      return (
-        <div className="change-meeting-date-page">
-          <div className="change-meeting-date-card">
-            <div className="change-meeting-date-title">
-              Update Meeting Date Of Groups
-            </div>
-
-            <div className="change-meeting-date-warning">
-              You need to select the Group for which you want to change the
-              Meeting Date from Top Frame
-            </div>
-
-            <div className="change-meeting-date-toolbar">
-              <span>DATE :</span>
-
-              <input
-                type="text"
-                value={changeMeetingDate}
-                onChange={(e) => setChangeMeetingDate(e.target.value)}
-                className="change-meeting-date-input"
-              />
-
-              <button
-                type="button"
-                onClick={() => loadChangeMeetingDates(false)}
-                disabled={changeMeetingLoading}
-              >
-                {changeMeetingLoading ? "..." : "List"}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => loadChangeMeetingDates(true)}
-                disabled={changeMeetingLoading}
-              >
-                Approved Grps
-              </button>
-            </div>
-
-            <div className="change-meeting-date-header">
-              <div>Group Name</div>
-              <div>Meeting Date</div>
-              <div className="change-meeting-date-header-actions">
-                <button
-                  type="button"
-                  onClick={saveChangeMeetingDate}
-                  disabled={changeMeetingLoading}
-                >
-                  Save
-                </button>
-
-                <button
-                  type="button"
-                  onClick={addChangeMeetingRow}
-                  disabled={changeMeetingLoading}
-                >
-                  New
-                </button>
-              </div>
-            </div>
-
-            <div className="change-meeting-date-rows">
-              {changeMeetingRows.length === 0 ? (
-                <div className="change-meeting-date-empty">
-                  No group details available.
-                </div>
-              ) : (
-                changeMeetingRows.map((row, index) => (
-                  <div
-                    className="change-meeting-date-row"
-                    key={row.id || `change-meeting-${index}`}
-                  >
-                    <input
-                      type="text"
-                      value={row.groupName}
-                      onChange={(e) =>
-                        updateChangeMeetingRow(
-                          index,
-                          "groupName",
-                          e.target.value
-                        )
-                      }
-                      aria-label="Group Name"
-                    />
-
-                    <input
-                      type="text"
-                      value={row.meetingDate}
-                      onChange={(e) =>
-                        updateChangeMeetingRow(
-                          index,
-                          "meetingDate",
-                          e.target.value
-                        )
-                      }
-                      aria-label="Meeting Date"
-                    />
-
-                    <div className="change-meeting-date-row-actions">
-                      <label>
-                        <input
-                          type="checkbox"
-                          checked={Boolean(row.approved)}
-                          onChange={(e) =>
-                            updateChangeMeetingRow(
-                              index,
-                              "approved",
-                              e.target.checked
-                            )
-                          }
-                        />
-                        Approved
-                      </label>
-
-                      <button
-                        type="button"
-                        onClick={() => deleteChangeMeetingRow(index)}
-                        disabled={changeMeetingLoading}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-
-            <div className="change-meeting-date-bottom">
-              <button
-                type="button"
-                onClick={saveChangeMeetingDate}
-                disabled={changeMeetingLoading}
-              >
-                {changeMeetingLoading ? "Saving..." : "Save"}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => loadChangeMeetingDates(false)}
-                disabled={changeMeetingLoading}
-              >
-                List
-              </button>
-            </div>
-          </div>
-        </div>
-      );
-    }
-
+  const cmCell = { border: "1px solid #000", padding: "1px 4px", fontSize: "15px", textAlign: "center" };
+  const cmDay = (text) => {
+    const t = String(text || "").trim();
+    const m = t.match(/^(\d{1,2})[-/]\d{1,2}[-/]\d{4}$/) || t.match(/^\d{4}-\d{2}-(\d{2})$/);
+    return m ? String(Number(m[1])) : t;
+  };
+  const cmDate = (text) => {
+    const d = ledgerDate(text);
+    return d ? ledgerText(d) : "";
+  };
+  return (
+    <div style={{ padding: "12px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000" }}>
+      <table style={{ borderCollapse: "collapse", margin: "0 auto" }}>
+        <tbody>
+          <tr><td colSpan={5} style={{ ...cmCell, fontWeight: "bold", fontSize: "19px" }}>Group Details for Cluster : {cmGroups.cluster}</td></tr>
+          <tr>
+            <td style={{ ...cmCell, fontWeight: "bold" }}>Group Code</td>
+            <td style={{ ...cmCell, fontWeight: "bold" }}>Group Name</td>
+            <td style={{ ...cmCell, fontWeight: "bold" }}>Meeting Date</td>
+            <td style={{ ...cmCell, fontWeight: "bold" }}>Date Of Formation</td>
+            <td style={{ ...cmCell, fontWeight: "bold" }}>Quality Check Dt.</td>
+          </tr>
+          {cmGroups.rows.map((v) => (
+            <tr key={v.id || v.vazhvathramCode}>
+              <td style={cmCell}>{v.vazhvathramCode}</td>
+              <td style={{ ...cmCell, textAlign: "left" }}>{v.vazhvathramName}</td>
+              <td style={cmCell}>{cmDay(v.meetingDate)}</td>
+              <td style={cmCell}>{cmDate(v.formationDate)}</td>
+              <td style={cmCell}>{cmDate(v.qualityCheckedDate)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div style={{ textAlign: "center", marginTop: "12px" }}>
+        <button
+          type="button"
+          style={{ padding: "4px 14px", border: "1px solid #777", background: "#f4fbf1", cursor: "pointer", fontSize: "15px" }}
+          onClick={() => openResultInNewTab({ page: "masterList", type: "all", extra: { report: "Meeting Date Approved Not Updated" } })}
+        >
+          Approved Grps
+        </button>
+      </div>
+    </div>
+  );
+}
 
     if (item === "ChangeInt.RatesBank") {
       return (
