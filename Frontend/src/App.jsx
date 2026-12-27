@@ -10527,6 +10527,106 @@ MASTER_LAYOUTS["CR 12 - Programme Support Repayment Status"] = {
   },
 };
 
+// CR 13 - Member Poverty Reduction Fund Details (loans given in the selected month)
+MASTER_LAYOUTS["CR 13 - Member Poverty Reduction Fund Details"] = {
+  sources: { ...CR_SOURCES },
+  build: (src) => {
+    const { main, clusters, members, receipts, payments } = src;
+    const { params, mi, year, from, to } = crMonth();
+    const wantedCluster = normText(params.get("cluster") || "");
+    const groups = main.filter((v) => !wantedCluster || normText(v.clusterName) === wantedCluster);
+    const groupName = {};
+    groups.forEach((v) => { groupName[normText(v.vazhvathramCode)] = v.vazhvathramName; });
+    const memberOf = {};
+    members.forEach((m) => { memberOf[String(m.memberCode || "").trim()] = m; });
+    const loanCode = (type) => {
+      const t = String(type || "");
+      if (/livelihood loan support 1/i.test(t)) return "2211";
+      if (/livelihood loan support 2/i.test(t)) return "2212";
+      if (/housing/i.test(t)) return "2213";
+      return "";
+    };
+    const rows = [];
+    payments.forEach((p) => {
+      const amount = ledgerNum(p.loanAmount);
+      const code = loanCode(p.loanType);
+      const d = ledgerDate(p.voucherDate);
+      if (!amount || !code || !d || d < from || d > to) return;
+      const mc = String(p.memberCode || "").trim();
+      const m = memberOf[mc];
+      const g = m ? normText(m.vazhvathramCode) : "";
+      if (!g || !(g in groupName)) return;
+      // savings and earlier loan outstanding of this member as on the loan date
+      let savings = 0;
+      let prev = 0;
+      receipts.forEach((r) => {
+        if (String(r.memberCode || "").trim() !== mc) return;
+        const rd = ledgerDate(r.receiptDate);
+        if (!rd || rd > d) return;
+        savings += ledgerNum(r.regularSavings) + ledgerNum(r.bulletSavings) + ledgerNum(r.specialSavingsAmount) + ledgerNum(r.specialSavingsMoreAmount);
+        if (code === "2211") prev -= ledgerNum(r.livelihoodLoanSupport1);
+        if (code === "2212") prev -= ledgerNum(r.livelihoodLoanSupport2);
+        if (code === "2213") prev -= ledgerNum(r.housingLoan);
+      });
+      payments.forEach((q) => {
+        if (String(q.memberCode || "").trim() !== mc) return;
+        const qd = ledgerDate(q.voucherDate);
+        if (!qd || qd > d) return;
+        savings -= ledgerNum(q.savings) + ledgerNum(q.bulletSavings) + ledgerNum(q.specialSavingsAmount) + ledgerNum(q.specialSavingsMoreAmount);
+        if (q !== p && qd < d && loanCode(q.loanType) === code) prev += ledgerNum(q.loanAmount);
+      });
+      rows.push({
+        groupCode: m.vazhvathramCode, groupName: groupName[g],
+        status: m.memberStatus || "", memberCode: mc, memberName: m.memberName || p.memberName || "",
+        locked: m.locked ? "Y" : "N", marital: m.maritalStatus || "", category: m.category || "",
+        subLedger: code, loanDate: ledgerText(d), date: d,
+        prev: Math.max(0, Math.round(prev * 100) / 100), savings: Math.round(savings * 100) / 100,
+        amount, inst: ledgerNum(p.instalmentAmount) || "", master: p.purpose && p.purpose !== "Select" ? p.purpose : "", purpose: p.subPurpose || "", record: p.voucherNo || "",
+      });
+    });
+    rows.sort((a, b) => String(a.groupCode).localeCompare(String(b.groupCode), undefined, { numeric: true })
+      || String(a.memberCode).localeCompare(String(b.memberCode), undefined, { numeric: true }) || a.date - b.date);
+    const cl = clusters.find((c) => normText(c.clusterName) === wantedCluster) || {};
+    return [{ id: "cr13", monthYear: `${String(mi + 1).padStart(2, "0")}/${year}`, cluster: `${cl.clusterCode || ""} - ${cl.clusterName || params.get("cluster") || ""}`, items: rows }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #000", padding: "1px 2px", fontSize: "15px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    const num = { ...cell, textAlign: "right" };
+    const total = r.items.reduce((s, x) => s + x.amount, 0);
+    const heads = ["Vazhvathram Code", "Vazhvathram Name", "Status", "Member Code", "Member Name", "Locked", "Marital Status", "Category", "Sub Ledger", "Loan Date", "Prev. Ln.Os", "Total Savings", "Loan amt", "Inst Amt", "Master Purpose", "Purpose", "Cash Book Record No"];
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", minHeight: "100vh", boxSizing: "border-box", overflow: "auto" }}>
+        <table style={{ borderCollapse: "collapse", width: "100%" }}>
+          <tbody>
+            <tr><td colSpan={heads.length} style={{ ...head, fontSize: "20px" }}>CR 13 - Member Poverty Reduction Fund Details - Month/Year : {r.monthYear}</td></tr>
+            <tr>{heads.map((h) => <td key={h} style={head}>{h}</td>)}</tr>
+            <tr><td colSpan={heads.length} style={{ ...head }}>Cluster : {r.cluster}</td></tr>
+            {r.items.map((x, i) => (
+              <tr key={i}>
+                <td style={cell}>{x.groupCode}</td><td style={cell}>{x.groupName}</td><td style={cell}>{x.status}</td>
+                <td style={cell}>{x.memberCode}</td><td style={cell}>{x.memberName}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{x.locked}</td><td style={cell}>{x.marital}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{x.category}</td><td style={{ ...cell, textAlign: "center" }}>{x.subLedger}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{x.loanDate}</td>
+                <td style={num}>{x.prev}</td><td style={num}>{x.savings}</td><td style={num}>{x.amount}</td><td style={num}>{x.inst}</td>
+                <td style={cell}>{x.master}</td><td style={cell}>{x.purpose}</td><td style={num}>{x.record}</td>
+              </tr>
+            ))}
+            <tr style={{ fontWeight: "bold" }}>
+              <td style={cell} colSpan={9} />
+              <td style={{ ...cell, textAlign: "center" }}>Total</td>
+              <td style={cell} /><td style={cell} /><td style={num}>{total}</td><td style={cell} colSpan={4} />
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
 MASTER_LAYOUTS["LOCK02 - Monthly Journal Passed Details"] = {
   ...MASTER_LAYOUTS["LOCK01 - Status of Data Lock"],
   build: (data) =>
@@ -23921,6 +24021,8 @@ rows = filterReportRecordsByContext(
                   ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 11 - Programme Support Outstanding - vazhvathram", month: clusterMonth } })
                   : String(clusterDisplayedSelection).startsWith("CR 12")
                   ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 12 - Programme Support Repayment Status", month: clusterMonth } })
+                  : String(clusterDisplayedSelection).startsWith("CR 13")
+                  ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 13 - Member Poverty Reduction Fund Details", month: clusterMonth } })
                   : openResultInNewTab({ page: "clusterReportFull", type: "all" })
                 }
               >
