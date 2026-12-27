@@ -14,6 +14,7 @@ public class MemberLoanInterestRateRequest {
     private String groupName;
     private String option;
     private boolean approved = false;
+    private String requestedDate;
 
     public MemberLoanInterestRateRequest() {
     }
@@ -52,5 +53,13 @@ public class MemberLoanInterestRateRequest {
 
     public void setApproved(boolean approved) {
         this.approved = approved;
+    }
+    
+    public String getRequestedDate() {
+        return requestedDate;
+    }
+
+    public void setRequestedDate(String requestedDate) {
+        this.requestedDate = requestedDate;
     }
 }
