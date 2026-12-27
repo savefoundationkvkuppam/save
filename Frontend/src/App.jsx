@@ -10703,6 +10703,95 @@ MASTER_LAYOUTS["CR 14 - Insurance Paid Details"] = {
   },
 };
 
+// CR 15 - Receipts & Payments consolidation at cluster level (Vazhvathram wise), from the start of the financial year to the selected month
+MASTER_LAYOUTS["CR 15 - Receipts & Payments - Period"] = {
+  sources: CR_SOURCES,
+  build: (src) => {
+    const { main, clusters } = src;
+    const { params, mi, year, to } = crMonth();
+    const startYear = Number(CURRENT_FINANCIAL_YEAR.apiStartDate.slice(0, 4));
+    const from = new Date(startYear, 3, 1, 0, 0, 0);
+    const wantedCluster = normText(params.get("cluster") || "");
+    const groups = main
+      .filter((v) => !wantedCluster || normText(v.clusterName) === wantedCluster)
+      .sort((a, b) => String(a.vazhvathramCode).localeCompare(String(b.vazhvathramCode), undefined, { numeric: true }));
+    const codes = groups.map((v) => normText(v.vazhvathramCode));
+    const idx = {};
+    codes.forEach((c, i) => { idx[c] = i; });
+    const tx = crTransactions(src).filter((t) => t.g in idx);
+    const dayBefore = new Date(from.getTime() - 1000);
+    const openCash = crBalances(tx, "cash", dayBefore);
+    const openBank = crBalances(tx, "bank", dayBefore);
+    const closeCash = crBalances(tx, "cash", to);
+    const closeBank = crBalances(tx, "bank", to);
+    const heads = { R: {}, P: {} };
+    tx.filter((t) => t.date >= from && t.date <= to).forEach((t) => {
+      const h = heads[t.kind];
+      const key = t.label;
+      if (!h[key]) h[key] = { label: t.label, code: t.code, vals: codes.map(() => 0) };
+      h[key].vals[idx[t.g]] += t.amount;
+    });
+    const sortHeads = (h) => Object.values(h).sort((a, b) =>
+      String(a.code || "9999").localeCompare(String(b.code || "9999")) || a.label.localeCompare(b.label));
+    const byGroup = (map) => codes.map((c) => map[c] || 0);
+    const rec = sortHeads(heads.R);
+    const pay = sortHeads(heads.P);
+    const sumCols = (rowsList, extra) => codes.map((c, i) => rowsList.reduce((s, r) => s + r.vals[i], 0) + extra.reduce((s, e) => s + e[i], 0));
+    const oc = byGroup(openCash);
+    const ob = byGroup(openBank);
+    const cc = byGroup(closeCash);
+    const cb = byGroup(closeBank);
+    const cl = clusters.find((c) => normText(c.clusterName) === wantedCluster) || {};
+    return [{
+      id: "cr15", fromText: `04/${startYear}`, toText: `${mi + 1}/${year}`,
+      cluster: `${cl.clusterCode || ""} - ${cl.clusterName || params.get("cluster") || ""}`,
+      codes: groups.map((v) => v.vazhvathramCode),
+      oc, ob, cc, cb, rec, pay,
+      recTotal: sumCols(rec, [oc, ob]),
+      payTotal: sumCols(pay, [cc, cb]),
+    }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #000", padding: "1px 3px", fontSize: "14px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    const num = (n) => (n ? n : "");
+    const total = (arr) => arr.reduce((a, b) => a + b, 0);
+    const line = (key, label, vals, opts = {}) => (
+      <tr key={key} style={opts.bold ? { fontWeight: "bold" } : undefined}>
+        <td style={cell}>{label}</td>
+        {vals.map((v, i) => <td key={i} style={{ ...cell, textAlign: "right" }}>{opts.zero ? v : num(v)}</td>)}
+        <td style={{ ...cell, textAlign: "right", fontWeight: "bold" }}>{opts.zero || total(vals) ? total(vals) : ""}</td>
+      </tr>
+    );
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", minHeight: "100vh", boxSizing: "border-box", overflow: "auto" }}>
+        <table style={{ borderCollapse: "collapse", width: "100%" }}>
+          <tbody>
+            <tr><td colSpan={r.codes.length + 2} style={{ ...head, fontSize: "16px" }}>CR 15 - Consolidation of Vazhvathramwise Accounts at Cluster Level - Receipts &amp; Payments : From {r.fromText} To {r.toText}</td></tr>
+            <tr><td colSpan={r.codes.length + 2} style={{ ...head, fontSize: "16px" }}>Cluster : {r.cluster}</td></tr>
+            <tr>
+              <td style={head} rowSpan={2}>Receipts</td>
+              <td style={head} colSpan={r.codes.length}>Vazhvathram Code</td>
+              <td style={head} rowSpan={2}>Total</td>
+            </tr>
+            <tr>{r.codes.map((c) => <td key={c} style={head}>{c}</td>)}</tr>
+            {line("oc", "2111-Cash in Hand", r.oc, { zero: true })}
+            {line("ob", "2112-Cash at Bank", r.ob, { zero: true })}
+            {r.rec.map((h) => line(`r${h.label}`, h.label, h.vals))}
+            {line("rt", "Total", r.recTotal, { bold: true, zero: true })}
+            {r.pay.map((h) => line(`p${h.label}`, h.label, h.vals))}
+            {line("cc", "2111-Cash in Hand", r.cc, { zero: true })}
+            {line("cb", "2112-Cash at Bank", r.cb, { zero: true })}
+            {line("pt", "Total", r.payTotal, { bold: true, zero: true })}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
 MASTER_LAYOUTS["LOCK02 - Monthly Journal Passed Details"] = {
   ...MASTER_LAYOUTS["LOCK01 - Status of Data Lock"],
   build: (data) =>
@@ -24101,6 +24190,8 @@ rows = filterReportRecordsByContext(
                   ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 13 - Member Poverty Reduction Fund Details", month: clusterMonth } })
                   : String(clusterDisplayedSelection).startsWith("CR 14")
                   ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 14 - Insurance Paid Details", month: clusterMonth } })
+                  : String(clusterDisplayedSelection).startsWith("CR 15")
+                  ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 15 - Receipts & Payments - Period", month: clusterMonth } })
                   : openResultInNewTab({ page: "clusterReportFull", type: "all" })
                 }
               >
