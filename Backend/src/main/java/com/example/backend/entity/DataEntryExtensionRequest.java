@@ -14,6 +14,7 @@ public class DataEntryExtensionRequest {
     private String groupName;
     private String option;
     private boolean approved;
+    private String requestedDate;
 
     public DataEntryExtensionRequest() {
     }
@@ -52,6 +53,14 @@ public class DataEntryExtensionRequest {
 
     public void setApproved(boolean approved) {
         this.approved = approved;
+    }
+    
+    public String getRequestedDate() {
+        return requestedDate;
+    }
+
+    public void setRequestedDate(String requestedDate) {
+        this.requestedDate = requestedDate;
     }
 }
 
