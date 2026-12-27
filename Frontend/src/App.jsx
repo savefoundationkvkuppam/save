@@ -11075,6 +11075,64 @@ MASTER_LAYOUTS["Edit Requests"] = {
   },
 };
 
+// ReqMemLnIntRateChange -> Requested List / Approved List
+MASTER_LAYOUTS["Interest Rate Requests"] = {
+  sources: { requests: "/member-loan-interest-rate", groups: "/vazhvathrams", clusters: "/clusters" },
+  build: ({ requests, groups, clusters }) => {
+    const params = new URLSearchParams(window.location.search);
+    const wantedCluster = normText(params.get("cluster") || "");
+    const approvedOnly = params.get("kind") === "approved";
+    const upto = params.get("upto") || "";
+    const codeOf = (text) => (String(text || "").match(/\d{5,8}/) || [""])[0];
+    const groupOf = {};
+    groups.forEach((v) => { groupOf[String(v.vazhvathramCode).trim()] = v; });
+    const items = [];
+    requests.forEach((q) => {
+      if (!/^request/i.test(String(q.option || ""))) return;
+      if (approvedOnly && !q.approved) return;
+      if (upto && String(q.requestedUpto || "") !== upto) return;
+      const code = codeOf(q.groupName);
+      const v = groupOf[code];
+      if (!v || (wantedCluster && normText(v.clusterName) !== wantedCluster)) return;
+      items.push({ code, name: String(v.vazhvathramName || "").toUpperCase(), reqDate: String(q.requestedDate || ""), date: String(q.requestedUpto || ""), approvedUpto: q.approved ? String(q.requestedUpto || "") : "", approved: q.approved ? "Y" : "N" });
+    });
+    const cl = clusters.find((c) => normText(c.clusterName) === wantedCluster) || {};
+    return [{ id: "ilr", approvedOnly, cluster: `${cl.clusterCode || ""} - ${cl.clusterName || params.get("cluster") || ""}`, items }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #000", padding: "1px 4px", fontSize: "15px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    const span = r.approvedOnly ? 6 : 5;
+    return (
+      <div style={{ padding: "12px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", minHeight: "100vh", boxSizing: "border-box" }}>
+        <table style={{ borderCollapse: "collapse", margin: "0 auto" }}>
+          <tbody>
+            <tr><td colSpan={span} style={{ ...head, fontSize: "19px" }}>{r.approvedOnly ? "List of Groups Approved for Changing Member Loan Interest" : "List of Groups Requested for Changing Member Loan Interest"}</td></tr>
+            <tr><td colSpan={span} style={{ ...head, fontSize: "15px" }}>Cluster : {r.cluster}</td></tr>
+            <tr>
+              <td style={head}>Group Code</td><td style={head}>Group Name</td><td style={head}>Requested Date</td><td style={head}>Requested Upto</td>
+              {r.approvedOnly ? <td style={head}>Approved Upto</td> : null}
+              <td style={head}>Approved</td>
+            </tr>
+            {r.items.map((x, i) => (
+              <tr key={i}>
+                <td style={{ ...cell, textAlign: "center" }}>{x.code}</td>
+                <td style={cell}>{x.name}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{x.reqDate}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{x.date}</td>
+                {r.approvedOnly ? <td style={{ ...cell, textAlign: "center" }}>{x.approvedUpto}</td> : null}
+                <td style={{ ...cell, textAlign: "center" }}>{x.approved}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
 MASTER_LAYOUTS["LOCK02 - Monthly Journal Passed Details"] = {
   ...MASTER_LAYOUTS["LOCK01 - Status of Data Lock"],
   build: (data) =>
@@ -40881,6 +40939,93 @@ const [interestRateRequestDate, setInterestRateRequestDate] = useState("");
 const [interestRateRows, setInterestRateRows] = useState([]);
 const [interestRateLoading, setInterestRateLoading] = useState(false);
 const [selectedInterestRateId, setSelectedInterestRateId] = useState(null);
+
+    
+  // ReqMemLnIntRateChange - one row for every group of the selected cluster (like the old Dhanam screen)
+  const RATE_NO_NEED = "No Need for Change";
+  const RATE_REQUEST = "Request for Change";
+  const [interestRateGroups, setInterestRateGroups] = useState([]);
+
+  const loadInterestRateGroups = async () => {
+    try {
+      setInterestRateLoading(true);
+      const [vazhvathrams, saved] = await Promise.all([
+        apiRequest("/vazhvathrams"),
+        interestRateRequestDate
+          ? apiRequest(`/member-loan-interest-rate?requestedUpto=${encodeURIComponent(interestRateRequestDate)}`)
+          : Promise.resolve([]),
+      ]);
+      const wanted = String(selectedCluster || "").trim().toLowerCase();
+      const savedByGroup = {};
+      (Array.isArray(saved) ? saved : []).forEach((record) => {
+        savedByGroup[String(record.groupName || "").trim().toLowerCase()] = record;
+      });
+      const list = (Array.isArray(vazhvathrams) ? vazhvathrams : [])
+        .filter((v) => !wanted || String(v.clusterName || "").trim().toLowerCase() === wanted)
+        .sort((a, b) => String(a.vazhvathramCode).localeCompare(String(b.vazhvathramCode), undefined, { numeric: true }))
+        .map((v) => {
+          const label = `${v.vazhvathramCode} - ${String(v.vazhvathramName || "").toUpperCase()}`;
+          const record = savedByGroup[label.toLowerCase()];
+          return {
+            label,
+            id: record ? record.id : null,
+            approved: record ? !!record.approved : false,
+            option: record && /^request/i.test(String(record.option || "")) ? RATE_REQUEST : RATE_NO_NEED,
+          };
+        });
+      setInterestRateGroups(list);
+    } catch (error) {
+      console.error("Could not load Interest Rate Change groups:", error);
+      alert(`Unable to load Interest Rate Change data.\n${error.message}`);
+    } finally {
+      setInterestRateLoading(false);
+    }
+  };
+
+  const setInterestRateGroupOption = (label, option) => {
+    setInterestRateGroups((previous) => previous.map((row) => (row.label === label ? { ...row, option } : row)));
+  };
+
+  const saveInterestRateGroups = async () => {
+    if (!interestRateRequestDate) {
+      alert("Please enter Requested Upto.");
+      return;
+    }
+    if (interestRateGroups.length === 0) {
+      alert("There are no groups to save.");
+      return;
+    }
+    try {
+      setInterestRateLoading(true);
+      for (const row of interestRateGroups) {
+        const wantsChange = row.option === RATE_REQUEST;
+        const payload = { requestedUpto: interestRateRequestDate, groupName: row.label, option: row.option, approved: row.approved };
+        if (wantsChange && row.id) {
+          await apiRequest(`/member-loan-interest-rate/${row.id}`, { method: "PUT", body: JSON.stringify(payload) });
+        } else if (wantsChange) {
+          await apiRequest("/member-loan-interest-rate", { method: "POST", body: JSON.stringify({ ...payload, requestedDate: new Date().toLocaleDateString("en-CA") }) });
+        } else if (row.id) {
+          await apiRequest(`/member-loan-interest-rate/${row.id}`, { method: "DELETE" });
+        }
+      }
+      alert("Interest Rate Change requests saved successfully!");
+      await loadInterestRateGroups();
+    } catch (error) {
+      console.error("Interest Rate Change save error:", error);
+      alert(`Unable to save Interest Rate Change requests.\n${error.message}`);
+    } finally {
+      setInterestRateLoading(false);
+    }
+  };
+
+  // ReqMemLnIntRateChange: show the groups as soon as the screen is opened (or the cluster / date is changed)
+  useEffect(() => {
+    if (selectedOthersItem === "ReqMemLnIntRateChange") {
+      loadInterestRateGroups();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedOthersItem, selectedCluster, interestRateRequestDate]);
+    
     // =========================================================
     // OTHERS -> SB A/C STATUS
     // Database-backed SB account status.
@@ -45434,363 +45579,64 @@ if (item === "Req.Mt.Dt.Change") {
     // REQUEST MEMBER LOAN INTEREST RATE CHANGE
     // Legacy SAVE table screen
     // =========================================================
-
-    if (item === "ReqMemLnIntRateChange") {
-
-      const loadInterestRateRequests = async (approvedOnly = false) => {
-        if (!interestRateRequestDate) {
-          alert("Please select Requested Upto.");
-          return;
-        }
-
-        try {
-          setInterestRateLoading(true);
-
-          const endpoint = approvedOnly
-            ? `/member-loan-interest-rate/approved?requestedUpto=${encodeURIComponent(
-                interestRateRequestDate
-              )}`
-            : `/member-loan-interest-rate?requestedUpto=${encodeURIComponent(
-                interestRateRequestDate
-              )}`;
-
-          const data = await apiRequest(endpoint);
-          const records = Array.isArray(data) ? data : [];
-
-          setInterestRateRows(
-            records.map((record) => ({
-              id: record.id,
-              groupName: String(record.groupName || ""),
-              option: String(record.option || "No Need for Change"),
-              approved: Boolean(record.approved),
-            }))
-          );
-          setSelectedInterestRateId(null);
-        } catch (error) {
-          console.error("Could not load Member Loan Interest Rate requests:", error);
-          alert(
-            `Unable to load Member Loan Interest Rate requests from database.\n${error.message}`
-          );
-        } finally {
-          setInterestRateLoading(false);
-        }
-      };
-
-      const saveInterestRateRequests = async () => {
-        if (!interestRateRequestDate) {
-          alert("Please select Requested Upto.");
-          return;
-        }
-
-        if (!interestRateRows.length) {
-          alert("No group details available to save.");
-          return;
-        }
-
-        try {
-          setInterestRateLoading(true);
-
-          const savedRows = [];
-
-          for (const row of interestRateRows) {
-            if (!String(row.groupName || "").trim()) {
-              continue;
-            }
-
-            const payload = {
-              requestedUpto: interestRateRequestDate,
-              groupName: String(row.groupName || "").trim(),
-              option: String(row.option || "No Need for Change"),
-              approved: Boolean(row.approved),
-            };
-
-            const saved = row.id
-              ? await apiRequest(`/member-loan-interest-rate/${row.id}`, {
-                  method: "PUT",
-                  body: JSON.stringify(payload),
-                })
-              : await apiRequest("/member-loan-interest-rate", {
-                  method: "POST",
-                  body: JSON.stringify(payload),
-                });
-
-            savedRows.push({
-              id: saved.id,
-              groupName: String(saved.groupName || row.groupName || ""),
-              option: String(saved.option || row.option || "No Need for Change"),
-              approved: Boolean(saved.approved),
-            });
-          }
-
-          setInterestRateRows(savedRows);
-          setSelectedInterestRateId(null);
-          alert("Member Loan Interest Rate Change details saved successfully to PostgreSQL!");
-        } catch (error) {
-          console.error("Member Loan Interest Rate save error:", error);
-          alert(
-            `Unable to save Member Loan Interest Rate details.\n${error.message}`
-          );
-        } finally {
-          setInterestRateLoading(false);
-        }
-      };
-
-      const listInterestRateGroups = async () => {
-        try {
-          setInterestRateLoading(true);
-
-          const [requestData, mapDigData] = await Promise.all([
-            interestRateRequestDate
-              ? apiRequest(
-                  `/member-loan-interest-rate?requestedUpto=${encodeURIComponent(
-                    interestRateRequestDate
-                  )}`
-                )
-              : Promise.resolve([]),
-            apiRequest("/map-dig"),
-          ]);
-
-          const requests = Array.isArray(requestData) ? requestData : [];
-          const mapRecords = Array.isArray(mapDigData) ? mapDigData : [];
-
-          const requestByGroup = new Map(
-            requests.map((record) => [
-              String(record.groupName || "").trim(),
-              record,
-            ])
-          );
-
-          const groupNames = [];
-          const seenGroups = new Set();
-
-          mapRecords.forEach((record) => {
-            const groupName = String(record.groupName || "").trim();
-
-            if (groupName && !seenGroups.has(groupName)) {
-              seenGroups.add(groupName);
-              groupNames.push(groupName);
-            }
-          });
-
-          requests.forEach((record) => {
-            const groupName = String(record.groupName || "").trim();
-
-            if (groupName && !seenGroups.has(groupName)) {
-              seenGroups.add(groupName);
-              groupNames.push(groupName);
-            }
-          });
-
-          if (!groupNames.length) {
-            alert("No groups found. Please add groups in Map DIG first.");
-            setInterestRateRows([]);
-            return;
-          }
-
-          setInterestRateRows(
-            groupNames.map((groupName) => {
-              const record = requestByGroup.get(groupName);
-
-              return {
-                id: record?.id || null,
-                groupName,
-                option: record?.option || "No Need for Change",
-                approved: Boolean(record?.approved),
-              };
-            })
-          );
-          setSelectedInterestRateId(null);
-        } catch (error) {
-          console.error("Could not list Member Loan Interest Rate groups:", error);
-          alert(
-            `Unable to load Member Loan Interest Rate groups.\n${error.message}`
-          );
-        } finally {
-          setInterestRateLoading(false);
-        }
-      };
-
-      const selectInterestRateRecord = (row) => {
-        setSelectedInterestRateId(row.id || null);
-        setInterestRateRows((previous) =>
-          previous.map((record) =>
-            record.id === row.id ? { ...record } : record
-          )
-        );
-      };
-
-      const deleteInterestRateRequest = async () => {
-        if (!selectedInterestRateId) {
-          alert("Please select a saved request before clicking Delete.");
-          return;
-        }
-
-        if (
-          !window.confirm(
-            "Delete the selected Member Loan Interest Rate Change request?"
-          )
-        ) {
-          return;
-        }
-
-        try {
-          setInterestRateLoading(true);
-
-          await apiRequest(
-            `/member-loan-interest-rate/${selectedInterestRateId}`,
-            { method: "DELETE" }
-          );
-
-          setInterestRateRows((previous) =>
-            previous.filter(
-              (record) =>
-                Number(record.id) !== Number(selectedInterestRateId)
-            )
-          );
-
-          setSelectedInterestRateId(null);
-          alert("Member Loan Interest Rate Change request deleted successfully!");
-        } catch (error) {
-          console.error("Member Loan Interest Rate delete error:", error);
-          alert(
-            `Unable to delete Member Loan Interest Rate request.\n${error.message}`
-          );
-        } finally {
-          setInterestRateLoading(false);
-        }
-      };
-
-      return (
-        <div className="interest-rate-request-page">
-          <div className="interest-rate-request-card">
-            <div className="interest-rate-request-title">
-              Request for Changing the Interest Rate for Member Loans
-            </div>
-
-            <div className="interest-rate-request-top">
-              <strong>Requested Upto :</strong>
-
+if (item === "ReqMemLnIntRateChange") {
+  const rtCell = { border: "1px solid #777", padding: "3px 4px", background: "#dcebd7", fontSize: "15px" };
+  const rtButton = { padding: "4px 14px", border: "1px solid #777", background: "#f4fbf1", cursor: "pointer", fontSize: "15px" };
+  const openRateList = (kind) => openResultInNewTab({
+    page: "masterList", type: "all",
+    extra: { report: "Interest Rate Requests", kind, upto: interestRateRequestDate || "" },
+  });
+  return (
+    <div style={{ padding: "12px", fontFamily: "'Times New Roman', serif" }}>
+      <table style={{ borderCollapse: "collapse", margin: "0 auto", width: "700px", maxWidth: "100%" }}>
+        <tbody>
+          <tr><td colSpan={2} style={{ ...rtCell, textAlign: "center", fontWeight: "bold", fontSize: "19px" }}>Request for Changing the Interest Rate for Member Loans</td></tr>
+          <tr>
+            <td colSpan={2} style={{ ...rtCell, textAlign: "center" }}>
+              <strong>Requested Upto : </strong>
               <input
                 type="date"
                 value={interestRateRequestDate}
                 onChange={(e) => setInterestRateRequestDate(e.target.value)}
-              />
-
-              <button
-                type="button"
-                onClick={() => loadInterestRateRequests(false)}
-                disabled={interestRateLoading}
-              >
-                Requested List
-              </button>
-
-              <button
-                type="button"
-                onClick={() => loadInterestRateRequests(true)}
-                disabled={interestRateLoading}
-              >
-                Approved List
-              </button>
-
-              <button
-                type="button"
-                onClick={listInterestRateGroups}
-                disabled={interestRateLoading}
-              >
-                List
-              </button>
-            </div>
-
-            <div className="interest-rate-request-header">
-              <div className="interest-rate-group-header">
-                Group
-              </div>
-
-              <div className="interest-rate-option-header">
-                Choose the option
-              </div>
-
-              <button
-                type="button"
-                className="interest-rate-header-save"
-                onClick={saveInterestRateRequests}
-                disabled={interestRateLoading}
-              >
-                {interestRateLoading ? "Saving..." : "Save"}
-              </button>
-            </div>
-
-            <div className="interest-rate-request-scroll">
-              {interestRateRows.length === 0 ? (
-                <div className="interest-rate-empty">
-                  Click List to load groups from PostgreSQL.
-                </div>
-              ) : (
-                interestRateRows.map((row, index) => (
-                  <div
-                    className={`interest-rate-request-row ${
-                      selectedInterestRateId === row.id
-                        ? "interest-rate-selected-row"
-                        : ""
-                    }`}
-                    key={row.id || `${row.groupName}-${index}`}
-                    onClick={() => selectInterestRateRecord(row)}
-                  >
-                    <div className="interest-rate-group">
-                      {row.groupName}
-                    </div>
-
-                    <select
-                      value={row.option || "No Need for Change"}
-                      onChange={(e) => {
-                        const value = e.target.value;
-                        setInterestRateRows((previous) =>
-                          previous.map((record, rowIndex) =>
-                            rowIndex === index
-                              ? { ...record, option: value }
-                              : record
-                          )
-                        );
-                      }}
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <option>No Need for Change</option>
-                      <option>Request for Change</option>
-                    </select>
-                  </div>
-                ))
-              )}
-            </div>
-
-            <div className="interest-rate-request-bottom">
-              <button
-                type="button"
-                onClick={saveInterestRateRequests}
-                disabled={interestRateLoading}
-              >
-                Save
-              </button>
-
-              <button
-                type="button"
-                onClick={listInterestRateGroups}
-                disabled={interestRateLoading}
-              >
-                List
-              </button>
-
-              <button
-                type="button"
-                onClick={deleteInterestRateRequest}
-                disabled={interestRateLoading}
-              >
-                Delete
-              </button>
-            </div>
-          </div>
-        </div>
-      );
-    }
+                style={{ padding: "3px 5px", border: "1px solid #777" }}
+              />{" "}
+              <button type="button" style={rtButton} onClick={() => openRateList("requested")}>Requested List</button>{" "}
+              <button type="button" style={rtButton} onClick={() => openRateList("approved")}>Approved List</button>
+            </td>
+          </tr>
+          <tr>
+            <td style={{ ...rtCell, textAlign: "center", fontWeight: "bold", fontSize: "18px" }}>Group</td>
+            <td style={{ ...rtCell, textAlign: "center", fontWeight: "bold", fontSize: "18px" }}>
+              Choose the option{" "}
+              <button type="button" style={rtButton} disabled={interestRateLoading} onClick={saveInterestRateGroups}>Save</button>
+            </td>
+          </tr>
+          {interestRateGroups.map((row) => (
+            <tr key={row.label}>
+              <td style={rtCell}>{row.label}</td>
+              <td style={rtCell}>
+                <select
+                  value={row.option}
+                  onChange={(e) => setInterestRateGroupOption(row.label, e.target.value)}
+                  style={{ width: "100%", padding: "4px", fontSize: "15px" }}
+                >
+                  <option>{RATE_NO_NEED}</option>
+                  <option>{RATE_REQUEST}</option>
+                </select>
+              </td>
+            </tr>
+          ))}
+          <tr>
+            <td colSpan={2} style={{ ...rtCell, textAlign: "center" }}>
+              <button type="button" style={rtButton} disabled={interestRateLoading} onClick={saveInterestRateGroups}>Save</button>{" "}
+              <button type="button" style={rtButton} onClick={() => openRateList("requested")}>List</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
     /* =========================================================
    MARK DISSOLVED GROUPS
    Rows will be added later from database
