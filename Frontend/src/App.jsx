@@ -45982,17 +45982,16 @@ if (item === "Mark Dissolved Gps") {
         </div>
       );
     }
-    
-    if (item === "ChangeInt.RatesBank") {
+        if (item === "ChangeInt.RatesBank") {
       return (
         <div className="change-bank-interest-page">
           <div className="change-bank-interest-card">
             <div className="change-bank-interest-title">
-              Change Interest Rate of Bank / canara / HOPE Loans
+              Change Interest Rate of Bank / HOPE Loans
             </div>
 
             <div className="change-bank-interest-warning">
-              You need to select the Group for which you want to change the Interest Rate of Bank Loan or  Loan from Top Frame
+              You need to select the Group for which you want to change the Interest Rate of Bank Loan from Top Frame
             </div>
 
             <div className="change-bank-interest-date-row">
@@ -46002,12 +46001,6 @@ if (item === "Mark Dissolved Gps") {
                 value={bankInterestDate}
                 onChange={(e) => setBankInterestDate(e.target.value)}
               />
-              <button
-                type="button"
-                onClick={() => openResultInNewTab({ page: "masterList", type: "all", extra: { report: "Meeting Date Group Details" } })}
-              >
-                List
-              </button>
               <button
                 type="button"
                 onClick={saveBankInterestRates}
@@ -46025,42 +46018,33 @@ if (item === "Mark Dissolved Gps") {
             </div>
 
             <div className="change-bank-interest-rows">
-              {bankInterestRows.length === 0 ? (
-                <div className="change-bank-interest-row">
-                  <div style={{ gridColumn: "1 / -1", textAlign: "center" }}>
-                    No records found. Click List to load saved records or Add Row to enter a new record.
-                  </div>
+              {bankInterestRows.map((row, index) => (
+                <div className="change-bank-interest-row" key={row.id || `new-${index}`}>
+                  <input
+                    type="text"
+                    value={row.recNo || ""}
+                    onChange={(e) => updateBankInterestRateRow(index, "recNo", e.target.value)}
+                  />
+                  <input
+                    type="text"
+                    value={row.bankBranchLoan || ""}
+                    onChange={(e) => updateBankInterestRateRow(index, "bankBranchLoan", e.target.value)}
+                  />
+                  <input
+                    type="text"
+                    value={row.principalOs || ""}
+                    onChange={(e) => updateBankInterestRateRow(index, "principalOs", e.target.value)}
+                  />
+                  <input
+                    type="text"
+                    value={row.interestRate || ""}
+                    onChange={(e) => updateBankInterestRateRow(index, "interestRate", e.target.value)}
+                  />
                 </div>
-              ) : (
-                bankInterestRows.map((row, index) => (
-                  <div className="change-bank-interest-row" key={row.id || `new-${index}`}>
-                    <input
-                      type="text"
-                      value={row.recNo || ""}
-                      onChange={(e) => updateBankInterestRateRow(index, "recNo", e.target.value)}
-                    />
-                    <input
-                      type="text"
-                      value={row.bankBranchLoan || ""}
-                      onChange={(e) => updateBankInterestRateRow(index, "bankBranchLoan", e.target.value)}
-                    />
-                    <input
-                      type="text"
-                      value={row.principalOs || ""}
-                      onChange={(e) => updateBankInterestRateRow(index, "principalOs", e.target.value)}
-                    />
-                    <input
-                      type="text"
-                      value={row.interestRate || ""}
-                      onChange={(e) => updateBankInterestRateRow(index, "interestRate", e.target.value)}
-                    />
-                  </div>
-                ))
-              )}
+              ))}
             </div>
 
             <div className="change-bank-interest-bottom">
-              <button type="button" onClick={addBankInterestRateRow} disabled={bankInterestLoading}>Add Row</button>
               <button type="button" onClick={saveBankInterestRates} disabled={bankInterestLoading}>Save</button>
               <button type="button" onClick={() => openResultInNewTab({ page: "masterList", type: "all", extra: { report: "Meeting Date Group Details" } })}>List</button>
             </div>
