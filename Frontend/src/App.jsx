@@ -10959,6 +10959,58 @@ MASTER_LAYOUTS["Meeting Date Change Requests Pending"] = {
   },
 };
 
+// Req.for Data Entry Extn -> Requested List / Approved List
+MASTER_LAYOUTS["Data Entry Extension Requests"] = {
+  sources: { requests: "/data-entry-extension", groups: "/vazhvathrams", clusters: "/clusters" },
+  build: ({ requests, groups, clusters }) => {
+    const params = new URLSearchParams(window.location.search);
+    const wantedCluster = normText(params.get("cluster") || "");
+    const approvedOnly = params.get("kind") === "approved";
+    const upto = params.get("upto") || "";
+    const codeOf = (text) => (String(text || "").match(/\d{5,8}/) || [""])[0];
+    const groupOf = {};
+    groups.forEach((v) => { groupOf[String(v.vazhvathramCode).trim()] = v; });
+    const items = [];
+    requests.forEach((q) => {
+      if (!/^request/i.test(String(q.option || ""))) return;
+      if (approvedOnly && !q.approved) return;
+      if (upto && String(q.requestedUpto || "") !== upto) return;
+      const code = codeOf(q.groupName);
+      const v = groupOf[code];
+      if (!v || (wantedCluster && normText(v.clusterName) !== wantedCluster)) return;
+      items.push({ code, name: String(v.vazhvathramName || "").toUpperCase(), date: String(q.requestedUpto || ""), approved: q.approved ? "Y" : "N" });
+    });
+    items.sort((a, b) => a.date.localeCompare(b.date) || a.code.localeCompare(b.code));
+    const cl = clusters.find((c) => normText(c.clusterName) === wantedCluster) || {};
+    return [{ id: "dee", approvedOnly, cluster: `${cl.clusterCode || ""} - ${cl.clusterName || params.get("cluster") || ""}`, items }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #000", padding: "1px 4px", fontSize: "15px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    return (
+      <div style={{ padding: "12px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", minHeight: "100vh", boxSizing: "border-box" }}>
+        <table style={{ borderCollapse: "collapse", margin: "0 auto" }}>
+          <tbody>
+            <tr><td colSpan={4} style={{ ...head, fontSize: "19px", textAlign: "left" }}>List of Groups {r.approvedOnly ? "Approved" : "Requested"} for Data Entry Extension</td></tr>
+            <tr><td colSpan={4} style={{ ...head, fontSize: "15px" }}>Cluster : {r.cluster}</td></tr>
+            <tr><td style={head}>Group Code</td><td style={head}>Group Name</td><td style={head}>Requested Upto</td><td style={head}>Approved</td></tr>
+            {r.items.map((x, i) => (
+              <tr key={i}>
+                <td style={{ ...cell, textAlign: "center" }}>{x.code}</td>
+                <td style={cell}>{x.name}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{x.date}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{x.approved}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
 MASTER_LAYOUTS["LOCK02 - Monthly Journal Passed Details"] = {
   ...MASTER_LAYOUTS["LOCK01 - Status of Data Lock"],
   build: (data) =>
@@ -24787,6 +24839,83 @@ function App() {
   // OTHERS -> REQUEST FOR DATA ENTRY EXTENSION
   // PostgreSQL-backed extension requests.
   // =========================================================
+    // Req.for Data Entry Extn - one row for every group of the selected cluster (like the old Dhanam screen)
+  const EXT_NO_NEED = "No Need for Data Entry Extn.";
+  const EXT_REQUEST = "Request for Data Entry Extn.";
+  const [dataEntryExtGroups, setDataEntryExtGroups] = useState([]);
+
+  const loadDataEntryExtGroups = async () => {
+    try {
+      setDataEntryExtensionLoading(true);
+      const [vazhvathrams, saved] = await Promise.all([
+        apiRequest("/vazhvathrams"),
+        dataEntryExtensionRequestedUpto
+          ? apiRequest(`/data-entry-extension?requestedUpto=${encodeURIComponent(dataEntryExtensionRequestedUpto)}`)
+          : Promise.resolve([]),
+      ]);
+      const wanted = String(selectedCluster || "").trim().toLowerCase();
+      const savedByGroup = {};
+      (Array.isArray(saved) ? saved : []).forEach((record) => {
+        savedByGroup[String(record.groupName || "").trim().toLowerCase()] = record;
+      });
+      const list = (Array.isArray(vazhvathrams) ? vazhvathrams : [])
+        .filter((v) => !wanted || String(v.clusterName || "").trim().toLowerCase() === wanted)
+        .sort((a, b) => String(a.vazhvathramCode).localeCompare(String(b.vazhvathramCode), undefined, { numeric: true }))
+        .map((v) => {
+          const label = `${v.vazhvathramCode} - ${String(v.vazhvathramName || "").toUpperCase()}`;
+          const record = savedByGroup[label.toLowerCase()];
+          return {
+            label,
+            id: record ? record.id : null,
+            approved: record ? !!record.approved : false,
+            option: record && /^request/i.test(String(record.option || "")) ? EXT_REQUEST : EXT_NO_NEED,
+          };
+        });
+      setDataEntryExtGroups(list);
+    } catch (error) {
+      console.error("Could not load Data Entry Extension groups:", error);
+      alert(`Unable to load Data Entry Extension data.\n${error.message}`);
+    } finally {
+      setDataEntryExtensionLoading(false);
+    }
+  };
+
+  const setDataEntryExtGroupOption = (label, option) => {
+    setDataEntryExtGroups((previous) => previous.map((row) => (row.label === label ? { ...row, option } : row)));
+  };
+
+  const saveDataEntryExtGroups = async () => {
+    if (!dataEntryExtensionRequestedUpto) {
+      alert("Please enter Requested Upto.");
+      return;
+    }
+    if (dataEntryExtGroups.length === 0) {
+      alert("There are no groups to save.");
+      return;
+    }
+    try {
+      setDataEntryExtensionLoading(true);
+      for (const row of dataEntryExtGroups) {
+        const wantsExtension = row.option === EXT_REQUEST;
+        const payload = { requestedUpto: dataEntryExtensionRequestedUpto, groupName: row.label, option: row.option, approved: row.approved };
+        if (wantsExtension && row.id) {
+          await apiRequest(`/data-entry-extension/${row.id}`, { method: "PUT", body: JSON.stringify(payload) });
+        } else if (wantsExtension) {
+          await apiRequest("/data-entry-extension", { method: "POST", body: JSON.stringify(payload) });
+        } else if (row.id) {
+          await apiRequest(`/data-entry-extension/${row.id}`, { method: "DELETE" });
+        }
+      }
+      alert("Data Entry Extension requests saved successfully!");
+      await loadDataEntryExtGroups();
+    } catch (error) {
+      console.error("Data Entry Extension save error:", error);
+      alert(`Unable to save Data Entry Extension requests.\n${error.message}`);
+    } finally {
+      setDataEntryExtensionLoading(false);
+    }
+  };
+  
   const [dataEntryExtensionRows, setDataEntryExtensionRows] = useState([]);
   const [dataEntryExtensionLoading, setDataEntryExtensionLoading] = useState(false);
   const [selectedDataEntryExtensionId, setSelectedDataEntryExtensionId] = useState(null);
@@ -26480,6 +26609,15 @@ useEffect(() => {
   const [selectedCluster, setSelectedCluster] = useState("");
 
   const [selectedVazhvathram, setSelectedVazhvathram] = useState("");
+
+  
+  // Req.for Data Entry Extn: show the groups as soon as the screen is opened (or the cluster / date is changed)
+  useEffect(() => {
+    if (selectedOthersItem === "Req.for Data Entry Extn") {
+      loadDataEntryExtGroups();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedOthersItem, selectedCluster, dataEntryExtensionRequestedUpto]);
   
   // Req.Mt.Dt.Change: show the groups as soon as the screen is opened (or the cluster is changed)
   useEffect(() => {
@@ -45024,379 +45162,65 @@ if (item === "Req.Mt.Dt.Change") {
     </div>
   );
 }
- 
-if (item === "Req.for Data Entry Extn") {
+ if (item === "Req.for Data Entry Extn") {
+  const deCell = { border: "1px solid #777", padding: "3px 4px", background: "#dcebd7", fontSize: "15px" };
+  const deButton = { padding: "4px 14px", border: "1px solid #777", background: "#f4fbf1", cursor: "pointer", fontSize: "15px" };
+  const openExtList = (kind) => openResultInNewTab({
+    page: "masterList", type: "all",
+    extra: { report: "Data Entry Extension Requests", kind, upto: dataEntryExtensionRequestedUpto || "" },
+  });
   return (
-    <div className="req-data-entry-extension-page">
-      <div
-        className="req-data-entry-extension-card"
-        style={{
-          width: "min(1000px, calc(100vw - 290px))",
-          maxWidth: "1000px",
-          minWidth: "760px",
-          margin: "28px auto",
-          background: "#eef7f2",
-          border: "1px solid #cfe3da",
-          borderRadius: "18px",
-          boxShadow: "0 14px 34px rgba(25, 70, 55, 0.12)",
-          overflow: "hidden",
-        }}
-      >
-        <div
-          style={{
-            padding: "20px 24px",
-            background: "#dfeee7",
-            borderBottom: "1px solid #c7ddd4",
-          }}
-        >
-          <div
-            style={{
-              fontSize: "23px",
-              fontWeight: "800",
-              color: "#164d3d",
-            }}
-          >
-            Request for Data Entry Extension
-          </div>
-          <div
-            style={{
-              marginTop: "5px",
-              color: "#62786f",
-              fontSize: "13px",
-            }}
-          >
-            Create and review data-entry extension requests
-          </div>
-        </div>
-
-        <div
-          style={{
-            padding: "18px 20px",
-            background: "#fff",
-            borderBottom: "1px solid #d9e7e1",
-            display: "flex",
-            alignItems: "center",
-            gap: "10px",
-            flexWrap: "wrap",
-          }}
-        >
-          <strong style={{ color: "#31584c" }}>Requested Upto :</strong>
-
-          <input
-            type="date"
-            value={dataEntryExtensionRequestedUpto}
-            onChange={(e) =>
-              setDataEntryExtensionRequestedUpto(e.target.value)
-            }
-            style={{
-              padding: "9px 10px",
-              border: "1px solid #c8dcd3",
-              borderRadius: "7px",
-              color: "#18382f",
-              background: "#fbfdfc",
-            }}
-          />
-
-          <button
-            type="button"
-            onClick={() => loadDataEntryExtensionList(false)}
-            disabled={dataEntryExtensionLoading}
-            style={{
-              border: "none",
-              borderRadius: "8px",
-              padding: "10px 17px",
-              background: "#19785b",
-              color: "#fff",
-              fontWeight: "700",
-            }}
-          >
-            {dataEntryExtensionLoading ? "Loading..." : "Requested List"}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => loadDataEntryExtensionList(true)}
-            disabled={dataEntryExtensionLoading}
-            style={{
-              border: "1px solid #c5dcd2",
-              borderRadius: "8px",
-              padding: "10px 17px",
-              background: "#fff",
-              color: "#31584c",
-              fontWeight: "700",
-            }}
-          >
-            Approved List
-          </button>
-
-          <button
-            type="button"
-            onClick={resetDataEntryExtensionForm}
-            style={{
-              border: "1px solid #c5dcd2",
-              borderRadius: "8px",
-              padding: "10px 17px",
-              background: "#fff",
-              color: "#31584c",
-              fontWeight: "700",
-            }}
-          >
-            New
-          </button>
-        </div>
-
-        <div style={{ padding: "20px" }}>
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "1.2fr 1fr auto",
-              gap: "10px",
-              alignItems: "center",
-              padding: "12px 14px",
-              background: "#dfeee7",
-              color: "#164d3d",
-              fontWeight: "800",
-              borderRadius: "9px 9px 0 0",
-            }}
-          >
-            <div>Group</div>
-            <div>Choose the option</div>
-            <button
-              type="button"
-              onClick={saveDataEntryExtension}
-              disabled={dataEntryExtensionLoading}
-              style={{
-                border: "none",
-                borderRadius: "7px",
-                padding: "8px 15px",
-                background: "#19785b",
-                color: "#fff",
-                fontWeight: "700",
-              }}
-            >
-              Save
-            </button>
-          </div>
-
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "1.2fr 1fr auto",
-              gap: "10px",
-              alignItems: "center",
-              padding: "12px 14px",
-              background: "#fff",
-              border: "1px solid #d5e5de",
-              borderTop: "none",
-            }}
-          >
-            <input
-              type="text"
-              placeholder="Enter Group"
-              value={dataEntryExtensionForm.groupName}
-              onChange={(e) =>
-                updateDataEntryExtensionField("groupName", e.target.value)
-              }
-              style={{
-                width: "100%",
-                boxSizing: "border-box",
-                padding: "9px 10px",
-                border: "1px solid #c8dcd3",
-                borderRadius: "7px",
-              }}
-            />
-
-            <input
-              type="text"
-              placeholder="Enter option"
-              value={dataEntryExtensionForm.option}
-              onChange={(e) =>
-                updateDataEntryExtensionField("option", e.target.value)
-              }
-              style={{
-                width: "100%",
-                boxSizing: "border-box",
-                padding: "9px 10px",
-                border: "1px solid #c8dcd3",
-                borderRadius: "7px",
-              }}
-            />
-
-            <button
-              type="button"
-              onClick={resetDataEntryExtensionForm}
-              style={{
-                border: "1px solid #c5dcd2",
-                borderRadius: "7px",
-                padding: "8px 14px",
-                background: "#fff",
-                color: "#31584c",
-                fontWeight: "700",
-              }}
-            >
-              Clear
-            </button>
-          </div>
-
-          <div
-            style={{
-              marginTop: "20px",
-              border: "1px solid #d5e5de",
-              borderRadius: "10px",
-              background: "#fff",
-              overflow: "hidden",
-            }}
-          >
-            <div
-              style={{
-                padding: "12px 14px",
-                background: "#edf5f1",
-                color: "#194f40",
-                fontWeight: "800",
-              }}
-            >
-              {dataEntryExtensionRows.length
-                ? "Data Entry Extension Records"
-                : "No records loaded"}
-            </div>
-
-            {dataEntryExtensionRows.length === 0 ? (
-              <div
-                style={{
-                  padding: "28px 20px",
-                  textAlign: "center",
-                  color: "#71847c",
-                }}
-              >
-                Enter Requested Upto and click Requested List or Approved List.
-              </div>
-            ) : (
-              <div style={{ overflowX: "auto" }}>
-                <table
-                  style={{
-                    width: "100%",
-                    borderCollapse: "collapse",
-                    fontSize: "13px",
-                  }}
+    <div style={{ padding: "12px", fontFamily: "'Times New Roman', serif" }}>
+      <table style={{ borderCollapse: "collapse", margin: "0 auto", width: "700px", maxWidth: "100%" }}>
+        <tbody>
+          <tr><td colSpan={2} style={{ ...deCell, textAlign: "center", fontWeight: "bold", fontSize: "19px" }}>Request for Data Entry Extension</td></tr>
+          <tr>
+            <td colSpan={2} style={{ ...deCell, textAlign: "center" }}>
+              <strong>Requested Upto : </strong>
+              <input
+                type="date"
+                value={dataEntryExtensionRequestedUpto}
+                onChange={(e) => setDataEntryExtensionRequestedUpto(e.target.value)}
+                style={{ padding: "3px 5px", border: "1px solid #777" }}
+              />{" "}
+              <button type="button" style={deButton} onClick={() => openExtList("requested")}>Requested List</button>{" "}
+              <button type="button" style={deButton} onClick={() => openExtList("approved")}>Approved List</button>
+            </td>
+          </tr>
+          <tr>
+            <td style={{ ...deCell, textAlign: "center", fontWeight: "bold", fontSize: "18px" }}>Group</td>
+            <td style={{ ...deCell, textAlign: "center", fontWeight: "bold", fontSize: "18px" }}>
+              Choose the option{" "}
+              <button type="button" style={deButton} disabled={dataEntryExtensionLoading} onClick={saveDataEntryExtGroups}>Save</button>
+            </td>
+          </tr>
+          {dataEntryExtGroups.map((row) => (
+            <tr key={row.label}>
+              <td style={deCell}>{row.label}</td>
+              <td style={deCell}>
+                <select
+                  value={row.option}
+                  onChange={(e) => setDataEntryExtGroupOption(row.label, e.target.value)}
+                  style={{ width: "100%", padding: "4px", fontSize: "15px" }}
                 >
-                  <thead>
-                    <tr>
-                      <th style={{ padding: "10px", textAlign: "left" }}>
-                        Requested Upto
-                      </th>
-                      <th style={{ padding: "10px", textAlign: "left" }}>
-                        Group
-                      </th>
-                      <th style={{ padding: "10px", textAlign: "left" }}>
-                        Choose the option
-                      </th>
-                      <th style={{ padding: "10px", textAlign: "center" }}>
-                        Approved
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {dataEntryExtensionRows.map((record) => (
-                      <tr
-                        key={record.id}
-                        onClick={() => selectDataEntryExtensionRecord(record)}
-                        style={{
-                          cursor: "pointer",
-                          background:
-                            Number(record.id) ===
-                            Number(selectedDataEntryExtensionId)
-                              ? "#e6f3ed"
-                              : "#fff",
-                        }}
-                      >
-                        <td style={{ padding: "10px", borderTop: "1px solid #e7efeb" }}>
-                          {record.requestedUpto || ""}
-                        </td>
-                        <td style={{ padding: "10px", borderTop: "1px solid #e7efeb" }}>
-                          {record.groupName || ""}
-                        </td>
-                        <td style={{ padding: "10px", borderTop: "1px solid #e7efeb" }}>
-                          {record.option || ""}
-                        </td>
-                        <td
-                          style={{
-                            padding: "10px",
-                            borderTop: "1px solid #e7efeb",
-                            textAlign: "center",
-                          }}
-                        >
-                          {record.approved ? "Yes" : "No"}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-
-          <div
-            style={{
-              marginTop: "14px",
-              display: "flex",
-              gap: "9px",
-              flexWrap: "wrap",
-            }}
-          >
-            <button
-              type="button"
-              onClick={saveDataEntryExtension}
-              disabled={dataEntryExtensionLoading}
-              style={{
-                border: "none",
-                borderRadius: "8px",
-                padding: "10px 20px",
-                background: "#0f5f48",
-                color: "#fff",
-                fontWeight: "700",
-              }}
-            >
-              Save
-            </button>
-
-            <button
-              type="button"
-              onClick={deleteDataEntryExtension}
-              disabled={dataEntryExtensionLoading}
-              style={{
-                border: "none",
-                borderRadius: "8px",
-                padding: "10px 20px",
-                background: "#b94a48",
-                color: "#fff",
-                fontWeight: "700",
-              }}
-            >
-              Delete
-            </button>
-
-            <button
-              type="button"
-              onClick={() => loadDataEntryExtensionList(false)}
-              disabled={dataEntryExtensionLoading}
-              style={{
-                border: "1px solid #c5dcd2",
-                borderRadius: "8px",
-                padding: "10px 20px",
-                background: "#fff",
-                color: "#31584c",
-                fontWeight: "700",
-              }}
-            >
-              List
-            </button>
-          </div>
-        </div>
-      </div>
+                  <option>{EXT_NO_NEED}</option>
+                  <option>{EXT_REQUEST}</option>
+                </select>
+              </td>
+            </tr>
+          ))}
+          <tr>
+            <td colSpan={2} style={{ ...deCell, textAlign: "center" }}>
+              <button type="button" style={deButton} disabled={dataEntryExtensionLoading} onClick={saveDataEntryExtGroups}>Save</button>{" "}
+              <button type="button" style={deButton} onClick={() => openExtList("requested")}>List</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   );
 }
-
+ 
 if (item === "Req. For Edit") {
   return (
     <div className="req-edit-transactions-page">
