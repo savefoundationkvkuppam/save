@@ -46004,10 +46004,9 @@ if (item === "Mark Dissolved Gps") {
               />
               <button
                 type="button"
-                onClick={loadBankInterestRatesFromDatabase}
-                disabled={bankInterestLoading}
+                onClick={() => openResultInNewTab({ page: "masterList", type: "all", extra: { report: "Meeting Date Group Details" } })}
               >
-                {bankInterestLoading ? "Loading..." : "List"}
+                List
               </button>
               <button
                 type="button"
@@ -46063,7 +46062,7 @@ if (item === "Mark Dissolved Gps") {
             <div className="change-bank-interest-bottom">
               <button type="button" onClick={addBankInterestRateRow} disabled={bankInterestLoading}>Add Row</button>
               <button type="button" onClick={saveBankInterestRates} disabled={bankInterestLoading}>Save</button>
-              <button type="button" onClick={loadBankInterestRatesFromDatabase} disabled={bankInterestLoading}>List</button>
+              <button type="button" onClick={() => openResultInNewTab({ page: "masterList", type: "all", extra: { report: "Meeting Date Group Details" } })}>List</button>
             </div>
           </div>
         </div>
