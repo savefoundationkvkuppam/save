@@ -9319,7 +9319,7 @@ const cr06ChartPage = (r, opts) => {
               <text x={left - 8} y={y(t) + 4} textAnchor="end" fontSize="13" fill="#555">{fmt(t)}</text>
             </g>
           ))}
-          <text x="22" y={top + plotH / 2} fontSize="16" fill="#555" textAnchor="middle" transform={`rotate(-90 22 ${top + plotH / 2})`}>Amount (Rs.)</text>
+          <text x="22" y={top + plotH / 2} fontSize="16" fill="#555" textAnchor="middle" transform={`rotate(-90 22 ${top + plotH / 2})`}>{opts.yLabel || "Amount (Rs.)"}</text>
           {r.months.map((m, i) => <text key={m} x={x(i)} y={top + plotH + 22} textAnchor="middle" fontSize="13" fill="#555">{m}</text>)}
           <text x={left + plotW / 2} y={H - 18} textAnchor="middle" fontSize="18" fill="#555">Month</text>
           {r.series.map((s, k) => {
@@ -10155,6 +10155,192 @@ MASTER_LAYOUTS["CR 09 - Balance Sheet - vazhvathram"] = {
         </table>
       </div>
     );
+  },
+};
+
+// CR 10 - Balance Sheet consolidation at cluster level, month wise (with Compare Account Heads and Compare Groups)
+const crBSBase = (src) => {
+  const { main, clusters, members, journals } = src;
+  const { params, mi } = crMonth();
+  const order = ["April", "May", "June", "July", "August", "September", "October", "November", "December", "January", "February", "March"];
+  const startYear = Number(CURRENT_FINANCIAL_YEAR.apiStartDate.slice(0, 4));
+  const upTo = Math.max(0, order.indexOf(CR_MONTHS[mi]));
+  // O/B = the day before the financial year starts, then the end of every month up to the selected one
+  const points = [{ name: "O/B", end: new Date(startYear, 3, 0, 23, 59, 59) }];
+  order.slice(0, upTo + 1).forEach((name) => {
+    const m = CR_MONTHS.indexOf(name);
+    const y = m <= 2 ? startYear + 1 : startYear;
+    points.push({ name: name.slice(0, 3), end: new Date(y, m + 1, 0, 23, 59, 59) });
+  });
+  const n = points.length;
+  const wantedCluster = normText(params.get("cluster") || "");
+  const groups = main
+    .filter((v) => !wantedCluster || normText(v.clusterName) === wantedCluster)
+    .sort((a, b) => String(a.vazhvathramCode).localeCompare(String(b.vazhvathramCode), undefined, { numeric: true }));
+  const inCluster = new Set(groups.map((v) => normText(v.vazhvathramCode)));
+  const liab = {};
+  const asset = {};
+  const add = (side, g, code, label, date, amount) => {
+    if (!inCluster.has(g) || !amount) return;
+    const list = side === "L" ? liab : asset;
+    if (!list[label]) list[label] = { key: label, label, code, vals: points.map(() => 0), byGroup: {} };
+    const h = list[label];
+    if (!h.byGroup[g]) h.byGroup[g] = points.map(() => 0);
+    points.forEach((p, i) => {
+      if (date <= p.end) { h.vals[i] += amount; h.byGroup[g][i] += amount; }
+    });
+  };
+  const tx = crTransactions(src);
+  tx.forEach((t) => {
+    if (/^1/.test(t.code)) add("L", t.g, t.code, t.label, t.date, t.kind === "R" ? t.amount : -t.amount);
+    else if (/^2/.test(t.code) && t.code !== "2111" && t.code !== "2112") add("A", t.g, t.code, t.label, t.date, t.kind === "P" ? t.amount : -t.amount);
+    if (t.mode === "bank") add("A", t.g, "2112", "2112-Cash at Bank", t.date, t.kind === "R" ? t.amount : -t.amount);
+    else add("A", t.g, "2111", "2111-Cash in Hand", t.date, t.kind === "R" ? t.amount : -t.amount);
+  });
+  const groupOfMember = {};
+  members.forEach((m) => { groupOfMember[normText(m.memberCode)] = normText(m.vazhvathramCode); });
+  const splitCodeName = (text) => {
+    const t = String(text || "").trim();
+    const m = t.match(/^(.*?)[\s-]*-\s*(\d{3,5})\s*$/);
+    return m ? { name: m[1].trim(), code: m[2] } : { name: t, code: "" };
+  };
+  journals.forEach((j) => {
+    const d = ledgerDate(j.date);
+    if (!d) return;
+    const w = normText(j.member);
+    const g = groupOfMember[w] || groupOfMember[w.split(/[\s-]+/)[0]];
+    if (!g) return;
+    for (let i = 1; i <= 6; i += 1) {
+      const l = splitCodeName(j[`subLed${i}`]);
+      const amount = ledgerNum(j[`amt${i}`]);
+      if (!amount || !l.code) continue;
+      const credit = /cr/i.test(String(j[`type${i}`] || ""));
+      const label = `${l.code}-${l.name}`;
+      if (/^1/.test(l.code)) add("L", g, l.code, label, d, credit ? amount : -amount);
+      else if (/^2/.test(l.code) && l.code !== "2111" && l.code !== "2112") add("A", g, l.code, label, d, credit ? -amount : amount);
+    }
+  });
+  const sortHeads = (h) => Object.values(h).sort((a, b) =>
+    String(a.code).localeCompare(String(b.code)) || a.label.localeCompare(b.label));
+  const liabList = sortHeads(liab);
+  const cashNames = ["2111-Cash in Hand", "2112-Cash at Bank"];
+  const assetList = sortHeads(asset).filter((h) => !cashNames.includes(h.label));
+  const cashList = cashNames.map((nm) => asset[nm] || { key: nm, label: nm, code: nm.slice(0, 4), vals: points.map(() => 0), byGroup: {} });
+  assetList.push(...cashList);
+  const colSum = (list) => points.map((p, i) => list.reduce((s, h) => s + h.vals[i], 0));
+  const assetTotal = colSum(assetList);
+  // General Fund = balancing figure (total assets - other liabilities), per Vazhvathram
+  const general = { key: "1011-General Fund", label: "1011-General Fund", code: "1011", vals: points.map(() => 0), byGroup: {} };
+  groups.forEach((v) => {
+    const g = normText(v.vazhvathramCode);
+    general.byGroup[g] = points.map((p, i) =>
+      assetList.reduce((s, h) => s + ((h.byGroup[g] || [])[i] || 0), 0) - liabList.reduce((s, h) => s + ((h.byGroup[g] || [])[i] || 0), 0));
+    general.byGroup[g].forEach((x, i) => { general.vals[i] += x; });
+  });
+  const cl = clusters.find((c) => normText(c.clusterName) === wantedCluster) || {};
+  const fy = (d) => String(d).replace(/-/g, "/");
+  return {
+    cluster: `${cl.clusterCode || ""} - ${cl.clusterName || params.get("cluster") || ""}`,
+    fy: `${fy(CURRENT_FINANCIAL_YEAR.startDate)} To ${fy(CURRENT_FINANCIAL_YEAR.endDate)}`,
+    months: points.map((p) => p.name),
+    groups, general, liab: liabList, assets: assetList, total: assetTotal,
+  };
+};
+const crBSRound = (arr) => arr.map((v) => Math.round(v * 100) / 100);
+MASTER_LAYOUTS["CR 10 - Balance Sheet - Month"] = {
+  sources: { ...CR_SOURCES, journals: "/member-journals" },
+  build: (src) => {
+    const b = crBSBase(src);
+    const fix = (h) => ({ ...h, vals: crBSRound(h.vals), byGroup: undefined });
+    return [{ id: "cr10", cluster: b.cluster, fy: b.fy, months: b.months, general: fix(b.general), liab: b.liab.map(fix), assets: b.assets.map(fix), total: crBSRound(b.total) }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #000", padding: "1px 4px", fontSize: "15px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    const line = (key, label, vals, opts = {}) => (
+      <tr key={key} style={opts.bold ? { fontWeight: "bold" } : undefined}>
+        <td style={{ ...cell, textAlign: "center" }}>{opts.box ? <input type="checkbox" className="cr10-sel" data-sel={opts.box} /> : ""}</td>
+        <td style={cell}>{label}</td>
+        {vals.map((v, i) => <td key={i} style={{ ...cell, textAlign: "right" }}>{v}</td>)}
+      </tr>
+    );
+    const open = (mode) => {
+      const picked = Array.from(document.querySelectorAll(".cr10-sel")).filter((box) => box.checked).map((box) => box.getAttribute("data-sel"));
+      if (!picked.length) {
+        const w = window.open("", "_blank");
+        if (w) w.document.write('<div style="font-family:Arial,sans-serif;color:red;font-size:28px;padding:16px">No account heads selected. Please go back and tick at least one row.</div>');
+        return;
+      }
+      const u = new URL(window.location.href);
+      u.searchParams.set("report", "CR 10 - Comparison");
+      u.searchParams.set("mode", mode);
+      u.searchParams.set("heads", JSON.stringify(picked));
+      window.open(u.toString(), "_blank");
+    };
+    const button = (text, color, mode) => (
+      <button type="button" onClick={() => open(mode)}
+        style={{ background: color, color: "#fff", border: "none", padding: "9px 18px", margin: "0 8px", fontSize: "16px", cursor: "pointer" }}>{text}</button>
+    );
+    return (
+      <div style={{ padding: "8px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", minHeight: "100vh", boxSizing: "border-box" }}>
+        <table style={{ borderCollapse: "collapse", margin: "0 auto" }}>
+          <tbody>
+            <tr><td colSpan={r.months.length + 2} style={{ ...head, fontSize: "16px" }}>CR 10 - Consolidation of Monthwise Vazhvathram Accounts at Cluster Level - Balance Sheet</td></tr>
+            <tr><td colSpan={r.months.length + 2} style={{ ...head, fontSize: "16px" }}>Cluster : {r.cluster}</td></tr>
+            <tr><td colSpan={r.months.length + 2} style={{ ...head, fontSize: "16px" }}>Financial Year - {r.fy}</td></tr>
+            <tr>
+              <td style={head}>Sel</td><td style={head}>Liabilities</td>
+              {r.months.map((m) => <td key={m} style={head}>{m}</td>)}
+            </tr>
+            {line("gf", r.general.label, r.general.vals)}
+            {r.liab.map((h) => line(`l${h.key}`, h.label, h.vals, { box: h.key }))}
+            {line("lt", "Total", r.total, { bold: true })}
+            {r.assets.map((h) => line(`a${h.key}`, h.label, h.vals, { box: h.key }))}
+            {line("at", "Total", r.total, { bold: true })}
+          </tbody>
+        </table>
+        <div style={{ textAlign: "center", marginTop: "12px" }}>
+          {button("Compare Account Heads", "#29b6f6", "heads")}
+          {button("Compare Groups", "#f57c00", "groups")}
+        </div>
+      </div>
+    );
+  },
+};
+// CR 10 - charts of the ticked rows (same chart page as CR 06)
+MASTER_LAYOUTS["CR 10 - Comparison"] = {
+  sources: { ...CR_SOURCES, journals: "/member-journals" },
+  build: (src) => {
+    const base = crBSBase(src);
+    const params = new URLSearchParams(window.location.search);
+    const mode = params.get("mode") || "heads";
+    let picked = [];
+    try { picked = JSON.parse(params.get("heads") || "[]"); } catch (e) { picked = []; }
+    const all = [...base.liab, ...base.assets];
+    const plain = (h) => h.label.replace(/^\d{4}-/, "");
+    if (mode === "heads") {
+      return [{ id: "cr10c", mode, cluster: base.cluster, months: base.months, headLabel: "", series: all.filter((h) => picked.includes(h.key)).map((h) => ({ key: h.key, name: plain(h), vals: crBSRound(h.vals) })) }];
+    }
+    const head = all.find((h) => h.key === picked[0]);
+    if (!head) return [{ id: "cr10c", mode, cluster: base.cluster, months: [], headLabel: "", series: [] }];
+    const series = base.groups.map((v) => ({
+      key: v.vazhvathramCode,
+      name: `${v.vazhvathramCode} - ${v.vazhvathramName}`,
+      vals: crBSRound(head.byGroup[normText(v.vazhvathramCode)] || base.months.map(() => 0)),
+    }));
+    return [{ id: "cr10c", mode, cluster: base.cluster, months: base.months, headLabel: plain(head), series }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const titles = {
+      heads: ["Balance Sheet - Account Head Comparison", "Vazhvathram Accounts - Selected Head Comparison (Balance Sheet)", ""],
+      groups: ["Balance Sheet - Group Comparison", `Vazhvathram - Group Comparison Balance Sheet (${r.headLabel})`, ""],
+    };
+    const t = titles[r.mode] || titles.heads;
+    return cr06ChartPage(r, { heading: t[0], chartTitle: t[1], note: t[2], yLabel: "Balance (Rs.)" });
   },
 };
 
@@ -23546,6 +23732,8 @@ rows = filterReportRecordsByContext(
                   ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 08B - Journal Transactions - Month", month: clusterMonth } })
                   : String(clusterDisplayedSelection).startsWith("CR 09")
                   ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 09 - Balance Sheet - vazhvathram", month: clusterMonth } })
+                  : String(clusterDisplayedSelection).startsWith("CR 10")
+                  ? openResultInNewTab({ page: "masterList", type: "all", extra: { report: "CR 10 - Balance Sheet - Month", month: clusterMonth } })
                   : openResultInNewTab({ page: "clusterReportFull", type: "all" })
                 }
               >
