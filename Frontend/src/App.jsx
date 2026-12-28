@@ -11448,6 +11448,49 @@ MASTER_LAYOUTS["SB Account List"] = {
     );
   },
 };
+// Others -> Defunct Group / DefunctGroup-RC -> List: the saved defunct group records
+MASTER_LAYOUTS["Defunct Group List"] = {
+  sources: { groups: "/defunct-groups", rcGroups: "/defunct-group-rc" },
+  build: ({ groups, rcGroups }) => {
+    const params = new URLSearchParams(window.location.search);
+    const isRc = params.get("kind") === "rc";
+    const items = (isRc ? rcGroups : groups)
+      .map((x) => ({ group: x.groupName || "", defunct: x.defunct ? "Yes" : "No", months: x.noOfMonths ?? "", reason: x.reason || "" }))
+      .sort((a, b) => String(a.group).localeCompare(String(b.group), undefined, { numeric: true }));
+    return [{ id: "defunctlist", heading: isRc ? "Defunct Groups - RC" : "Defunct Groups", items }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #000", padding: "1px 6px", fontSize: "15px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    return (
+      <div style={{ padding: "12px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", minHeight: "100vh", boxSizing: "border-box", overflow: "auto" }}>
+        <table style={{ borderCollapse: "collapse", margin: "0 auto", minWidth: "560px" }}>
+          <tbody>
+            <tr><td colSpan={5} style={{ ...head, fontSize: "19px" }}>{r.heading}</td></tr>
+            <tr>
+              <td style={head}>Sl.No.</td>
+              <td style={head}>Group</td>
+              <td style={head}>Defunct</td>
+              <td style={head}>No. of Months</td>
+              <td style={head}>Reason</td>
+            </tr>
+            {r.items.map((x, i) => (
+              <tr key={i}>
+                <td style={{ ...cell, textAlign: "right" }}>{i + 1}</td>
+                <td style={cell}>{x.group}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{x.defunct}</td>
+                <td style={{ ...cell, textAlign: "right" }}>{x.months}</td>
+                <td style={cell}>{x.reason}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
 
 MASTER_LAYOUTS["LOCK02 - Monthly Journal Passed Details"] = {
   ...MASTER_LAYOUTS["LOCK01 - Status of Data Lock"],
@@ -40562,10 +40605,9 @@ const bankOutstanding = dashboardDebtRecords.reduce(
               <button
                 type="button"
                 className="defunct-group-btn"
-                onClick={loadDefunctGroupsFromDatabase}
-                disabled={defunctLoading}
+                onClick={() => openResultInNewTab({ page: "masterList", type: "all", extra: { report: "Defunct Group List", kind: "normal" } })}
               >
-                {defunctLoading ? "Loading..." : "List"}
+                List
               </button>
             </div>
 
@@ -40921,10 +40963,9 @@ const bankOutstanding = dashboardDebtRecords.reduce(
               <button
                 type="button"
                 className="defunct-group-rc-btn"
-                onClick={loadDefunctRcGroupsFromDatabase}
-                disabled={defunctRcLoading}
+                onClick={() => openResultInNewTab({ page: "masterList", type: "all", extra: { report: "Defunct Group List", kind: "rc" } })}
               >
-                {defunctRcLoading ? "Loading..." : "List"}
+                List
               </button>
             </div>
 
