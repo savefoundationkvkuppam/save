@@ -11492,6 +11492,94 @@ MASTER_LAYOUTS["Defunct Group List"] = {
   },
 };
 
+// Shared table page used by the ROC Limit / Map DIG / DIG Meeting / DIG RC Approval lists
+const simpleListPage = (r) => {
+  const cell = { border: "1px solid #000", padding: "1px 6px", fontSize: "15px" };
+  const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+  return (
+    <div style={{ padding: "12px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", minHeight: "100vh", boxSizing: "border-box", overflow: "auto" }}>
+      <table style={{ borderCollapse: "collapse", margin: "0 auto", minWidth: "520px" }}>
+        <tbody>
+          <tr><td colSpan={r.heads.length + 1} style={{ ...head, fontSize: "19px" }}>{r.heading}</td></tr>
+          {r.subHeading ? <tr><td colSpan={r.heads.length + 1} style={{ ...head, fontSize: "15px" }}>{r.subHeading}</td></tr> : null}
+          <tr>
+            <td style={head}>Sl.No.</td>
+            {r.heads.map((h) => <td key={h} style={head}>{h}</td>)}
+          </tr>
+          {r.items.map((cells, i) => (
+            <tr key={i}>
+              <td style={{ ...cell, textAlign: "right" }}>{i + 1}</td>
+              {cells.map((c, j) => <td key={j} style={r.rightCols && r.rightCols.includes(j) ? { ...cell, textAlign: "right" } : cell}>{c}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+};
+
+// Others -> ROC Limit -> List
+MASTER_LAYOUTS["ROC Limit List"] = {
+  sources: { limits: "/roc-limits" },
+  build: ({ limits }) => {
+    const params = new URLSearchParams(window.location.search);
+    const date = params.get("date") || "";
+    const items = limits
+      .filter((x) => !date || String(x.rocLimitDate || "").trim() === date)
+      .sort((a, b) => String(a.vazhvathramName || "").localeCompare(String(b.vazhvathramName || ""), undefined, { numeric: true }))
+      .map((x) => [x.vazhvathramName || "", x.bankRoc || "", x.kdfsRoc || ""]);
+    return [{ id: "roclist", heading: "vazhvathram's ROC Loan Limit", subHeading: date ? `Date : ${date.split("-").reverse().join("-")}` : "", heads: ["Group Name", "Bank ROC", "ROC"], rightCols: [1, 2], items }];
+  },
+  render: (rows) => (rows[0] ? simpleListPage(rows[0]) : null),
+};
+
+// Others -> Map DIG -> List
+MASTER_LAYOUTS["Map DIG List"] = {
+  sources: { dig: "/map-dig" },
+  build: ({ dig }) => {
+    const items = dig.map((x) => [
+      x.groupName || "", x.primaryReason || "", x.secondaryReason || "", x.tertiaryReason || "",
+      x.quaternaryReason || "", x.quinaryReason || "", x.otherReason || "", x.selected ? "Yes" : "No",
+    ]);
+    const staff = dig.length ? dig[0].staffName || "" : "";
+    return [{ id: "mapdiglist", heading: "Development Intervention Groups and Primary Reason for Choosing the Group", subHeading: staff ? `Staff Name : ${staff}` : "", heads: ["Group", "Primary Reason", "Secondary Reason", "Tertiary Reason", "Quaternary Reason", "Quinary Reason", "Any Other Reason", "Selected"], items }];
+  },
+  render: (rows) => (rows[0] ? simpleListPage(rows[0]) : null),
+};
+
+// Others -> DIG Meeting -> List
+MASTER_LAYOUTS["DIG Meeting List"] = {
+  sources: { meetings: "/dig-meeting", dig: "/map-dig" },
+  build: ({ meetings, dig }) => {
+    const params = new URLSearchParams(window.location.search);
+    const month = params.get("month") || "";
+    const label = { CONDUCTED: "Yes / Conducted", NOT_CONDUCTED: "No / Not Conducted", STAFF_NOT_AVAILABLE: "Staff Not Available / Relieved / Not Applicable" };
+    const byGroup = {};
+    meetings.filter((m) => !month || String(m.meetingMonth || "") === month).forEach((m) => { byGroup[String(m.digGroupName || "").trim()] = m; });
+    const names = [];
+    dig.forEach((d) => { const n = String(d.groupName || "").trim(); if (n && !names.includes(n)) names.push(n); });
+    Object.keys(byGroup).forEach((n) => { if (n && !names.includes(n)) names.push(n); });
+    const items = names.map((n) => [n, byGroup[n] ? label[byGroup[n].status] || byGroup[n].status || "" : ""]);
+    const [y, mo] = month.split("-");
+    const monthName = y && mo ? new Date(Number(y), Number(mo) - 1, 1).toLocaleString("en-US", { month: "long", year: "numeric" }) : "";
+    return [{ id: "digmeetinglist", heading: "DIG Group Meeting Conducting Status", subHeading: monthName ? `Month : ${monthName}` : "", heads: ["DIG Group Name", "Status"], items }];
+  },
+  render: (rows) => (rows[0] ? simpleListPage(rows[0]) : null),
+};
+
+// Others -> DIG RC Approval -> List
+MASTER_LAYOUTS["DIG RC Approval List"] = {
+  sources: { dig: "/map-dig", approvals: "/dig-rc-approval" },
+  build: ({ dig, approvals }) => {
+    const items = dig.map((d) => {
+      const saved = approvals.find((a) => String(a.mapDigId ?? "") === String(d.id ?? ""));
+      return [d.groupName || "", saved && saved.approved ? "Approved" : "Not Approved"];
+    });
+    return [{ id: "digrclist", heading: "RC Approval for DIG Groups", heads: ["DIG Group Name", "RC Approval"], items }];
+  },
+  render: (rows) => (rows[0] ? simpleListPage(rows[0]) : null),
+};
+
 MASTER_LAYOUTS["LOCK02 - Monthly Journal Passed Details"] = {
   ...MASTER_LAYOUTS["LOCK01 - Status of Data Lock"],
   build: (data) =>
@@ -26210,6 +26298,7 @@ function App() {
 
   const listRocLimits = async () => {
     await loadRocLimitsFromDatabase(rocLimitDate);
+    openResultInNewTab({ page: "masterList", type: "all", extra: { report: "ROC Limit List", date: rocLimitDate } });
   };
 
   const saveRocLimits = async () => {
@@ -44741,7 +44830,7 @@ const [selectedInterestRateId, setSelectedInterestRateId] = useState(null);
               <button type="button" onClick={saveDigMeeting} disabled={digMeetingLoading}>
                 {digMeetingLoading ? "Saving..." : "Save"}
               </button>
-              <button type="button" onClick={loadDigMeetingFromDatabase} disabled={digMeetingLoading}>
+              <button type="button" onClick={() => { if (!digMeetingMonth) { alert("Kindly select date"); return; } loadDigMeetingFromDatabase(); openResultInNewTab({ page: "masterList", type: "all", extra: { report: "DIG Meeting List", month: digMeetingMonth } }); }} disabled={digMeetingLoading}>
                 {digMeetingLoading ? "Loading..." : "List"}
               </button>
             </div>
@@ -44823,7 +44912,7 @@ const [selectedInterestRateId, setSelectedInterestRateId] = useState(null);
           <button type="button" onClick={saveMapDig} disabled={mapDigLoading}>
             {mapDigLoading ? "Saving..." : "Save"}
           </button>
-          <button type="button" onClick={loadMapDigFromDatabase} disabled={mapDigLoading}>
+          <button type="button" onClick={() => { loadMapDigFromDatabase(); openResultInNewTab({ page: "masterList", type: "all", extra: { report: "Map DIG List" } }); }} disabled={mapDigLoading}>
             {mapDigLoading ? "Loading..." : "List"}
           </button>
           <button type="button" onClick={deleteMapDig} disabled={mapDigLoading}>
@@ -45214,7 +45303,7 @@ if (item === "DIG RC Approval") {
         >
           <button
             type="button"
-            onClick={loadDigRcApprovalFromDatabase}
+            onClick={() => { loadDigRcApprovalFromDatabase(); openResultInNewTab({ page: "masterList", type: "all", extra: { report: "DIG RC Approval List" } }); }}
             disabled={digRcApprovalLoading}
             style={{
               minWidth: "100px",
