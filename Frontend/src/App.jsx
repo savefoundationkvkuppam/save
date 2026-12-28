@@ -11242,7 +11242,7 @@ MASTER_LAYOUTS["Meeting Date Group Details"] = {
 };
 // External Debt -> List: the external debt details saved for the members of the selected group
 MASTER_LAYOUTS["External Debt Details"] = {
-  sources: { debts: "/external-debt", members: "/members" },
+  sources: { debts: "/debts", members: "/members" },
   build: ({ debts, members }) => {
     const params = new URLSearchParams(window.location.search);
     const wantedCluster = normText(params.get("cluster") || "");
@@ -11257,8 +11257,8 @@ MASTER_LAYOUTS["External Debt Details"] = {
       items.push({
         memberCode: m.memberCode || "", memberName: d.memberName || m.memberName || "",
         debtType: d.debtType || "", source: d.source || "", loanAmount: d.loanAmount || "",
-        outstanding: d.presentLoanOutstanding || "", year: d.yearOfBorrowing || "", rate: d.interestRate || "",
-        purpose: d.purposeOfLoan || "", frequency: d.repaymentFrequency || "",
+        outstanding: d.presentOutstanding || "", year: d.borrowingYear || "", rate: d.interestRate || "",
+        purpose: d.loanPurpose || "", frequency: d.repaymentFrequency || "",
       });
     });
     items.sort((a, b) => String(a.memberCode).localeCompare(String(b.memberCode), undefined, { numeric: true }));
@@ -11734,6 +11734,30 @@ MASTER_LAYOUTS["SMS Savings Interest Report"] = {
     );
   },
 };
+
+// Others -> External Debt now uses the same table as DIS -> Debt (/debts)
+const debtToExternal = (r) => ({
+  ...r,
+  presentLoanOutstanding: r.presentOutstanding ?? "",
+  yearOfBorrowing: r.borrowingYear ?? "",
+  purposeOfLoan: r.loanPurpose ?? "",
+});
+const externalToDebt = (p) => ({
+  memberId: p.memberId,
+  memberName: p.memberName,
+  debtType: p.debtType,
+  source: p.source,
+  loanAmount: p.loanAmount,
+  presentOutstanding: p.presentLoanOutstanding,
+  borrowingYear: p.yearOfBorrowing,
+  interestRate: p.interestRate,
+  loanPurpose: p.purposeOfLoan,
+  repaymentFrequency: p.repaymentFrequency,
+});
+
+// Others -> Mem.House Det and DIS -> Housing use matching ownership words
+const OWNERSHIP_TO_HOUSING = { "Rented": "Rent", "Leased": "Lease", "Own House": "Own", "Family Owned House": "Own" };
+const OWNERSHIP_TO_MEMBER = { "Rent": "Rented", "Lease": "Leased", "Own": "Own House", "Govt": "Not Applicable" };
 
 MASTER_LAYOUTS["LOCK02 - Monthly Journal Passed Details"] = {
   ...MASTER_LAYOUTS["LOCK01 - Status of Data Lock"],
@@ -26165,12 +26189,59 @@ function App() {
     setSelectedExternalDebtId(null);
   };
 
+    // One time: move the records saved earlier in Others -> External Debt
+  // into the DIS Debt table, then remove the old copy.
+  useEffect(() => {
+    if (selectedOthersItem !== "External Debt") return;
+
+    let cancelled = false;
+
+    const moveOldExternalDebts = async () => {
+      try {
+        const old = await apiRequest("/external-debt");
+        if (!Array.isArray(old) || old.length === 0) return;
+
+        for (const record of old) {
+          if (cancelled) return;
+
+          await apiRequest("/debts", {
+            method: "POST",
+            body: JSON.stringify({
+              memberId: record.memberId,
+              memberName: record.memberName,
+              debtType: record.debtType,
+              source: record.source,
+              loanAmount: record.loanAmount,
+              presentOutstanding: record.presentLoanOutstanding,
+              borrowingYear: record.yearOfBorrowing,
+              interestRate: record.interestRate,
+              loanPurpose: record.purposeOfLoan,
+              repaymentFrequency: record.repaymentFrequency,
+            }),
+          });
+
+          await apiRequest(`/external-debt/${record.id}`, {
+            method: "DELETE",
+          });
+        }
+      } catch (error) {
+        console.error("Could not move old External Debt records:", error);
+      }
+    };
+
+    moveOldExternalDebts();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedOthersItem]);
+  
   const loadExternalDebtFromDatabase = async () => {
     try {
       setExternalDebtLoading(true);
 
-      const data = await apiRequest("/external-debt");
-      const records = Array.isArray(data) ? data : [];
+      const data = await apiRequest("/debts");
+      const records = (Array.isArray(data) ? data : []).map(debtToExternal);
 
       setExternalDebtRows(records);
 
@@ -26242,15 +26313,16 @@ function App() {
         ),
       };
 
-      const saved = selectedExternalDebtId
-        ? await apiRequest(`/external-debt/${selectedExternalDebtId}`, {
+      const savedDebt = selectedExternalDebtId
+        ? await apiRequest(`/debts/${selectedExternalDebtId}`, {
             method: "PUT",
-            body: JSON.stringify(payload),
+            body: JSON.stringify(externalToDebt(payload)),
           })
-        : await apiRequest("/external-debt", {
+        : await apiRequest("/debts", {
             method: "POST",
-            body: JSON.stringify(payload),
+            body: JSON.stringify(externalToDebt(payload)),
           });
+      const saved = debtToExternal(savedDebt);
 
       setExternalDebtRows((previous) =>
         selectedExternalDebtId
@@ -26330,7 +26402,7 @@ function App() {
     try {
       setExternalDebtLoading(true);
 
-      await apiRequest(`/external-debt/${selectedExternalDebtId}`, {
+      await apiRequest(`/debts/${selectedExternalDebtId}`, {
         method: "DELETE",
       });
 
@@ -36643,7 +36715,7 @@ const bankOutstanding = dashboardDebtRecords.reduce(
     const clearHousing = () => { setValues({}); setSelectedHousingId(null); setShowHousingList(false); setStatus("Housing form cleared"); };
     const loadHousings = async () => { setHousingLoading(true); try { const rows = await apiRequest("/housings"); const list = Array.isArray(rows) ? rows : []; setHousingRows(list); setShowHousingList(true); setStatus(`${list.length} Housing record(s) loaded from PostgreSQL.`); } catch (error) { console.error(error); setStatus(`Unable to load Housing records: ${error.message}`); } finally { setHousingLoading(false); } };
     const loadHousingForEdit = async () => { setHousingLoading(true); try { let found = null; if (selectedHousingId) found = await apiRequest(`/housings/${selectedHousingId}`); else { const name=String(value("memberName")||"").trim(); if(!name){setStatus("Select a Housing record from List or select a Member Name before clicking Edit.");return;} const rows=await apiRequest("/housings"); found=(Array.isArray(rows)?rows:[]).find(r=>String(r.memberName||"").trim().toLowerCase()===name.toLowerCase()); } if(!found){setStatus("Housing record was not found.");return;} setSelectedHousingId(found.id); setValues({...found}); setShowHousingList(false); setStatus(`Housing for "${found.memberName}" loaded for editing.`); } catch(error){console.error(error);setStatus(`Unable to load Housing record: ${error.message}`);} finally{setHousingLoading(false);} };
-    const saveHousing = async () => { const memberName=String(value("memberName")||"").trim(); if(!memberName){setStatus("Member Name is required.");return;} setHousingLoading(true); try { let memberId=value("memberId"); if(!memberId){const rows=await apiRequest("/members"); const m=(Array.isArray(rows)?rows:[]).find(x=>String(x.memberName||"").trim().toLowerCase()===memberName.toLowerCase()); if(!m){setStatus(`Member "${memberName}" was not found in PostgreSQL. Please create the member in Gen. Detail first.`);return;} memberId=m.id;} const keys=["typeOfHouse","ownership","rentAmount","rentAdvance","leaseAmount","constructionYear","houseValue","housePattaName","toiletFacility","toiletFacilitySpace","usageOfToilet","undergroundDrainage","electricity","tapWaterConnection","drinkingWaterSource","waterFilter","roofWaterHarvesting","kitchenGardenSpace","housePlotPatta","housePlotArea","plotValue","plotPattaName"]; const payload={memberId:Number(memberId),memberName}; keys.forEach(k=>payload[k]=value(k)); const saved=selectedHousingId?await apiRequest(`/housings/${selectedHousingId}`,{method:"PUT",body:JSON.stringify(payload)}):await apiRequest("/housings",{method:"POST",body:JSON.stringify(payload)}); setSelectedHousingId(saved?.id??selectedHousingId); setValues(p=>({...p,...payload,memberId:saved?.memberId??memberId})); setStatus(selectedHousingId?"Housing details updated successfully in PostgreSQL.":"Housing details saved successfully in PostgreSQL."); await loadHousings(); } catch(error){console.error(error);setStatus(`Unable to save Housing record: ${error.message}`);} finally{setHousingLoading(false);} };
+    const saveHousing = async () => { const memberName=String(value("memberName")||"").trim(); if(!memberName){setStatus("Member Name is required.");return;} setHousingLoading(true); try { let memberId=value("memberId"); if(!memberId){const rows=await apiRequest("/members"); const m=(Array.isArray(rows)?rows:[]).find(x=>String(x.memberName||"").trim().toLowerCase()===memberName.toLowerCase()); if(!m){setStatus(`Member "${memberName}" was not found in PostgreSQL. Please create the member in Gen. Detail first.`);return;} memberId=m.id;} const keys=["typeOfHouse","ownership","rentAmount","rentAdvance","leaseAmount","constructionYear","houseValue","housePattaName","toiletFacility","toiletFacilitySpace","usageOfToilet","undergroundDrainage","electricity","tapWaterConnection","drinkingWaterSource","waterFilter","roofWaterHarvesting","kitchenGardenSpace","housePlotPatta","housePlotArea","plotValue","plotPattaName"]; const payload={memberId:Number(memberId),memberName}; keys.forEach(k=>payload[k]=value(k)); const saved=selectedHousingId?await apiRequest(`/housings/${selectedHousingId}`,{method:"PUT",body:JSON.stringify(payload)}):await apiRequest("/housings",{method:"POST",body:JSON.stringify(payload)}); setSelectedHousingId(saved?.id??selectedHousingId); try { const mappedOwnership=OWNERSHIP_TO_MEMBER[String(payload.ownership||"").trim()]; if(mappedOwnership){ const memberRow=await apiRequest(`/members/${payload.memberId}`); if(memberRow && OWNERSHIP_TO_HOUSING[String(memberRow.houseOwnership||"").trim()]!==payload.ownership){ await apiRequest(`/members/${payload.memberId}`,{method:"PUT",body:JSON.stringify({...memberRow,houseOwnership:mappedOwnership})}); } } } catch(syncError){console.error("Could not update Member house ownership:",syncError);} setValues(p=>({...p,...payload,memberId:saved?.memberId??memberId})); setStatus(selectedHousingId?"Housing details updated successfully in PostgreSQL.":"Housing details saved successfully in PostgreSQL."); await loadHousings(); } catch(error){console.error(error);setStatus(`Unable to save Housing record: ${error.message}`);} finally{setHousingLoading(false);} };
     const deleteHousing = async () => { if(!selectedHousingId){setStatus("Select a Housing record from the List before deleting.");return;} if(!window.confirm("Are you sure you want to delete this Housing record?"))return; setHousingLoading(true); try{await apiRequest(`/housings/${selectedHousingId}`,{method:"DELETE"});clearHousing();setStatus("Housing deleted successfully from PostgreSQL.");await loadHousings();}catch(error){console.error(error);setStatus(`Unable to delete Housing record: ${error.message}`);}finally{setHousingLoading(false);} };
     const selectHousing = (record) => { setSelectedHousingId(record.id); setValues({...record}); setStatus(`Housing for "${record.memberName}" selected.`); };
 
@@ -42459,6 +42531,31 @@ const [selectedInterestRateId, setSelectedInterestRateId] = useState(null);
             return updated || record;
           })
         );
+
+                // Also update the Ownership in DIS -> Housing, for members who already have a Housing record
+        try {
+          const housingData = await apiRequest("/housings");
+          const housingList = Array.isArray(housingData) ? housingData : [];
+
+          for (const savedMember of updates) {
+            const mapped =
+              OWNERSHIP_TO_HOUSING[String(savedMember.houseOwnership || "").trim()];
+            if (!mapped) continue;
+
+            const housing = housingList.find(
+              (entry) => Number(entry.memberId) === Number(savedMember.id)
+            );
+
+            if (housing && housing.ownership !== mapped) {
+              await apiRequest(`/housings/${housing.id}`, {
+                method: "PUT",
+                body: JSON.stringify({ ...housing, ownership: mapped }),
+              });
+            }
+          }
+        } catch (syncError) {
+          console.error("Could not update Housing ownership:", syncError);
+        }
 
         alert(
           "Member House Ownership details saved successfully to PostgreSQL!"
