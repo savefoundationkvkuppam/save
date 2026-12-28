@@ -27973,7 +27973,7 @@ useEffect(() => {
   const [memberAliveStatus, setMemberAliveStatus] =
     useState("Alive");
   const [memberCategory, setMemberCategory] =
-    useState("Survival");
+    useState("");
   const [memberCaste, setMemberCaste] = useState("MBC");
   const [memberRationCard, setMemberRationCard] = useState("Yes");
   const [memberRationCardNo, setMemberRationCardNo] =
@@ -34218,7 +34218,7 @@ const handleTalukList = () => {
     setMemberMaritalStatus("Married");
     setMemberHusbandFatherName("");
     setMemberAliveStatus("Alive");
-    setMemberCategory("Survival");
+    setMemberCategory("");
     setMemberCaste("MBC");
     setMemberRationCard("Yes");
     setMemberRationCardNo("");
@@ -34272,7 +34272,7 @@ setMemberVazhvathram(
     );
 
     setMemberCategory(
-      record.category || "Survival"
+      record.category || ""
     );
 
     setMemberCaste(
@@ -50856,6 +50856,7 @@ Cr. Interest on Bank Loan - Adjustments (3213) ............... Rs.500
                     memberMode === "view"
                   }
                 >
+                  <option value="">Select</option>
                   <option>Survival</option>
                   <option>Subsistence</option>
                   <option>Self Employe</option>
