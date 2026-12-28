@@ -11397,6 +11397,58 @@ MASTER_LAYOUTS["ID Not Entered Report"] = {
     );
   },
 };
+
+// Others -> SB A/c Status / SB A/c Apvl. -> List: saved SB account status / approval records
+MASTER_LAYOUTS["SB Account List"] = {
+  sources: { statuses: "/sb-account-statuses", approvals: "/sb-account-approvals" },
+  build: ({ statuses, approvals }) => {
+    const params = new URLSearchParams(window.location.search);
+    const isApproval = params.get("kind") === "approval";
+    const items = (isApproval ? approvals : statuses)
+      .map((x) => ({
+        accountNumber: x.accountNumber || "", branchCode: x.branchCode || "", branchName: x.branchName || "", bankName: x.bankName || "",
+        status: (isApproval ? x.approvalStatus : x.status) || "", date: (isApproval ? x.approvalDate : x.statusDate) || "",
+      }))
+      .sort((a, b) => String(a.accountNumber).localeCompare(String(b.accountNumber), undefined, { numeric: true }));
+    return [{ id: "sblist", heading: isApproval ? "Approval of Active SB A/c" : "Status of Active SB A/c", items }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #000", padding: "1px 6px", fontSize: "15px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    return (
+      <div style={{ padding: "12px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", minHeight: "100vh", boxSizing: "border-box", overflow: "auto" }}>
+        <table style={{ borderCollapse: "collapse", margin: "0 auto", minWidth: "640px" }}>
+          <tbody>
+            <tr><td colSpan={7} style={{ ...head, fontSize: "19px" }}>{r.heading}</td></tr>
+            <tr>
+              <td style={head}>Sl.No.</td>
+              <td style={head}>A/c No.</td>
+              <td style={head}>Branch Code</td>
+              <td style={head}>Branch Name</td>
+              <td style={head}>Bank Name</td>
+              <td style={head}>Status</td>
+              <td style={head}>Date</td>
+            </tr>
+            {r.items.map((x, i) => (
+              <tr key={i}>
+                <td style={{ ...cell, textAlign: "right" }}>{i + 1}</td>
+                <td style={cell}>{x.accountNumber}</td>
+                <td style={cell}>{x.branchCode}</td>
+                <td style={cell}>{x.branchName}</td>
+                <td style={cell}>{x.bankName}</td>
+                <td style={cell}>{x.status}</td>
+                <td style={cell}>{x.date}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
 MASTER_LAYOUTS["LOCK02 - Monthly Journal Passed Details"] = {
   ...MASTER_LAYOUTS["LOCK01 - Status of Data Lock"],
   build: (data) =>
@@ -43321,21 +43373,33 @@ const [selectedInterestRateId, setSelectedInterestRateId] = useState(null);
       alert(`${item} details saved successfully!`);
     };
 
-        const memberListFields = {
+   const memberListFields = {
       "Mem.Desig": ["Member Designation", "designation", "Designation"],
       "Mem.Category": ["Member Category", "category", "Category"],
       "Mem.FCategory": ["Member Family Category", "familyCategory", "Family Category"],
       "Mem.House Det": ["Member House Ownership Detail", "houseOwnership", "House Ownership"],
     };
 
+    const sbListKinds = { "SB A/c Status": "status", "SB A/c Apvl.": "approval" };
+
     const openMemberDetailList = () => {
       const config = memberListFields[item];
-      if (!config) return;
-      openResultInNewTab({ page: "masterList", type: "all", extra: { report: "Member Detail List", heading: config[0], field: config[1], label: config[2] } });
+      if (config) {
+        openResultInNewTab({ page: "masterList", type: "all", extra: { report: "Member Detail List", heading: config[0], field: config[1], label: config[2] } });
+        return;
+      }
+      if (sbListKinds[item]) {
+        openResultInNewTab({ page: "masterList", type: "all", extra: { report: "SB Account List", kind: sbListKinds[item] } });
+      }
     };
 
     const button = (label, onClick) => (
-      <button type="button" onClick={onClick || (label === "List" ? openMemberDetailList : undefined)}>{label}</button>
+      <button
+        type="button"
+        onClick={label === "List" && (memberListFields[item] || sbListKinds[item]) ? openMemberDetailList : onClick}
+      >
+        {label}
+      </button>
     );
 
     const categoryOptions = ["Survival", "Subsistence", "Self Employed", "MOP", "Not Applicable"];
