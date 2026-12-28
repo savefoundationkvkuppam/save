@@ -43360,26 +43360,7 @@ const [selectedInterestRateId, setSelectedInterestRateId] = useState(null);
             onChange={(e) => setDate(e.target.value)}
           />
           {button("Save", saveRows)}
-          {button("List", () => {
-            if (!Array.isArray(memberRecords)) {
-              alert("Member records are not available.");
-              return;
-            }
-
-            setHouseOwnership(
-              memberRows.map((member) => {
-                const databaseMember = memberRecords.find(
-                  (record) =>
-                    String(record?.memberCode || "").trim() ===
-                    String(member.code || "").trim()
-                );
-
-                return String(databaseMember?.houseOwnership || "");
-              })
-            );
-
-            alert("House Ownership list loaded from PostgreSQL.");
-          })}
+          {button("List")}
         </div>
 
         <div className="house-ownership-grid">
