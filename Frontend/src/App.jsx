@@ -42592,11 +42592,67 @@ const [selectedInterestRateId, setSelectedInterestRateId] = useState(null);
               String(member.code || "").trim()
           );
 
-          return String(databaseMember?.category || "Not Applicable");
+            return String(databaseMember?.category || "");
         })
       );
     }, [item, memberRecords]);
 
+        // One time: clear the saved category of every member shown on this screen,
+    // so that they appear in the Not Entered list until a category is chosen.
+    const clearMemberCategories = async () => {
+      if (!Array.isArray(memberRecords) || memberRecords.length === 0) {
+        alert("No member records were loaded from the database.");
+        return;
+      }
+
+      if (
+        !window.confirm(
+          "This will clear the saved Category of all members shown on this screen. Continue?"
+        )
+      ) {
+        return;
+      }
+
+      try {
+        const updates = [];
+
+        for (const member of memberRows) {
+          const databaseMember = memberRecords.find(
+            (record) =>
+              String(record?.memberCode || "").trim() ===
+              String(member.code || "").trim()
+          );
+
+          if (!databaseMember?.id) continue;
+
+          const savedMember = await apiRequest(
+            `/members/${databaseMember.id}`,
+            {
+              method: "PUT",
+              body: JSON.stringify({ ...databaseMember, category: "" }),
+            }
+          );
+
+          updates.push(savedMember);
+        }
+
+        setMemberRecords((previous) =>
+          previous.map((record) => {
+            const updated = updates.find(
+              (itemRecord) => itemRecord.id === record.id
+            );
+            return updated || record;
+          })
+        );
+
+        setCategories(memberRows.map(() => ""));
+        alert(`Category cleared for ${updates.length} member(s).`);
+      } catch (error) {
+        console.error("Clear member categories error:", error);
+        alert(`Unable to clear Member categories.\n${error.message}`);
+      }
+    };
+    
     const saveMemberCategoriesToDatabase = async () => {
       try {
         if (!Array.isArray(memberRecords) || memberRecords.length === 0) {
@@ -42624,7 +42680,7 @@ const [selectedInterestRateId, setSelectedInterestRateId] = useState(null);
 
           const updatedMember = {
             ...databaseMember,
-            category: String(categories[index] || "Not Applicable"),
+            category: String(categories[index] || ""),
           };
 
           const savedMember = await apiRequest(
@@ -43702,7 +43758,7 @@ const [selectedInterestRateId, setSelectedInterestRateId] = useState(null);
           </select>
           {button("Save", saveRows)}
           {button("List")}
-          {title === "Update Member Category" && <><button type="button">List-1</button><button type="button" onClick={() => openResultInNewTab({ page: "masterList", type: "all", extra: { report: "Member Detail List", heading: "Member Category - Not Entered", field: "category", label: "Category", blank: "1" } })}>Not Entered</button><input className="legacy-inline-input" /><button type="button">One time</button></>}
+          {title === "Update Member Category" && <><button type="button">List-1</button><button type="button" onClick={() => openResultInNewTab({ page: "masterList", type: "all", extra: { report: "Member Detail List", heading: "Member Category - Not Entered", field: "category", label: "Category", blank: "1" } })}>Not Entered</button><input className="legacy-inline-input" /><button type="button" onClick={clearMemberCategories}>One time</button></>}
         </div>
         {title === "Update Member Category" && (
           <div className="others-radio-help">To see list of members not entered kindly click Not Entered button</div>
