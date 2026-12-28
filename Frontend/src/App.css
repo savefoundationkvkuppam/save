@@ -13891,3 +13891,363 @@ tbody td:nth-child(2) {
   font-size: 14px;
   color: #555;
 }
+/* =========================================================
+   OTHERS MENU - PROFESSIONAL LAYOUT
+   (Mobile / Aadhaar / Voter ID / Ration / Job Card / PAN,
+    Mem.Desig, SB A/c Status, SB A/c Apvl., Mem.Category,
+    Mem.FCategory, Mem.House Det)
+   ========================================================= */
+
+/* ---- Cards ---- */
+.others-page .others-legacy-card,
+.others-page .sb-status-card,
+.others-page .designation-card,
+.others-page .others-radio-page,
+.others-page .family-category-card,
+.others-page .house-ownership-card {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 900px !important;
+  margin: 18px auto 28px !important;
+  background: #f4f9f2 !important;
+  border: 1px solid #b9d0b2 !important;
+  border-radius: 10px !important;
+  box-shadow: 0 4px 14px rgba(40, 80, 40, 0.12);
+  overflow: hidden !important;
+  font-family: Arial, sans-serif !important;
+  color: #1f3d2a !important;
+  box-sizing: border-box;
+}
+
+.others-page .others-radio-page,
+.others-page .house-ownership-card {
+  max-width: 1000px !important;
+}
+
+/* ---- Titles ---- */
+.others-page .others-legacy-card .others-title,
+.others-page .others-radio-title,
+.others-page .family-category-title,
+.others-page .house-ownership-title {
+  padding: 16px 20px !important;
+  background: #dcebd7 !important;
+  border-bottom: 1px solid #b9d0b2 !important;
+  color: #1f4d2b !important;
+  font-family: "Times New Roman", serif !important;
+  font-size: 21px !important;
+  font-weight: bold !important;
+  text-align: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.others-page .others-legacy-card .others-subtitle {
+  padding: 8px 12px !important;
+  background: #eaf4e5 !important;
+  border-bottom: 1px solid #b9d0b2 !important;
+  color: #4a5f4f;
+  font-size: 14px !important;
+  font-weight: normal !important;
+  text-align: center;
+}
+
+/* ---- Date / action bars ---- */
+.others-page .designation-date-row,
+.others-page .family-category-date,
+.others-page .house-ownership-date,
+.others-page .others-radio-instruction {
+  display: flex !important;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px !important;
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 12px 16px !important;
+  background: #fff !important;
+  border-top: 0 !important;
+  border-bottom: 1px solid #dfe9db !important;
+  font-family: Arial, sans-serif !important;
+  font-size: 14px !important;
+  font-weight: bold;
+  white-space: normal !important;
+  box-sizing: border-box;
+}
+
+.others-page .designation-date-row input,
+.others-page .family-category-date input,
+.others-page .house-ownership-date input,
+.others-page .others-radio-instruction input,
+.others-page .others-radio-instruction select {
+  width: 160px !important;
+  height: 36px !important;
+  padding: 4px 10px !important;
+  background: #fff !important;
+  border: 1px solid #b9c9b4 !important;
+  border-radius: 6px !important;
+  font-family: Arial, sans-serif !important;
+  font-size: 14px !important;
+  box-sizing: border-box;
+}
+
+.others-page .others-radio-instruction .legacy-inline-input {
+  width: 150px !important;
+}
+
+/* ---- Buttons ---- */
+.others-page .others-legacy-card button,
+.others-page .others-radio-page button,
+.others-page .family-category-card button,
+.others-page .house-ownership-card button {
+  min-width: 84px !important;
+  height: 36px !important;
+  padding: 4px 16px !important;
+  background: #1f6f4a !important;
+  border: 0 !important;
+  border-radius: 6px !important;
+  color: #fff !important;
+  font-family: Arial, sans-serif !important;
+  font-size: 14px !important;
+  font-weight: bold !important;
+  cursor: pointer;
+}
+
+.others-page .others-legacy-card button:hover,
+.others-page .others-radio-page button:hover,
+.others-page .family-category-card button:hover,
+.others-page .house-ownership-card button:hover {
+  background: #17573a !important;
+}
+
+/* ---- Header bars ---- */
+.others-page .others-table-head,
+.others-page .designation-head,
+.others-page .sb-head,
+.others-page .family-category-head {
+  display: grid !important;
+  align-items: stretch !important;
+  min-height: 0 !important;
+  background: #2f6b46 !important;
+  border-bottom: 0 !important;
+  color: #fff !important;
+}
+
+.others-page .others-table-head strong,
+.others-page .designation-head strong,
+.others-page .sb-head strong,
+.others-page .family-category-head strong {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 10px !important;
+  border-right: 1px solid #4b8760 !important;
+  color: #fff !important;
+  font-family: Arial, sans-serif !important;
+  font-size: 14px !important;
+  letter-spacing: 0.3px;
+  text-align: center;
+}
+
+.others-page .others-table-head > span,
+.others-page .designation-head > span,
+.others-page .sb-head > span,
+.others-page .family-category-head > span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 10px;
+}
+
+.others-page .others-table-head > span button,
+.others-page .designation-head > span button,
+.others-page .sb-head > span button,
+.others-page .family-category-head > span button {
+  background: #fff !important;
+  color: #1f4d2b !important;
+  height: 32px !important;
+  min-width: 70px !important;
+}
+
+/* ---- Column layouts (header and rows share the same columns) ---- */
+.others-page .others-table-head,
+.others-page .others-data-row {
+  grid-template-columns: 1.4fr 1.4fr 110px !important;
+}
+
+.others-page .others-table-head.has-spouse,
+.others-page .others-data-row.has-spouse {
+  grid-template-columns: 1.3fr 1fr 1.2fr 110px !important;
+}
+
+.others-page .designation-head,
+.others-page .designation-row {
+  grid-template-columns: 1.4fr 1.2fr 110px !important;
+}
+
+.others-page .sb-head,
+.others-page .sb-row {
+  grid-template-columns: 2.2fr 1.2fr 110px !important;
+}
+
+.others-page .family-category-head,
+.others-page .family-category-row {
+  grid-template-columns: 1.4fr 1.2fr 110px !important;
+}
+
+/* ---- Data rows ---- */
+.others-page .others-data-row,
+.others-page .designation-row,
+.others-page .sb-row,
+.others-page .family-category-row {
+  display: grid !important;
+  align-items: center !important;
+  min-height: 48px !important;
+  background: #fff !important;
+  border-bottom: 1px solid #dfe9db !important;
+  text-align: left !important;
+  box-sizing: border-box;
+}
+
+.others-page .others-data-row:nth-child(even),
+.others-page .designation-row:nth-child(even),
+.others-page .sb-row:nth-child(even),
+.others-page .family-category-row:nth-child(even) {
+  background: #f4f9f2 !important;
+}
+
+.others-page .others-data-row:hover,
+.others-page .designation-row:hover,
+.others-page .sb-row:hover,
+.others-page .family-category-row:hover {
+  background: #e9f3e5 !important;
+}
+
+.others-page .others-data-row span,
+.others-page .designation-row span,
+.others-page .sb-row span,
+.others-page .family-category-row > span {
+  display: block;
+  padding: 8px 14px !important;
+  border-right: 1px solid #dfe9db !important;
+  border-bottom: 0 !important;
+  white-space: normal !important;
+  overflow: visible !important;
+  font-family: Arial, sans-serif !important;
+  font-size: 14px !important;
+  font-weight: bold;
+  color: #1f3d2a;
+  text-align: left;
+}
+
+.others-page .others-data-row input,
+.others-page .designation-row select,
+.others-page .sb-row select,
+.others-page .family-category-row select {
+  width: calc(100% - 20px) !important;
+  height: 36px !important;
+  margin: 4px 10px !important;
+  padding: 4px 10px !important;
+  background: #fff !important;
+  border: 1px solid #b9c9b4 !important;
+  border-radius: 6px !important;
+  font-family: Arial, sans-serif !important;
+  font-size: 14px !important;
+  box-sizing: border-box;
+  outline: none;
+}
+
+.others-page .others-data-row input:focus,
+.others-page .designation-row select:focus,
+.others-page .sb-row select:focus,
+.others-page .family-category-row select:focus {
+  border-color: #1f6f4a !important;
+  box-shadow: 0 0 0 2px rgba(31, 111, 74, 0.18);
+}
+
+/* ---- Bottom buttons ---- */
+.others-page .others-bottom-actions,
+.others-page .others-radio-bottom,
+.others-page .family-category-bottom,
+.others-page .house-ownership-bottom {
+  display: flex !important;
+  justify-content: center;
+  align-items: center;
+  gap: 12px !important;
+  min-height: 0 !important;
+  padding: 16px !important;
+  background: #dcebd7 !important;
+  border-top: 1px solid #b9d0b2;
+  box-sizing: border-box;
+}
+
+.others-page .others-bottom-actions button {
+  min-width: 120px !important;
+}
+
+/* ---- Mem.Category / Mem.House Det grids ---- */
+.others-page .others-radio-help {
+  padding: 8px 12px !important;
+  background: #fff6f4;
+  color: #b42318 !important;
+  font-size: 14px !important;
+}
+
+.others-page .others-radio-grid,
+.others-page .house-ownership-grid {
+  border-left: 0 !important;
+  border-top: 0 !important;
+}
+
+.others-page .house-ownership-grid {
+  grid-template-columns: 240px repeat(5, 1fr) !important;
+}
+
+.others-page .others-radio-cell,
+.others-page .house-cell {
+  min-height: 48px !important;
+  background: #fff;
+  border-right: 1px solid #dfe9db !important;
+  border-bottom: 1px solid #dfe9db !important;
+  font-family: Arial, sans-serif;
+  font-size: 14px !important;
+}
+
+.others-page .others-radio-cell.header,
+.others-page .house-cell.header {
+  min-height: 48px !important;
+  background: #2f6b46 !important;
+  border-right: 1px solid #4b8760 !important;
+  border-bottom: 0 !important;
+  color: #fff;
+  font-size: 14px !important;
+  line-height: 1.2;
+}
+
+.others-page .others-radio-cell.member-name,
+.others-page .house-cell.member-name {
+  padding: 0 14px !important;
+  font-weight: bold;
+  color: #1f3d2a;
+}
+
+.others-page .others-radio-row:nth-child(even) .others-radio-cell:not(.header),
+.others-page .house-row:nth-child(even) .house-cell:not(.header) {
+  background: #f4f9f2;
+}
+
+.others-page .others-radio-cell.radio-cell input,
+.others-page .house-cell.radio-cell input {
+  width: 20px !important;
+  height: 20px !important;
+  accent-color: #1f6f4a !important;
+  cursor: pointer;
+}
+
+/* ---- Small screens ---- */
+@media (max-width: 700px) {
+  .others-page .others-legacy-card { overflow-x: auto !important; }
+  .others-page .others-table-head,
+  .others-page .others-data-row,
+  .others-page .sb-head,
+  .others-page .sb-row { min-width: 520px; }
+}
