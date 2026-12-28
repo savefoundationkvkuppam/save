@@ -11580,6 +11580,133 @@ MASTER_LAYOUTS["DIG RC Approval List"] = {
   render: (rows) => (rows[0] ? simpleListPage(rows[0]) : null),
 };
 
+// Others -> SMS: mobile numbers of the members of the selected group
+MASTER_LAYOUTS["SMS Mobile Report"] = {
+  sources: { members: "/members" },
+  build: ({ members }) => {
+    const params = new URLSearchParams(window.location.search);
+    const wantedCluster = normText(params.get("cluster") || "");
+    const wantedGroup = normText(params.get("vazhvathram") || "");
+    const withLocked = params.get("members") === "With Locked Members";
+    const asOn = params.get("asOn") || "";
+    const items = members
+      .filter((m) => (!wantedCluster || normText(m.clusterName) === wantedCluster) && (!wantedGroup || normText(m.vazhvathramName) === wantedGroup))
+      .filter((m) => withLocked || !m.locked)
+      .filter((m) => String(m.mobileNumber || "").trim())
+      .map((m) => ({ code: m.memberCode || "", name: m.memberName || "", mobile: String(m.mobileNumber || "").trim() }))
+      .sort((a, b) => String(a.code).localeCompare(String(b.code), undefined, { numeric: true }));
+    return [{ id: "smsmobile", asOn: asOn.split("-").reverse().join("-"), locked: withLocked ? "With Locked Members" : "Without Locked Members", cluster: params.get("cluster") || "", group: params.get("vazhvathram") || "", items }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #000", padding: "1px 6px", fontSize: "15px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    return (
+      <div style={{ padding: "12px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", minHeight: "100vh", boxSizing: "border-box", overflow: "auto" }}>
+        <table style={{ borderCollapse: "collapse", margin: "0 auto", minWidth: "480px" }}>
+          <tbody>
+            <tr><td colSpan={4} style={{ ...head, fontSize: "19px" }}>Report for Sending SMS</td></tr>
+            <tr><td colSpan={4} style={{ ...head, fontSize: "15px" }}>Cluster : {r.cluster}{r.group ? ` - Vazhvathram : ${r.group}` : ""}</td></tr>
+            <tr><td colSpan={4} style={{ ...head, fontSize: "15px" }}>As on Date : {r.asOn} - {r.locked}</td></tr>
+            <tr>
+              <td style={head}>Sl.No.</td>
+              <td style={head}>Member Code</td>
+              <td style={head}>Member Name</td>
+              <td style={head}>Mobile No.</td>
+            </tr>
+            {r.items.map((x, i) => (
+              <tr key={i}>
+                <td style={{ ...cell, textAlign: "right" }}>{i + 1}</td>
+                <td style={cell}>{x.code}</td>
+                <td style={cell}>{x.name}</td>
+                <td style={cell}>{x.mobile}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
+// Others -> SMS: members of the selected group (present at the chosen meeting) who have not got savings interest in the As on Date month
+MASTER_LAYOUTS["SMS Savings Interest Report"] = {
+  sources: { members: "/members", attendances: "/attendances", journals: "/member-journals" },
+  build: ({ members, attendances, journals }) => {
+    const params = new URLSearchParams(window.location.search);
+    const wantedCluster = normText(params.get("cluster") || "");
+    const wantedGroup = normText(params.get("vazhvathram") || "");
+    const withLocked = params.get("members") === "With Locked Members";
+    const asOn = params.get("asOn") || "";
+    const meetingDate = params.get("meetingDate") || "";
+    const asOnDate = ledgerDate(asOn);
+
+    // members who were present at the chosen meeting (only when a meeting date is chosen)
+    let attended = null;
+    if (meetingDate) {
+      attended = new Set();
+      attendances
+        .filter((a) => String(a.meetingDate || "").trim() === meetingDate)
+        .forEach((a) => String(a.attendedMembers || "").split(",").forEach((x) => {
+          const code = x.trim().split("-")[0].trim();
+          if (code) attended.add(code);
+        }));
+    }
+
+    // members who already have a savings-interest journal in the month of the As on Date
+    const gotInterest = new Set();
+    journals.forEach((j) => {
+      const d = ledgerDate(j.date);
+      const isInterest = String(j.subLed1 || "").toLowerCase().includes("savings incentive") || String(j.narration || "").toLowerCase().includes("savings interest");
+      if (!d || !asOnDate || !isInterest) return;
+      if (d.getFullYear() !== asOnDate.getFullYear() || d.getMonth() !== asOnDate.getMonth()) return;
+      gotInterest.add(String(j.member || "").trim().split(/[\s-]+/)[0]);
+    });
+
+    const items = members
+      .filter((m) => (!wantedCluster || normText(m.clusterName) === wantedCluster) && (!wantedGroup || normText(m.vazhvathramName) === wantedGroup))
+      .filter((m) => withLocked || !m.locked)
+      .filter((m) => !attended || attended.has(String(m.memberCode || "").trim()))
+      .filter((m) => !gotInterest.has(String(m.memberCode || "").trim()))
+      .filter((m) => String(m.mobileNumber || "").trim())
+      .map((m) => ({ code: m.memberCode || "", name: m.memberName || "", mobile: String(m.mobileNumber || "").trim() }))
+      .sort((a, b) => String(a.code).localeCompare(String(b.code), undefined, { numeric: true }));
+    return [{ id: "smsinterest", asOn: asOn.split("-").reverse().join("-"), meetingDate: meetingDate.split("-").reverse().join("-"), locked: withLocked ? "With Locked Members" : "Without Locked Members", cluster: params.get("cluster") || "", group: params.get("vazhvathram") || "", items }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #000", padding: "1px 6px", fontSize: "15px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    return (
+      <div style={{ padding: "12px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", minHeight: "100vh", boxSizing: "border-box", overflow: "auto" }}>
+        <table style={{ borderCollapse: "collapse", margin: "0 auto", minWidth: "480px" }}>
+          <tbody>
+            <tr><td colSpan={4} style={{ ...head, fontSize: "19px" }}>Report for Sending SMS - Without Savings Interest</td></tr>
+            <tr><td colSpan={4} style={{ ...head, fontSize: "15px" }}>Cluster : {r.cluster}{r.group ? ` - Vazhvathram : ${r.group}` : ""}</td></tr>
+            <tr><td colSpan={4} style={{ ...head, fontSize: "15px" }}>{r.meetingDate ? `Meeting Date : ${r.meetingDate} - ` : ""}As on Date : {r.asOn} - {r.locked}</td></tr>
+            <tr>
+              <td style={head}>Sl.No.</td>
+              <td style={head}>Member Code</td>
+              <td style={head}>Member Name</td>
+              <td style={head}>Mobile No.</td>
+            </tr>
+            {r.items.map((x, i) => (
+              <tr key={i}>
+                <td style={{ ...cell, textAlign: "right" }}>{i + 1}</td>
+                <td style={cell}>{x.code}</td>
+                <td style={cell}>{x.name}</td>
+                <td style={cell}>{x.mobile}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
+
 MASTER_LAYOUTS["LOCK02 - Monthly Journal Passed Details"] = {
   ...MASTER_LAYOUTS["LOCK01 - Status of Data Lock"],
   build: (data) =>
@@ -43815,12 +43942,13 @@ const [selectedInterestRateId, setSelectedInterestRateId] = useState(null);
             </div>
 
             <div className="sms-full-button">
-              {button(
-                smsReportLoading
-                  ? "Loading..."
-                  : "Without Savings Interest",
-                executeSmsReport
-              )}
+               {button("Without Savings Interest", () => {
+                if (!asOnDate) {
+                  alert("Please select an As on Date.");
+                  return;
+                }
+                openResultInNewTab({ page: "masterList", type: "all", extra: { report: "SMS Savings Interest Report", asOn: asOnDate, members: memberFilter, meetingDate } });
+              })}
             </div>
 
             <label className="sms-check">
