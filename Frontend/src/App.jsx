@@ -11240,6 +11240,64 @@ MASTER_LAYOUTS["Meeting Date Group Details"] = {
     );
   },
 };
+// External Debt -> List: the external debt details saved for the members of the selected group
+MASTER_LAYOUTS["External Debt Details"] = {
+  sources: { debts: "/external-debt", members: "/members" },
+  build: ({ debts, members }) => {
+    const params = new URLSearchParams(window.location.search);
+    const wantedCluster = normText(params.get("cluster") || "");
+    const wantedGroup = normText(params.get("vazhvathram") || "");
+    const memberOf = {};
+    members.forEach((m) => { memberOf[Number(m.id)] = m; });
+    const items = [];
+    debts.forEach((d) => {
+      const m = memberOf[Number(d.memberId)] || {};
+      if (wantedCluster && normText(m.clusterName) !== wantedCluster) return;
+      if (wantedGroup && normText(m.vazhvathramName) !== wantedGroup) return;
+      items.push({
+        memberCode: m.memberCode || "", memberName: d.memberName || m.memberName || "",
+        debtType: d.debtType || "", source: d.source || "", loanAmount: d.loanAmount || "",
+        outstanding: d.presentLoanOutstanding || "", year: d.yearOfBorrowing || "", rate: d.interestRate || "",
+        purpose: d.purposeOfLoan || "", frequency: d.repaymentFrequency || "",
+      });
+    });
+    items.sort((a, b) => String(a.memberCode).localeCompare(String(b.memberCode), undefined, { numeric: true }));
+    return [{ id: "extdebt", cluster: params.get("cluster") || "", group: params.get("vazhvathram") || "", items }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #000", padding: "1px 4px", fontSize: "15px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    const heads = ["Sl.No.", "Member Code", "Member Name", "Type of Debt", "Source", "Loan Amount", "Present loan outstanding", "Year of borrowing", "Interest rate", "Purpose of loan", "Repayment frequency"];
+    return (
+      <div style={{ padding: "12px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", minHeight: "100vh", boxSizing: "border-box", overflow: "auto" }}>
+        <table style={{ borderCollapse: "collapse", margin: "0 auto" }}>
+          <tbody>
+            <tr><td colSpan={heads.length} style={{ ...head, fontSize: "19px" }}>External Debt Details</td></tr>
+            <tr><td colSpan={heads.length} style={{ ...head, fontSize: "15px" }}>Cluster : {r.cluster}{r.group ? ` - Vazhvathram : ${r.group}` : ""}</td></tr>
+            <tr>{heads.map((h) => <td key={h} style={head}>{h}</td>)}</tr>
+            {r.items.map((x, i) => (
+              <tr key={i}>
+                <td style={{ ...cell, textAlign: "right" }}>{i + 1}</td>
+                <td style={cell}>{x.memberCode}</td>
+                <td style={cell}>{x.memberName}</td>
+                <td style={cell}>{x.debtType}</td>
+                <td style={cell}>{x.source}</td>
+                <td style={{ ...cell, textAlign: "right" }}>{x.loanAmount}</td>
+                <td style={{ ...cell, textAlign: "right" }}>{x.outstanding}</td>
+                <td style={{ ...cell, textAlign: "center" }}>{x.year}</td>
+                <td style={{ ...cell, textAlign: "right" }}>{x.rate}</td>
+                <td style={cell}>{x.purpose}</td>
+                <td style={cell}>{x.frequency}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
 
 MASTER_LAYOUTS["LOCK02 - Monthly Journal Passed Details"] = {
   ...MASTER_LAYOUTS["LOCK01 - Status of Data Lock"],
@@ -45129,8 +45187,7 @@ if (item === "External Debt") {
             </button>
             <button
               type="button"
-              onClick={loadExternalDebtFromDatabase}
-              disabled={externalDebtLoading}
+              onClick={() => openResultInNewTab({ page: "masterList", type: "all", extra: { report: "External Debt Details" } })}
               style={{
                 border: "none",
                 borderRadius: "8px",
@@ -45141,7 +45198,7 @@ if (item === "External Debt") {
                 cursor: "pointer",
               }}
             >
-              {externalDebtLoading ? "Loading..." : "List"}
+               List
             </button>
           </div>
         </div>
