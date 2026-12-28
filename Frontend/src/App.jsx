@@ -43935,7 +43935,11 @@ const [selectedInterestRateId, setSelectedInterestRateId] = useState(null);
             <select
               size={8}
               value={meetingDate}
-              onChange={(e) => setMeetingDate(e.target.value)}
+              onChange={(e) => {
+                setMeetingDate(e.target.value);
+                if (e.target.value) setAsOnDate(e.target.value);
+                setSmsReportRows([]);
+              }}
             >
               <option value="">Select</option>
               {meetingDates.map((value) => (
