@@ -11345,7 +11345,58 @@ MASTER_LAYOUTS["Member Detail List"] = {
     );
   },
 };
-
+// Others -> List Not Ent.: members of the selected group whose ID / mobile number is not entered
+MASTER_LAYOUTS["ID Not Entered Report"] = {
+  sources: { members: "/members" },
+  build: ({ members }) => {
+    const params = new URLSearchParams(window.location.search);
+    const wantedCluster = normText(params.get("cluster") || "");
+    const wantedGroup = normText(params.get("vazhvathram") || "");
+    const which = params.get("which") || "";
+    const fields = {
+      "OL 01": "mobileNumber", "OL 02": "spouseMobileNumber", "OL 03": "aadharId", "OL 04": "spouseAadharId",
+      "OL 05": "voterId", "OL 06": "spouseVoterId", "OL 07": "rationCardNo",
+    };
+    const field = fields[which.slice(0, 5)];
+    const items = members
+      .filter((m) => (!wantedCluster || normText(m.clusterName) === wantedCluster) && (!wantedGroup || normText(m.vazhvathramName) === wantedGroup))
+      .filter((m) => field && !String(m[field] || "").trim())
+      .map((m) => ({ code: m.memberCode || "", name: m.memberName || "", spouse: m.husbandFatherName || "" }))
+      .sort((a, b) => String(a.code).localeCompare(String(b.code), undefined, { numeric: true }));
+    return [{ id: "idnotentered", heading: which, spouse: which.slice(0, 5) !== "OL 01" && which.slice(0, 5) !== "OL 03" && which.slice(0, 5) !== "OL 05" && which.slice(0, 5) !== "OL 07", cluster: params.get("cluster") || "", group: params.get("vazhvathram") || "", items }];
+  },
+  render: (rows) => {
+    const r = rows[0];
+    if (!r) return null;
+    const cell = { border: "1px solid #000", padding: "1px 6px", fontSize: "15px" };
+    const head = { ...cell, textAlign: "center", fontWeight: "bold" };
+    const cols = r.spouse ? 4 : 3;
+    return (
+      <div style={{ padding: "12px", fontFamily: "'Times New Roman', serif", background: "#fff", color: "#000", minHeight: "100vh", boxSizing: "border-box", overflow: "auto" }}>
+        <table style={{ borderCollapse: "collapse", margin: "0 auto", minWidth: "480px" }}>
+          <tbody>
+            <tr><td colSpan={cols} style={{ ...head, fontSize: "19px" }}>{r.heading}</td></tr>
+            <tr><td colSpan={cols} style={{ ...head, fontSize: "15px" }}>Cluster : {r.cluster}{r.group ? ` - Vazhvathram : ${r.group}` : ""}</td></tr>
+            <tr>
+              <td style={head}>Sl.No.</td>
+              <td style={head}>Member Code</td>
+              <td style={head}>Member Name</td>
+              {r.spouse && <td style={head}>Spouse Name</td>}
+            </tr>
+            {r.items.map((x, i) => (
+              <tr key={i}>
+                <td style={{ ...cell, textAlign: "right" }}>{i + 1}</td>
+                <td style={cell}>{x.code}</td>
+                <td style={cell}>{x.name}</td>
+                {r.spouse && <td style={cell}>{x.spouse}</td>}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    );
+  },
+};
 MASTER_LAYOUTS["LOCK02 - Monthly Journal Passed Details"] = {
   ...MASTER_LAYOUTS["LOCK01 - Status of Data Lock"],
   build: (data) =>
@@ -43469,10 +43520,13 @@ const [selectedInterestRateId, setSelectedInterestRateId] = useState(null);
           </select>
 
           <div className="others-bottom-actions">
-            {button(
-              notEnteredReportLoading ? "Loading..." : "Execute",
-              executeNotEnteredReport
-            )}
+            {button("Execute", () => {
+              if (!reportItem) {
+                alert("Please select a report.");
+                return;
+              }
+              openResultInNewTab({ page: "masterList", type: "all", extra: { report: "ID Not Entered Report", which: reportItem } });
+            })}
           </div>
 
           {reportItem && (
