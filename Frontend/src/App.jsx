@@ -11310,6 +11310,7 @@ MASTER_LAYOUTS["Member Detail List"] = {
     const items = members
       .filter((m) => (!wantedCluster || normText(m.clusterName) === wantedCluster) && (!wantedGroup || normText(m.vazhvathramName) === wantedGroup))
       .map((m) => ({ code: m.memberCode || "", name: m.memberName || "", value: m[field] || "" }))
+      .filter((x) => params.get("blank") !== "1" || !String(x.value).trim())
       .sort((a, b) => String(a.code).localeCompare(String(b.code), undefined, { numeric: true }));
     return [{ id: "memberdetail", heading: params.get("heading") || "Member Details", label: params.get("label") || "Details", cluster: params.get("cluster") || "", group: params.get("vazhvathram") || "", items }];
   },
@@ -43301,7 +43302,7 @@ const [selectedInterestRateId, setSelectedInterestRateId] = useState(null);
           </select>
           {button("Save", saveRows)}
           {button("List")}
-          {title === "Update Member Category" && <><button type="button">List-1</button><button type="button">Not Entered</button><input className="legacy-inline-input" /><button type="button">One time</button></>}
+          {title === "Update Member Category" && <><button type="button">List-1</button><button type="button" onClick={() => openResultInNewTab({ page: "masterList", type: "all", extra: { report: "Member Detail List", heading: "Member Category - Not Entered", field: "category", label: "Category", blank: "1" } })}>Not Entered</button><input className="legacy-inline-input" /><button type="button">One time</button></>}
         </div>
         {title === "Update Member Category" && (
           <div className="others-radio-help">To see list of members not entered kindly click Not Entered button</div>
