@@ -11630,10 +11630,10 @@ MASTER_LAYOUTS["SMS Mobile Report"] = {
   },
 };
 
-// Others -> SMS: members of the selected group (present at the chosen meeting) who have not got savings interest in the As on Date month
+// Others -> SMS: members of the selected group (present at the chosen meeting) who have savings but no savings interest up to the As on Date
 MASTER_LAYOUTS["SMS Savings Interest Report"] = {
-  sources: { members: "/members", attendances: "/attendances", journals: "/member-journals" },
-  build: ({ members, attendances, journals }) => {
+  sources: { members: "/members", attendances: "/attendances", journals: "/member-journals", receipts: "/member-receipts", payments: "/member-payments" },
+  build: ({ members, attendances, journals, receipts, payments }) => {
     const params = new URLSearchParams(window.location.search);
     const wantedCluster = normText(params.get("cluster") || "");
     const wantedGroup = normText(params.get("vazhvathram") || "");
@@ -11654,14 +11654,40 @@ MASTER_LAYOUTS["SMS Savings Interest Report"] = {
         }));
     }
 
-    // members who already have a savings-interest journal in the month of the As on Date
+    // members who already have a savings-interest journal on or before the As on Date
     const gotInterest = new Set();
     journals.forEach((j) => {
       const d = ledgerDate(j.date);
       const isInterest = String(j.subLed1 || "").toLowerCase().includes("savings incentive") || String(j.narration || "").toLowerCase().includes("savings interest");
       if (!d || !asOnDate || !isInterest) return;
-      if (d.getFullYear() !== asOnDate.getFullYear() || d.getMonth() !== asOnDate.getMonth()) return;
+      if (d > asOnDate) return;
       gotInterest.add(String(j.member || "").trim().split(/[\s-]+/)[0]);
+    });
+
+    // Regular Savings balance of each member as on the As on Date
+    const amountOf = (v) => Number(String(v ?? "").replace(/,/g, "")) || 0;
+    const balance = {};
+    const addBalance = (code, value) => {
+      const key = String(code || "").trim();
+      if (key) balance[key] = (balance[key] || 0) + value;
+    };
+    receipts.forEach((r) => {
+      const d = ledgerDate(r.receiptDate);
+      if (d && asOnDate && d <= asOnDate) addBalance(r.memberCode, amountOf(r.regularSavings));
+    });
+    payments.forEach((p) => {
+      const d = ledgerDate(p.voucherDate);
+      if (d && asOnDate && d <= asOnDate) addBalance(p.memberCode, -amountOf(p.savings));
+    });
+    journals.forEach((j) => {
+      const d = ledgerDate(j.date);
+      if (!d || !asOnDate || d > asOnDate) return;
+      const code = String(j.member || "").trim().split(/[\s-]+/)[0];
+      for (let i = 1; i <= 6; i++) {
+        if (!String(j["subLed" + i] || "").includes("1131")) continue;
+        const a = amountOf(j["amt" + i]);
+        addBalance(code, String(j["type" + i] || "").toLowerCase().includes("cr") ? a : -a);
+      }
     });
 
     const items = members
@@ -11669,6 +11695,8 @@ MASTER_LAYOUTS["SMS Savings Interest Report"] = {
       .filter((m) => withLocked || !m.locked)
       .filter((m) => !attended || attended.has(String(m.memberCode || "").trim()))
       .filter((m) => !gotInterest.has(String(m.memberCode || "").trim()))
+      .filter((m) => (balance[String(m.memberCode || "").trim()] || 0) > 0)
+      .filter((m) => (balance[String(m.memberCode || "").trim()] || 0) > 0)
       .filter((m) => String(m.mobileNumber || "").trim())
       .map((m) => ({ code: m.memberCode || "", name: m.memberName || "", mobile: String(m.mobileNumber || "").trim() }))
       .sort((a, b) => String(a.code).localeCompare(String(b.code), undefined, { numeric: true }));
