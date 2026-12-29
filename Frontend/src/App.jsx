@@ -4371,6 +4371,7 @@ const LoanOverduePanel = () => {
   const [message, setMessage] = useState("");
   const [ledgerFor, setLedgerFor] = useState(null);
   const [ledger, setLedger] = useState([]);
+  const [schedule, setSchedule] = useState([]);
 
   const money = (v) => Number(v || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -4396,11 +4397,47 @@ const LoanOverduePanel = () => {
     const openLedger = async (r) => {
     setLedgerFor(r);
     setLedger([]);
+    setSchedule([]);
     try {
       const data = await apiRequest(
         `/loans/ledger?memberCode=${encodeURIComponent(r.memberCode)}&loanType=${encodeURIComponent(r.loanType)}`
       );
-      setLedger(Array.isArray(data) ? data : []);
+            const lines = Array.isArray(data) ? data : [];
+      setLedger(lines);
+      const paidTotal = lines.reduce((t, l) => t + (Number(l.principalPaid) || 0), 0);
+      const vouchers = await apiRequest("/member-payments");
+      const addPeriod = (d, type, k) => {
+        const t = String(type || "").trim().toLowerCase();
+        const x = new Date(d.getTime());
+        if (t.startsWith("week")) x.setDate(x.getDate() + 7 * k);
+        else if (t.startsWith("quarter")) x.setMonth(x.getMonth() + 3 * k);
+        else x.setMonth(x.getMonth() + k);
+        return x;
+      };
+      const dues = [];
+      (Array.isArray(vouchers) ? vouchers : [])
+        .filter((p) => String(p.memberCode || "").trim() === String(r.memberCode || "").trim()
+          && String(p.loanType || "").trim().toLowerCase() === String(r.loanType || "").trim().toLowerCase())
+        .forEach((p) => {
+          const start = ledgerDate(p.voucherDate);
+          const amount = ledgerNum(p.loanAmount);
+          const inst = ledgerNum(p.instalmentAmount);
+          if (!start || amount <= 0 || inst <= 0) return;
+          let remaining = amount;
+          for (let k = 1; k <= 600 && remaining > 0.005; k++) {
+            const part = Math.min(inst, remaining);
+            dues.push({ date: addPeriod(start, p.instalmentType, k), amount: part });
+            remaining -= part;
+          }
+        });
+      dues.sort((x, y) => x.date - y.date);
+      let cumulative = 0;
+      const today = ledgerDate(asOn) || new Date();
+      setSchedule(dues.map((d, i) => {
+        cumulative += d.amount;
+        const paid = paidTotal + 0.005 >= cumulative;
+        return { no: i + 1, date: ledgerText(d.date), amount: d.amount, cumulative, status: paid ? "Paid" : d.date <= today ? "Overdue" : "Upcoming" };
+      }));
     } catch (error) {
       setMessage(`Could not load ledger: ${error.message}`);
     }
@@ -4482,6 +4519,24 @@ const LoanOverduePanel = () => {
               )}
             </tbody>
           </table>
+          {schedule.length > 0 && (
+            <>
+              <div style={{ fontWeight: "bold", margin: "14px 0 6px" }}>Instalment schedule</div>
+              <table className="saved-attendance-table">
+                <thead>
+                  <tr><th>No.</th><th>Due date</th><th>Instalment</th><th>Cumulative due</th><th>Status</th></tr>
+                </thead>
+                <tbody>
+                  {schedule.map((d) => (
+                    <tr key={d.no}>
+                      <td>{d.no}</td><td>{d.date}</td><td>{money(d.amount)}</td><td>{money(d.cumulative)}</td>
+                      <td style={{ fontWeight: "bold", color: d.status === "Paid" ? "#1b5e20" : d.status === "Overdue" ? "#b00020" : "#555" }}>{d.status}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )}
         </div>
       )}
     </>
