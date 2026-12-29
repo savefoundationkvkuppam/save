@@ -14251,3 +14251,220 @@ tbody td:nth-child(2) {
   .others-page .sb-head,
   .others-page .sb-row { min-width: 520px; }
 }
+/* =========================================================
+   ATTENDANCE / MEETING DETAILS - PROFESSIONAL LAYOUT
+   ========================================================= */
+
+.save-page.transaction-page .attendance-card {
+  width: min(1000px, 96%) !important;
+  max-width: 100% !important;
+  margin: 12px auto 30px !important;
+  background: #ffffff !important;
+  border: 1px solid #d6e9df !important;
+  border-radius: 14px !important;
+  box-shadow: 0 8px 26px rgba(20, 88, 67, 0.12) !important;
+  overflow: hidden !important;
+}
+
+/* Form on top, status checkboxes in a bar below it */
+.save-page.transaction-page .attendance-top {
+  display: block !important;
+  border-bottom: 0 !important;
+}
+
+.save-page.transaction-page .attendance-left {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 28px;
+  padding: 24px 28px !important;
+  border-right: 0 !important;
+  background: #ffffff;
+}
+
+.save-page.transaction-page .attendance-left .attendance-row {
+  display: flex !important;
+  flex-direction: column;
+  align-items: stretch !important;
+  gap: 6px !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+}
+
+.save-page.transaction-page .attendance-left .attendance-row:has(textarea) {
+  grid-column: 1 / -1;
+}
+
+.save-page.transaction-page .attendance-left .attendance-row label {
+  padding: 0 !important;
+  background: transparent !important;
+  color: #164d3d !important;
+  font-family: Arial, sans-serif !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.2px;
+}
+
+.save-page.transaction-page .attendance-left .attendance-row input,
+.save-page.transaction-page .attendance-left .attendance-row select,
+.save-page.transaction-page .attendance-left .attendance-row textarea {
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 8px 12px !important;
+  box-sizing: border-box !important;
+  background: #fbfefd !important;
+  border: 1px solid #c9ddd4 !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+  color: #173f34 !important;
+  font-family: Arial, sans-serif !important;
+  font-size: 14px !important;
+  outline: none;
+}
+
+.save-page.transaction-page .attendance-left .attendance-row input,
+.save-page.transaction-page .attendance-left .attendance-row select {
+  height: 40px !important;
+}
+
+.save-page.transaction-page .attendance-left .attendance-row textarea {
+  min-height: 64px;
+  resize: vertical;
+}
+
+.save-page.transaction-page .attendance-left .attendance-row input:focus,
+.save-page.transaction-page .attendance-left .attendance-row select:focus,
+.save-page.transaction-page .attendance-left .attendance-row textarea:focus {
+  border-color: #238463 !important;
+  box-shadow: 0 0 0 3px rgba(35, 132, 99, 0.14) !important;
+  background: #ffffff !important;
+}
+
+.save-page.transaction-page .attendance-left .attendance-row input:disabled,
+.save-page.transaction-page .attendance-left .attendance-row select:disabled,
+.save-page.transaction-page .attendance-left .attendance-row textarea:disabled {
+  background: #f0f4f2 !important;
+  color: #8a9a93 !important;
+}
+
+/* Not Conducted / Spl. Meeting bar */
+.save-page.transaction-page .attendance-info {
+  display: flex !important;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 28px !important;
+  background: #f4faf7 !important;
+  border-top: 1px solid #dcebe4;
+  border-bottom: 1px solid #dcebe4;
+}
+
+.save-page.transaction-page .attendance-info .attendance-checkbox-row {
+  display: flex !important;
+  flex-direction: row !important;
+  justify-content: center;
+  gap: 16px !important;
+}
+
+.save-page.transaction-page .attendance-info .attendance-checkbox-row label {
+  min-width: 160px;
+  justify-content: center;
+  padding: 10px 16px !important;
+  background: #ffffff;
+  border: 1px solid #cfe2da !important;
+  border-radius: 8px !important;
+  box-shadow: none !important;
+  color: #174d3d !important;
+  font-family: Arial, sans-serif !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+}
+
+/* Members list */
+.save-page.transaction-page .attendance-table-header {
+  min-height: 44px !important;
+  background: #2f6b46 !important;
+  color: #ffffff !important;
+  border: 0 !important;
+}
+
+.save-page.transaction-page .attendance-table-header,
+.save-page.transaction-page .attendance-table-header label {
+  color: #ffffff !important;
+  font-family: Arial, sans-serif !important;
+  font-size: 14px !important;
+}
+
+.save-page.transaction-page .attendance-member-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px;
+  align-items: center;
+  min-height: 44px !important;
+  background: #ffffff !important;
+  border-bottom: 1px solid #e3eee8 !important;
+  font-family: Arial, sans-serif;
+  font-size: 14px !important;
+  font-weight: 600;
+  color: #1f3d2a;
+}
+
+.save-page.transaction-page .attendance-member-row:nth-child(even) {
+  background: #f4faf7 !important;
+}
+
+.save-page.transaction-page .attendance-member-row:hover {
+  background: #e9f3ee !important;
+}
+
+.save-page.transaction-page .attendance-member-row > div {
+  padding: 8px 20px !important;
+  border-right: 0 !important;
+}
+
+.save-page.transaction-page .attendance-member-row > div:last-child {
+  justify-content: center;
+}
+
+.save-page.transaction-page .attendance-member-row input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: #1f6f4a;
+  cursor: pointer;
+}
+
+/* Save / Clear buttons */
+.save-page.transaction-page .attendance-card .center-action {
+  gap: 12px;
+  padding: 18px !important;
+  background: #f4faf7;
+  border-top: 1px solid #dcebe4;
+}
+
+.save-page.transaction-page .attendance-card .center-action button {
+  min-width: 140px;
+  min-height: 40px;
+  padding: 8px 20px;
+  background: #ffffff;
+  border: 1px solid #c8ddd4;
+  border-radius: 8px;
+  color: #155440;
+  font-family: Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.save-page.transaction-page .attendance-card .center-action button:first-child {
+  background: linear-gradient(135deg, #12634c, #238463);
+  border-color: #12634c;
+  color: #ffffff;
+}
+
+.save-page.transaction-page .attendance-card .center-action button:hover {
+  box-shadow: 0 5px 14px rgba(20, 88, 67, 0.16);
+}
+
+@media (max-width: 760px) {
+  .save-page.transaction-page .attendance-left {
+    grid-template-columns: 1fr;
+    padding: 18px 16px !important;
+  }
+}
