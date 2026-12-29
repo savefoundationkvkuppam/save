@@ -3902,6 +3902,55 @@ const MeetingReportsPanel = () => {
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
+  const [groupName, setGroupName] = useState("All Groups");
+  const [groupList, setGroupList] = useState([]);
+  const [previewRows, setPreviewRows] = useState(null);
+
+  useEffect(() => {
+    apiRequest("/vazhvathrams")
+      .then((d) => setGroupList(Array.isArray(d) ? d : []))
+      .catch(() => setGroupList([]));
+  }, []);
+
+  const previewMonthly = async () => {
+    if (!/^\d{4}-\d{2}$/.test(month)) { setMessage("Month must be in YYYY-MM format, e.g. 2026-11."); return; }
+    setBusy("Preview");
+    setMessage("");
+    try {
+      const [attendances, members] = await Promise.all([apiRequest("/attendances"), apiRequest("/members")]);
+      const [yy, mm] = month.split("-");
+      const inMonth = (Array.isArray(attendances) ? attendances : []).filter((a) => {
+        const d = String(a.meetingDate || "");
+        // supports yyyy-MM-dd and dd-MM-yyyy
+        return d.startsWith(`${yy}-${mm}`) || d.slice(3) === `${mm}-${yy}`;
+      });
+      const memberList = (Array.isArray(members) ? members : []).filter(
+        (m) => groupName === "All Groups" || String(m.vazhvathramName || "") === groupName
+      );
+      const codes = new Set(memberList.map((m) => String(m.memberCode || "")));
+      const rows = inMonth
+        .map((a) => {
+          const present = String(a.attendedMembers || "")
+            .split(",")
+            .map((s) => s.trim().split("-")[0])
+            .filter((c) => c && codes.has(c)).length;
+          return {
+            id: a.id,
+            date: a.meetingDate,
+            type: a.notConducted ? "Not Conducted" : a.specialMeeting ? "Special Meeting" : "Regular",
+            venue: a.venue || "",
+            total: codes.size,
+            present: a.notConducted ? 0 : present,
+          };
+        })
+        .sort((x, y) => String(x.date).localeCompare(String(y.date)));
+      setPreviewRows(rows);
+    } catch (error) {
+      setMessage(`Could not load the preview: ${error.message}`);
+    } finally {
+      setBusy("");
+    }
+  };
 
   const download = async (label, path, fileName) => {
     if (!/^\d{4}-\d{2}$/.test(month)) { setMessage("Month must be in YYYY-MM format, e.g. 2026-11."); return; }
@@ -3939,6 +3988,16 @@ const MeetingReportsPanel = () => {
         <strong>Year (YYYY)</strong>
         <input value={year} onChange={(e) => setYear(e.target.value)} placeholder="2026" />
       </div>
+      <div className="legacy-report-row">
+        <strong>Group</strong>
+        <select value={groupName} onChange={(e) => { setGroupName(e.target.value); setPreviewRows(null); }}>
+          <option value="All Groups">All Groups</option>
+          {groupList.map((g) => (
+            <option key={g.id} value={g.vazhvathramName || g.name}>{g.vazhvathramName || g.name}</option>
+          ))}
+        </select>
+        <button disabled={!!busy} onClick={previewMonthly}>Preview Monthly Summary</button>
+      </div>
       <div className="legacy-report-actions">
         <button disabled={!!busy} onClick={() => download("Monthly PDF", `meetings.pdf?month=${month}`, `monthly_report_${month}.pdf`)}>Monthly PDF</button>{" "}
         <button disabled={!!busy} onClick={() => download("Yearly PDF", `meetings.pdf?year=${year}`, `yearly_report_${year}.pdf`)}>Yearly PDF</button>{" "}
@@ -3946,6 +4005,30 @@ const MeetingReportsPanel = () => {
         <button disabled={!!busy} onClick={() => download("Financial Statement PDF", `financial.pdf?year=${year}`, `financial_statement_${year}.pdf`)}>Financial Statement PDF</button>{" "}
         <button disabled={!!busy} onClick={() => download("Excel", `export.xlsx?month=${month}&year=${year}`, `shg_reports_${month}.xlsx`)}>Export Excel</button>
       </div>
+            {previewRows && (
+        <table style={{ marginTop: "12px", borderCollapse: "collapse", width: "100%" }}>
+          <thead>
+            <tr>
+              {["Meeting Date", "Type", "Venue", "Members", "Present", "Absent"].map((h) => (
+                <th key={h} style={{ border: "1px solid #333", padding: "4px", background: "#2f6b46", color: "#fff" }}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {previewRows.map((r) => (
+              <tr key={r.id}>
+                <td style={{ border: "1px solid #333", padding: "4px", textAlign: "center" }}>{r.date}</td>
+                <td style={{ border: "1px solid #333", padding: "4px", textAlign: "center" }}>{r.type}</td>
+                <td style={{ border: "1px solid #333", padding: "4px" }}>{r.venue}</td>
+                <td style={{ border: "1px solid #333", padding: "4px", textAlign: "center" }}>{r.total}</td>
+                <td style={{ border: "1px solid #333", padding: "4px", textAlign: "center" }}>{r.present}</td>
+                <td style={{ border: "1px solid #333", padding: "4px", textAlign: "center" }}>{r.type === "Not Conducted" ? 0 : r.total - r.present}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      
       {busy && <div style={{ marginTop: "10px" }}>Creating {busy}... the server may take a few seconds to wake up.</div>}
       {message && <div style={{ marginTop: "10px", fontWeight: "bold" }}>{message}</div>}
     </>
