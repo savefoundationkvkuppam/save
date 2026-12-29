@@ -4173,6 +4173,139 @@ const MemberPassbookPanel = () => {
     </>
   );
 };
+const CashBookPanel = () => {
+  const [src, setSrc] = useState(null);
+  const [mode, setMode] = useState("cash");
+  const [groupCode, setGroupCode] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState(new Date().toISOString().slice(0, 10));
+  const [data, setData] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    Promise.all(Object.entries(CR_SOURCES).map(([k, p]) => apiRequest(p).then((d) => [k, Array.isArray(d) ? d : []]).catch(() => [k, []])))
+      .then((pairs) => setSrc(Object.fromEntries(pairs)));
+  }, []);
+
+  const money = (v) => Number(v || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+  const show = () => {
+    if (!src) { setMessage("Data is still loading, please try again."); return; }
+    setBusy(true);
+    setMessage("");
+    const from = fromDate ? ledgerDate(fromDate) : null;
+    const to = toDate ? ledgerDate(toDate) : null;
+    const all = crTransactions(src).filter((t) => t.mode === mode && (!groupCode || t.g === normText(groupCode)));
+    let opening = 0;
+    const inRange = [];
+    all.forEach((t) => {
+      const signed = t.kind === "R" ? t.amount : -t.amount;
+      if (from && t.date < from) { opening += signed; return; }
+      if (to && t.date > to) return;
+      inRange.push(t);
+    });
+    inRange.sort((a, b) => a.date - b.date);
+    const days = [];
+    let running = opening;
+    inRange.forEach((t) => {
+      const key = ledgerText(t.date);
+      let day = days[days.length - 1];
+      if (!day || day.key !== key) { day = { key, open: running, items: [] }; days.push(day); }
+      running += t.kind === "R" ? t.amount : -t.amount;
+      day.items.push(t);
+      day.close = running;
+    });
+    const receiptTotal = inRange.filter((t) => t.kind === "R").reduce((s, t) => s + t.amount, 0);
+    const paymentTotal = inRange.filter((t) => t.kind === "P").reduce((s, t) => s + t.amount, 0);
+    setData({ opening, closing: running, days, receiptTotal, paymentTotal });
+    setBusy(false);
+  };
+
+  const cell = { border: "1px solid #333", padding: "4px 6px" };
+  const head = { ...cell, background: "#2f6b46", color: "#fff", textAlign: "center" };
+  const num = { ...cell, textAlign: "right" };
+  const title = mode === "cash" ? "Cash Book" : "Bank Book";
+
+  return (
+    <>
+      <div className="legacy-report-row">
+        <strong>Book</strong>
+        <select value={mode} onChange={(e) => { setMode(e.target.value); setData(null); }}>
+          <option value="cash">Cash Book</option>
+          <option value="bank">Bank Book</option>
+        </select>
+      </div>
+      <div className="legacy-report-row">
+        <strong>Group</strong>
+        <select value={groupCode} onChange={(e) => { setGroupCode(e.target.value); setData(null); }}>
+          <option value="">All Groups</option>
+          {(src?.main || []).map((v) => (
+            <option key={v.id} value={v.vazhvathramCode}>{v.vazhvathramCode} - {v.vazhvathramName}</option>
+          ))}
+        </select>
+      </div>
+      <div className="legacy-report-row">
+        <strong>From</strong>
+        <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
+        <strong style={{ marginLeft: "12px" }}>To</strong>
+        <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
+      </div>
+      <div className="legacy-report-actions">
+        <button disabled={busy || !src} onClick={show}>{!src ? "Loading data..." : `Show ${title}`}</button>{" "}
+        {data && <button onClick={() => window.print()}>Print</button>}
+      </div>
+      {message && <div style={{ marginTop: "10px", fontWeight: "bold" }}>{message}</div>}
+      {data && (
+        <div style={{ marginTop: "12px", overflowX: "auto" }}>
+          <table style={{ borderCollapse: "collapse", width: "100%" }}>
+            <thead>
+              <tr>
+                {["Date", "Particulars", "Receipts", "Payments", "Balance"].map((h) => <th key={h} style={head}>{h}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style={cell} colSpan={4}><b>Opening Balance</b></td>
+                <td style={num}><b>{money(data.opening)}</b></td>
+              </tr>
+              {data.days.map((day) => {
+                let bal = day.open;
+                return (
+                  <Fragment key={day.key}>
+                    {day.items.map((t, i) => {
+                      bal += t.kind === "R" ? t.amount : -t.amount;
+                      return (
+                        <tr key={i}>
+                          <td style={{ ...cell, textAlign: "center" }}>{i === 0 ? day.key : ""}</td>
+                          <td style={cell}>{t.label}</td>
+                          <td style={num}>{t.kind === "R" ? money(t.amount) : ""}</td>
+                          <td style={num}>{t.kind === "P" ? money(t.amount) : ""}</td>
+                          <td style={num}>{money(bal)}</td>
+                        </tr>
+                      );
+                    })}
+                    <tr style={{ background: "#dcebd7" }}>
+                      <td style={cell} colSpan={4}><b>Closing Balance on {day.key}</b></td>
+                      <td style={num}><b>{money(day.close)}</b></td>
+                    </tr>
+                  </Fragment>
+                );
+              })}
+              <tr>
+                <td style={cell} colSpan={2}><b>Total</b></td>
+                <td style={num}><b>{money(data.receiptTotal)}</b></td>
+                <td style={num}><b>{money(data.paymentTotal)}</b></td>
+                <td style={num}><b>{money(data.closing)}</b></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+};
+
 const LoanOverduePanel = () => {
   const [asOn, setAsOn] = useState(new Date().toISOString().slice(0, 10));
   const [overdueOnly, setOverdueOnly] = useState(true);
@@ -24755,6 +24888,8 @@ setFinancialReportResults([]);
       body = <div className="legacy-report-card"><div className="legacy-report-title">Passwords</div><PasswordPanel /></div>;
     } else if (item === "Bank Reconciliation") {
       body = <div className="legacy-report-card"><div className="legacy-report-title">Bank Reconciliation</div><BankReconciliationPanel /></div>;
+    } else if (item === "Cash / Bank Book") {
+      body = <div className="legacy-report-card"><div className="legacy-report-title">Cash Book / Bank Book</div><CashBookPanel /></div>;
     } else if (item === "Member Passbook") {
       body = <div className="legacy-report-card"><div className="legacy-report-title">Member Passbook</div><MemberPassbookPanel /></div>;
     } else if (item === "Reset Requests") {
@@ -30458,6 +30593,7 @@ try {
     "Bank Reconciliation",
     "Reset Requests",
     "Member Passbook",
+    "Cash / Bank Book",
   ];
 
   // =========================================================
