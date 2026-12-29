@@ -3902,15 +3902,9 @@ const MeetingReportsPanel = () => {
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
-  const [groupName, setGroupName] = useState("All Groups");
+  const [pick, setPick] = useState({ cluster: "", group: "", member: "" });
   const [groupList, setGroupList] = useState([]);
   const [previewRows, setPreviewRows] = useState(null);
-
-  useEffect(() => {
-    apiRequest("/vazhvathrams")
-      .then((d) => setGroupList(Array.isArray(d) ? d : []))
-      .catch(() => setGroupList([]));
-  }, []);
 
   const previewMonthly = async () => {
     if (!/^\d{4}-\d{2}$/.test(month)) { setMessage("Month must be in YYYY-MM format, e.g. 2026-11."); return; }
@@ -3925,7 +3919,7 @@ const MeetingReportsPanel = () => {
         return d.startsWith(`${yy}-${mm}`) || d.slice(3) === `${mm}-${yy}`;
       });
       const memberList = (Array.isArray(members) ? members : []).filter(
-        (m) => groupName === "All Groups" || String(m.vazhvathramName || "") === groupName
+          (m) => (!pick.cluster || normText(m.clusterName) === normText(pick.cluster)) && (!pick.group || String(m.vazhvathramCode || "").trim() === String(pick.group).trim())
       );
       const codes = new Set(memberList.map((m) => String(m.memberCode || "")));
       const rows = inMonth
@@ -3988,14 +3982,8 @@ const MeetingReportsPanel = () => {
         <strong>Year (YYYY)</strong>
         <input value={year} onChange={(e) => setYear(e.target.value)} placeholder="2026" />
       </div>
-      <div className="legacy-report-row">
-        <strong>Group</strong>
-        <select value={groupName} onChange={(e) => { setGroupName(e.target.value); setPreviewRows(null); }}>
-          <option value="All Groups">All Groups</option>
-          {groupList.map((g) => (
-            <option key={g.id} value={g.vazhvathramName || g.name}>{g.vazhvathramName || g.name}</option>
-          ))}
-        </select>
+        <ClusterGroupPicker cluster={pick.cluster} group={pick.group} onChange={(p) => { setPick(p); setPreviewRows(null); }} />
+      <div className="legacy-report-actions">
         <button disabled={!!busy} onClick={previewMonthly}>Preview Monthly Summary</button>
       </div>
       <div className="legacy-report-actions">
@@ -4034,9 +4022,56 @@ const MeetingReportsPanel = () => {
     </>
   );
 };
+
+const ClusterGroupPicker = ({ cluster, group, member, onChange, showMember }) => {
+  const [clusters, setClusters] = useState([]);
+  const [groups, setGroups] = useState([]);
+  const [members, setMembers] = useState([]);
+
+  useEffect(() => {
+    apiRequest("/clusters").then((d) => setClusters(Array.isArray(d) ? d : [])).catch(() => setClusters([]));
+    apiRequest("/vazhvathrams").then((d) => setGroups(Array.isArray(d) ? d : [])).catch(() => setGroups([]));
+    if (showMember) apiRequest("/members").then((d) => setMembers(Array.isArray(d) ? d : [])).catch(() => setMembers([]));
+  }, [showMember]);
+
+  const groupList = groups.filter((g) => !cluster || normText(g.clusterName) === normText(cluster));
+  const memberList = members.filter((m) =>
+    (!cluster || normText(m.clusterName) === normText(cluster)) &&
+    (!group || String(m.vazhvathramCode || "").trim() === String(group).trim()));
+
+  return (
+    <>
+      <div className="legacy-report-row">
+        <strong>Cluster</strong>
+        <select value={cluster} onChange={(e) => onChange({ cluster: e.target.value, group: "", member: "" })}>
+          <option value="">All Clusters</option>
+          {clusters.map((c) => <option key={c.id} value={c.clusterName}>{c.clusterCode ? `${c.clusterCode} - ` : ""}{c.clusterName}</option>)}
+        </select>
+      </div>
+      <div className="legacy-report-row">
+        <strong>Vazhvathram</strong>
+        <select value={group} onChange={(e) => onChange({ cluster, group: e.target.value, member: "" })}>
+          <option value="">All Vazhvathrams</option>
+          {groupList.map((g) => <option key={g.id} value={g.vazhvathramCode}>{g.vazhvathramCode} - {g.vazhvathramName}</option>)}
+        </select>
+      </div>
+      {showMember && (
+        <div className="legacy-report-row">
+          <strong>Member</strong>
+          <select value={member} onChange={(e) => onChange({ cluster, group, member: e.target.value })}>
+            <option value="">Select</option>
+            {memberList.map((m) => <option key={m.id} value={m.memberCode}>{m.memberCode} - {m.memberName}</option>)}
+          </select>
+        </div>
+      )}
+    </>
+  );
+};
+
 const MemberPassbookPanel = () => {
   const [members, setMembers] = useState([]);
-  const [memberCode, setMemberCode] = useState("");
+  const [pick, setPick] = useState({ cluster: "", group: "", member: "" });
+  const memberCode = pick.member;
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState(new Date().toISOString().slice(0, 10));
   const [data, setData] = useState(null);
@@ -4106,15 +4141,7 @@ const MemberPassbookPanel = () => {
 
   return (
     <>
-      <div className="legacy-report-row">
-        <strong>Member</strong>
-        <select value={memberCode} onChange={(e) => { setMemberCode(e.target.value); setData(null); }}>
-          <option value="">Select</option>
-          {members.map((m) => (
-            <option key={m.id} value={m.memberCode}>{m.memberCode} - {m.memberName}</option>
-          ))}
-        </select>
-      </div>
+      <ClusterGroupPicker cluster={pick.cluster} group={pick.group} member={pick.member} showMember onChange={(p) => { setPick(p); setData(null); }} />
       <div className="legacy-report-row">
         <strong>From</strong>
         <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
@@ -4176,7 +4203,7 @@ const MemberPassbookPanel = () => {
 const CashBookPanel = () => {
   const [src, setSrc] = useState(null);
   const [mode, setMode] = useState("cash");
-  const [groupCode, setGroupCode] = useState("");
+  const [pick, setPick] = useState({ cluster: "", group: "", member: "" });
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState(new Date().toISOString().slice(0, 10));
   const [data, setData] = useState(null);
@@ -4196,7 +4223,13 @@ const CashBookPanel = () => {
     setMessage("");
     const from = fromDate ? ledgerDate(fromDate) : null;
     const to = toDate ? ledgerDate(toDate) : null;
-    const all = crTransactions(src).filter((t) => t.mode === mode && (!groupCode || t.g === normText(groupCode)));
+    const allowed = new Set(
+      src.main
+        .filter((v) => (!pick.cluster || normText(v.clusterName) === normText(pick.cluster))
+          && (!pick.group || normText(v.vazhvathramCode) === normText(pick.group)))
+        .map((v) => normText(v.vazhvathramCode))
+    );
+    const all = crTransactions(src).filter((t) => t.mode === mode && allowed.has(t.g));
     let opening = 0;
     const inRange = [];
     all.forEach((t) => {
@@ -4236,15 +4269,7 @@ const CashBookPanel = () => {
           <option value="bank">Bank Book</option>
         </select>
       </div>
-      <div className="legacy-report-row">
-        <strong>Group</strong>
-        <select value={groupCode} onChange={(e) => { setGroupCode(e.target.value); setData(null); }}>
-          <option value="">All Groups</option>
-          {(src?.main || []).map((v) => (
-            <option key={v.id} value={v.vazhvathramCode}>{v.vazhvathramCode} - {v.vazhvathramName}</option>
-          ))}
-        </select>
-      </div>
+      <ClusterGroupPicker cluster={pick.cluster} group={pick.group} onChange={(p) => { setPick(p); setData(null); }} />
       <div className="legacy-report-row">
         <strong>From</strong>
         <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
@@ -4307,6 +4332,7 @@ const CashBookPanel = () => {
 };
 
 const DashboardPanel = () => {
+  const [pick, setPick] = useState({ cluster: "", group: "", member: "" });
   const [src, setSrc] = useState(null);
   const [attendances, setAttendances] = useState([]);
 
@@ -4317,9 +4343,12 @@ const DashboardPanel = () => {
   }, []);
 
   if (!src) return <div style={{ padding: "12px" }}>Loading dashboard...</div>;
+  const groupsShown = src.main.filter((v) => (!pick.cluster || normText(v.clusterName) === normText(pick.cluster))
+    && (!pick.group || normText(v.vazhvathramCode) === normText(pick.group)));
+  const allowedCodes = new Set(groupsShown.map((v) => normText(v.vazhvathramCode)));
 
   const money = (v) => Number(v || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const tx = crTransactions(src);
+  const tx = crTransactions(src).filter((t) => allowedCodes.has(t.g));
   const signed = (t) => (t.kind === "R" ? t.amount : -t.amount);
   const sum = (list) => list.reduce((s, t) => s + signed(t), 0);
   const now = new Date();
@@ -4327,7 +4356,7 @@ const DashboardPanel = () => {
   const thisMonth = tx.filter((t) => t.date >= monthStart);
   const loanCodes = ["2211", "2212", "2213"];
 
-  const members = src.members.filter((m) => !m.locked);
+  const members = src.members.filter((m) => !m.locked && allowedCodes.has(normText(m.vazhvathramCode)));
   const meetingsThisMonth = attendances.filter((a) => {
     const d = ledgerDate(a.meetingDate);
     return d && d >= monthStart && !a.notConducted;
@@ -4337,7 +4366,7 @@ const DashboardPanel = () => {
     .sort((a, b) => ledgerDate(b.meetingDate) - ledgerDate(a.meetingDate))[0];
 
   const tiles = [
-    { label: "Vazhvathrams (Groups)", value: src.main.length, plain: true },
+    { label: "Vazhvathrams (Groups)", value: groupsShown.length, plain: true },
     { label: "Active Members", value: members.length, plain: true },
     { label: "Total Regular Savings", value: sum(tx.filter((t) => t.code === "1131")) },
     { label: "Loan Outstanding", value: -sum(tx.filter((t) => loanCodes.includes(t.code))) },
@@ -4350,6 +4379,8 @@ const DashboardPanel = () => {
   ];
 
   return (
+    <>
+    <ClusterGroupPicker cluster={pick.cluster} group={pick.group} onChange={setPick} />
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: "12px", padding: "8px" }}>
       {tiles.map((t) => (
         <div key={t.label} style={{ background: "#dcebd7", border: "1px solid #2f6b46", borderRadius: "8px", padding: "14px" }}>
@@ -4360,6 +4391,7 @@ const DashboardPanel = () => {
         </div>
       ))}
     </div>
+    </>
   );
 };
 
