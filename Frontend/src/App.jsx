@@ -31169,7 +31169,15 @@ const attendanceMembers = Array.from(
         otherReason: attendanceOtherReason,
         notConducted: attendanceNotConducted,
         specialMeeting: attendanceSpecialMeeting,
-        attendedMembers: attendedMembers.join(",")
+        attendedMembers: attendedMembers.join(","),
+        meetingNumber,
+        venue,
+        startTime,
+        endTime,
+        agenda,
+        discussion,
+        decisions,
+        nextMeetingDate
       };
 
       if (attendanceMode === "edit" && selectedAttendanceId) {
