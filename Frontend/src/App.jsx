@@ -44079,6 +44079,7 @@ const [selectedInterestRateId, setSelectedInterestRateId] = useState(null);
       const meetingDates = Array.from(
         new Set(
           attendanceRecords
+            .filter((record) => !record?.notConducted)
             .map((record) => String(record?.meetingDate || "").trim())
             .filter(Boolean)
         )
@@ -49135,6 +49136,7 @@ window.open(reportUrl.toString(), "_blank");
                       <tr>
                         <th>Meeting Date</th>
                         <th>R.V. Col. Date</th>
+                        <th>Type</th>
                         <th>Reason</th>
                         <th>No.</th><th>Venue</th><th>Time</th><th>Decisions</th><th>Next Meeting</th>
                         <th>Attended Members</th>
@@ -49146,6 +49148,21 @@ window.open(reportUrl.toString(), "_blank");
                         <tr key={record.id}>
                           <td>{record.meetingDate || "-"}</td>
                           <td>{record.rvColDate || "-"}</td>
+                          <td>
+                            <span
+                              style={{
+                                display: "inline-block",
+                                padding: "3px 10px",
+                                borderRadius: "999px",
+                                fontSize: "12px",
+                                fontWeight: 700,
+                                background: record.notConducted ? "#fde8e6" : record.specialMeeting ? "#fff3d6" : "#e3f3ea",
+                                color: record.notConducted ? "#b42318" : record.specialMeeting ? "#8a5a00" : "#1f6f4a",
+                              }}
+                            >
+                              {record.notConducted ? "Not Conducted" : record.specialMeeting ? "Special Meeting" : "Regular"}
+                            </span>
+                          </td>
                           <td>{record.reason || "-"}</td>
                           <td>{record.meetingNumber || "-"}</td>
                           <td>{record.venue || "-"}</td>
