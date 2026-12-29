@@ -4034,6 +4034,145 @@ const MeetingReportsPanel = () => {
     </>
   );
 };
+const MemberPassbookPanel = () => {
+  const [members, setMembers] = useState([]);
+  const [memberCode, setMemberCode] = useState("");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState(new Date().toISOString().slice(0, 10));
+  const [data, setData] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    apiRequest("/members").then((d) => setMembers(Array.isArray(d) ? d : [])).catch(() => setMembers([]));
+  }, []);
+
+  const money = (v) => Number(v || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const amt = (v) => Number(String(v ?? "").replace(/,/g, "")) || 0;
+
+  const show = async () => {
+    if (!memberCode) { setMessage("Select a member."); return; }
+    setBusy(true);
+    setMessage("");
+    try {
+      const [receipts, payments, journals] = await Promise.all([
+        apiRequest("/member-receipts"), apiRequest("/member-payments"), apiRequest("/member-journals"),
+      ]);
+      const from = fromDate ? ledgerDate(fromDate) : null;
+      const to = toDate ? ledgerDate(toDate) : null;
+      const sameMember = (code) => String(code || "").trim().split(/[\s-]+/)[0] === memberCode;
+      const lines = [];
+      (Array.isArray(receipts) ? receipts : []).filter((r) => sameMember(r.memberCode)).forEach((r) => {
+        lines.push({ d: ledgerDate(r.receiptDate), text: r.receiptDate, ref: "Receipt " + (r.receiptNo || ""), particulars: "Receipt",
+          sIn: amt(r.regularSavings), sOut: 0,
+          lOut: 0, lIn: amt(r.livelihoodLoanSupport1) + amt(r.livelihoodLoanSupport2) + amt(r.housingLoan) });
+      });
+      (Array.isArray(payments) ? payments : []).filter((p) => sameMember(p.memberCode)).forEach((p) => {
+        lines.push({ d: ledgerDate(p.voucherDate), text: p.voucherDate, ref: "Voucher " + (p.voucherNo || ""), particulars: p.voucherType || "Payment",
+          sIn: 0, sOut: amt(p.savings), lOut: amt(p.loanAmount), lIn: 0 });
+      });
+      (Array.isArray(journals) ? journals : []).filter((j) => sameMember(j.member)).forEach((j) => {
+        let sIn = 0, sOut = 0;
+        for (let i = 1; i <= 6; i++) {
+          if (!String(j["subLed" + i] || "").includes("1131")) continue;
+          const a = amt(j["amt" + i]);
+          if (String(j["type" + i] || "").toLowerCase().includes("cr")) sIn += a; else sOut += a;
+        }
+        if (sIn || sOut) lines.push({ d: ledgerDate(j.date), text: j.date, ref: "Journal " + (j.jrNo || ""), particulars: j.narration || "Journal", sIn, sOut, lOut: 0, lIn: 0 });
+      });
+      lines.sort((a, b) => (a.d?.getTime() || 0) - (b.d?.getTime() || 0));
+      let sBal = 0, lBal = 0, sOpen = 0, lOpen = 0;
+      const rows = [];
+      lines.forEach((l) => {
+        sBal += l.sIn - l.sOut;
+        lBal += l.lOut - l.lIn;
+        if (from && l.d && l.d < from) { sOpen = sBal; lOpen = lBal; return; }
+        if (to && l.d && l.d > to) return;
+        rows.push({ ...l, sBal, lBal });
+      });
+      setData({ rows, sOpen, lOpen, sClose: rows.length ? rows[rows.length - 1].sBal : sOpen, lClose: rows.length ? rows[rows.length - 1].lBal : lOpen });
+    } catch (error) {
+      setMessage(`Could not load the passbook: ${error.message}`);
+      setData(null);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const cell = { border: "1px solid #333", padding: "4px 6px" };
+  const head = { ...cell, background: "#2f6b46", color: "#fff", textAlign: "center" };
+  const num = { ...cell, textAlign: "right" };
+  const chosen = members.find((m) => String(m.memberCode) === memberCode);
+
+  return (
+    <>
+      <div className="legacy-report-row">
+        <strong>Member</strong>
+        <select value={memberCode} onChange={(e) => { setMemberCode(e.target.value); setData(null); }}>
+          <option value="">Select</option>
+          {members.map((m) => (
+            <option key={m.id} value={m.memberCode}>{m.memberCode} - {m.memberName}</option>
+          ))}
+        </select>
+      </div>
+      <div className="legacy-report-row">
+        <strong>From</strong>
+        <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
+        <strong style={{ marginLeft: "12px" }}>To</strong>
+        <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
+      </div>
+      <div className="legacy-report-actions">
+        <button disabled={busy} onClick={show}>{busy ? "Loading..." : "Show Passbook"}</button>{" "}
+        {data && <button onClick={() => window.print()}>Print</button>}
+      </div>
+      {message && <div style={{ marginTop: "10px", fontWeight: "bold" }}>{message}</div>}
+      {data && (
+        <div style={{ marginTop: "12px", overflowX: "auto" }}>
+          <div style={{ fontWeight: "bold", marginBottom: "6px" }}>
+            {chosen ? `${chosen.memberCode} - ${chosen.memberName}` : memberCode}
+            {chosen?.vazhvathramName ? ` (${chosen.vazhvathramName})` : ""}
+          </div>
+          <table style={{ borderCollapse: "collapse", width: "100%" }}>
+            <thead>
+              <tr>
+                {["Date", "Reference", "Particulars", "Savings Deposit", "Savings Withdrawal", "Savings Balance", "Loan Given", "Loan Repaid", "Loan Outstanding"].map((h) => (
+                  <th key={h} style={head}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style={cell} colSpan={5}><b>Opening Balance</b></td>
+                <td style={num}><b>{money(data.sOpen)}</b></td>
+                <td style={cell} colSpan={2}></td>
+                <td style={num}><b>{money(data.lOpen)}</b></td>
+              </tr>
+              {data.rows.map((r, i) => (
+                <tr key={i}>
+                  <td style={{ ...cell, textAlign: "center" }}>{r.text}</td>
+                  <td style={cell}>{r.ref}</td>
+                  <td style={cell}>{r.particulars}</td>
+                  <td style={num}>{r.sIn ? money(r.sIn) : ""}</td>
+                  <td style={num}>{r.sOut ? money(r.sOut) : ""}</td>
+                  <td style={num}>{money(r.sBal)}</td>
+                  <td style={num}>{r.lOut ? money(r.lOut) : ""}</td>
+                  <td style={num}>{r.lIn ? money(r.lIn) : ""}</td>
+                  <td style={num}>{money(r.lBal)}</td>
+                </tr>
+              ))}
+              <tr>
+                <td style={cell} colSpan={5}><b>Closing Balance</b></td>
+                <td style={num}><b>{money(data.sClose)}</b></td>
+                <td style={cell} colSpan={2}></td>
+                <td style={num}><b>{money(data.lClose)}</b></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+};
 const LoanOverduePanel = () => {
   const [asOn, setAsOn] = useState(new Date().toISOString().slice(0, 10));
   const [overdueOnly, setOverdueOnly] = useState(true);
@@ -24616,8 +24755,11 @@ setFinancialReportResults([]);
       body = <div className="legacy-report-card"><div className="legacy-report-title">Passwords</div><PasswordPanel /></div>;
     } else if (item === "Bank Reconciliation") {
       body = <div className="legacy-report-card"><div className="legacy-report-title">Bank Reconciliation</div><BankReconciliationPanel /></div>;
+    } else if (item === "Member Passbook") {
+      body = <div className="legacy-report-card"><div className="legacy-report-title">Member Passbook</div><MemberPassbookPanel /></div>;
     } else if (item === "Reset Requests") {
       body = <div className="legacy-report-card"><div className="legacy-report-title">Password Reset Requests</div><ResetRequestsPanel /></div>;
+      
     } else {
       body = legacyCard(<><ListBox options={base.options} size={10}/><div className="legacy-report-actions"><Button /></div></>);
     }
@@ -30315,6 +30457,7 @@ try {
     "Passwords",
     "Bank Reconciliation",
     "Reset Requests",
+    "Member Passbook",
   ];
 
   // =========================================================
