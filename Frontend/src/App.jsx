@@ -31152,6 +31152,15 @@ const attendanceMembers = Array.from(
       alert("Please select Meeting Date.");
       return;
     }
+    if (startTime && endTime && endTime < startTime) {
+      alert("End Time cannot be earlier than Start Time.");
+      return;
+    }
+    if (nextMeetingDate && attendanceDate && nextMeetingDate <= attendanceDate) {
+      alert("Next Meeting Date must be after the Meeting Date.");
+      return;
+    }
+    
     try {
       const payload = {
         meetingDate: attendanceDate,
@@ -48975,6 +48984,38 @@ window.open(reportUrl.toString(), "_blank");
                       disabled={attendanceNotConducted}
                     />
                   </div>
+                                    <div className="attendance-row">
+                    <label>Meeting Number</label>
+                    <input type="text" value={meetingNumber} onChange={(e) => setMeetingNumber(e.target.value)} disabled={attendanceNotConducted} />
+                  </div>
+                  <div className="attendance-row">
+                    <label>Venue</label>
+                    <input type="text" value={venue} onChange={(e) => setVenue(e.target.value)} disabled={attendanceNotConducted} />
+                  </div>
+                  <div className="attendance-row">
+                    <label>Start Time</label>
+                    <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} disabled={attendanceNotConducted} />
+                  </div>
+                  <div className="attendance-row">
+                    <label>End Time</label>
+                    <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} disabled={attendanceNotConducted} />
+                  </div>
+                  <div className="attendance-row">
+                    <label>Agenda</label>
+                    <textarea rows={2} value={agenda} onChange={(e) => setAgenda(e.target.value)} disabled={attendanceNotConducted} />
+                  </div>
+                  <div className="attendance-row">
+                    <label>Discussion</label>
+                    <textarea rows={2} value={discussion} onChange={(e) => setDiscussion(e.target.value)} disabled={attendanceNotConducted} />
+                  </div>
+                  <div className="attendance-row">
+                    <label>Decisions</label>
+                    <textarea rows={2} value={decisions} onChange={(e) => setDecisions(e.target.value)} disabled={attendanceNotConducted} />
+                  </div>
+                  <div className="attendance-row">
+                    <label>Next Meeting Date</label>
+                    <input type="date" value={nextMeetingDate} onChange={(e) => setNextMeetingDate(e.target.value)} disabled={attendanceNotConducted} />
+                  </div>
                 </div>
 
                 <div className="attendance-info">
@@ -49087,6 +49128,7 @@ window.open(reportUrl.toString(), "_blank");
                         <th>Meeting Date</th>
                         <th>R.V. Col. Date</th>
                         <th>Reason</th>
+                        <th>No.</th><th>Venue</th><th>Time</th><th>Decisions</th><th>Next Meeting</th>
                         <th>Attended Members</th>
                         <th>Action</th>
                       </tr>
@@ -49097,6 +49139,11 @@ window.open(reportUrl.toString(), "_blank");
                           <td>{record.meetingDate || "-"}</td>
                           <td>{record.rvColDate || "-"}</td>
                           <td>{record.reason || "-"}</td>
+                          <td>{record.meetingNumber || "-"}</td>
+                          <td>{record.venue || "-"}</td>
+                          <td>{record.startTime || record.endTime ? `${record.startTime || ""} - ${record.endTime || ""}` : "-"}</td>
+                          <td>{record.decisions || "-"}</td>
+                          <td>{record.nextMeetingDate || "-"}</td>
                           <td>{record.attendedMembers ? record.attendedMembers.split(",").join(", ") : "None"}</td>
                           <td>
                             <button onClick={() => handleAttendanceEdit(record)}>Edit</button>{" "}
