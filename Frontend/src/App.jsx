@@ -4759,6 +4759,66 @@ const BankReconciliationPanel = () => {
   const [items, setItems] = useState([]);
   const [saved, setSaved] = useState([]);
   const [message, setMessage] = useState("");
+  const [pick, setPick] = useState({ cluster: "", group: "", member: "" });
+  const [accounts, setAccounts] = useState([]);
+  const [groupsAll, setGroupsAll] = useState([]);
+  const [accountId, setAccountId] = useState("");
+  const [bookInfo, setBookInfo] = useState(null);
+
+  useEffect(() => {
+    apiRequest("/bank-accounts").then((d) => setAccounts(Array.isArray(d) ? d : [])).catch(() => setAccounts([]));
+    apiRequest("/vazhvathrams").then((d) => setGroupsAll(Array.isArray(d) ? d : [])).catch(() => setGroupsAll([]));
+  }, []);
+
+  const accountsShown = accounts.filter((a) => {
+    if (!a.accountNumber) return false;
+    const g = groupsAll.find((v) => normText(v.vazhvathramCode) === normText(a.vazhvathramCode));
+    if (pick.cluster && (!g || normText(g.clusterName) !== normText(pick.cluster))) return false;
+    if (pick.group && normText(a.vazhvathramCode) !== normText(pick.group)) return false;
+    return true;
+  });
+
+  useEffect(() => {
+    const account = accounts.find((a) => String(a.id) === String(accountId));
+    if (!account) { setBookInfo(null); return; }
+    let cancelled = false;
+    (async () => {
+      try {
+        const [mr, mp, orc, opy] = await Promise.all([
+          apiRequest("/member-receipts"), apiRequest("/member-payments"),
+          apiRequest("/other-receipts"), apiRequest("/other-payments"),
+        ]);
+        const upTo = ledgerDate(asOnDate);
+        const no = normText(account.accountNumber);
+        const entries = [];
+        const add = (list, dateKey, refText, refKey, kind) =>
+          (Array.isArray(list) ? list : []).forEach((r) => {
+            if (normText(r.accountNo) !== no) return;
+            const d = ledgerDate(r[dateKey]);
+            if (!d || (upTo && d > upTo)) return;
+            const amount = ledgerNum(r.total) || ledgerNum(r.amount);
+            if (!amount) return;
+            entries.push({ d, date: ledgerText(d), ref: `${refText} ${r[refKey] || ""}`, who: r.memberName || r.narration || "", kind, amount });
+          });
+        add(mr, "receiptDate", "Receipt", "receiptNo", "R");
+        add(mp, "voucherDate", "Voucher", "voucherNo", "P");
+        add(orc, "receiptDate", "Other Receipt", "receiptNo", "R");
+        add(opy, "voucherDate", "Other Voucher", "voucherNo", "P");
+        entries.sort((x, y) => x.d - y.d);
+        const opening = ledgerNum(account.amount);
+        const receipts = entries.filter((e) => e.kind === "R").reduce((t, e) => t + e.amount, 0);
+        const payments = entries.filter((e) => e.kind === "P").reduce((t, e) => t + e.amount, 0);
+        const balance = opening + receipts - payments;
+        if (cancelled) return;
+        setBookInfo({ opening, receipts, payments, balance, entries });
+        setBookBalance(String(Math.round(balance * 100) / 100));
+        setBankAccount(`${account.bankName || ""} ${account.branchName || ""} - ${account.accountNumber}`.trim());
+      } catch (error) {
+        if (!cancelled) setMessage(`Could not load the bank book: ${error.message}`);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [accountId, asOnDate, accounts]);
 
   const money = (v) => Number(v || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const result = reconcileBalances(bookBalance, passbookBalance, items);
@@ -4817,6 +4877,14 @@ const BankReconciliationPanel = () => {
 
   return (
     <>
+      <ClusterGroupPicker cluster={pick.cluster} group={pick.group} onChange={(p) => { setPick(p); setAccountId(""); setBookInfo(null); }} />
+      <div className="legacy-report-row"><strong>Bank Account</strong>
+        <select value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+          <option value="">Select</option>
+          {accountsShown.map((a) => (
+            <option key={a.id} value={a.id}>{a.vazhvathramCode ? `${a.vazhvathramCode} - ` : ""}{a.bankName} {a.branchName} - {a.accountNumber}</option>
+          ))}
+        </select></div>
       <div className="legacy-report-row"><strong>Bank / Account No.</strong>
         <input value={bankAccount} onChange={(e) => setBankAccount(e.target.value)} /></div>
       <div className="legacy-report-row"><strong>As on date</strong>
@@ -4825,6 +4893,30 @@ const BankReconciliationPanel = () => {
         <input value={bookBalance} onChange={(e) => setBookBalance(e.target.value)} /></div>
       <div className="legacy-report-row"><strong>Balance as per bank passbook / statement</strong>
         <input value={passbookBalance} onChange={(e) => setPassbookBalance(e.target.value)} /></div>
+            {bookInfo && (
+        <div style={{ overflowX: "auto", marginTop: "12px" }}>
+          <div style={{ fontWeight: "bold", marginBottom: "6px" }}>Bank Book from the database (up to {asOnDate})</div>
+          <table className="saved-attendance-table">
+            <thead><tr><th>Date</th><th>Reference</th><th>Details</th><th>Receipt</th><th>Payment</th></tr></thead>
+            <tbody>
+              <tr><td colSpan={3}><b>Opening amount (Bank Account master)</b></td><td colSpan={2} style={{ textAlign: "right" }}>{money(bookInfo.opening)}</td></tr>
+              {bookInfo.entries.map((e, i) => (
+                <tr key={i}>
+                  <td>{e.date}</td><td>{e.ref}</td><td>{e.who}</td>
+                  <td style={{ textAlign: "right" }}>{e.kind === "R" ? money(e.amount) : ""}</td>
+                  <td style={{ textAlign: "right" }}>{e.kind === "P" ? money(e.amount) : ""}</td>
+                </tr>
+              ))}
+              <tr style={{ fontWeight: "bold" }}>
+                <td colSpan={3}>Total / Balance as per Bank Book</td>
+                <td style={{ textAlign: "right" }}>{money(bookInfo.receipts)}</td>
+                <td style={{ textAlign: "right" }}>{money(bookInfo.payments)}</td>
+              </tr>
+              <tr style={{ fontWeight: "bold", background: "#dcebd7" }}><td colSpan={3}>Bank Book balance</td><td colSpan={2} style={{ textAlign: "right" }}>{money(bookInfo.balance)}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      )}
 
       <div className="legacy-report-section-label" style={{ marginTop: "12px" }}>Differences</div>
       <div className="legacy-report-actions"><button onClick={addItem}>Add difference</button></div>
