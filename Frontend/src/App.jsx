@@ -49146,26 +49146,32 @@ window.open(reportUrl.toString(), "_blank");
                   </div>
                 </div>
               </div>
-
-              <div className="attendance-table-header">
-                <div>Member</div>
+                            <div className="attendance-table-header">
                 <div>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={allAttendanceSelected}
-                      onChange={(e) =>
-                        handleAttendanceSelectAll(
-                          e.target.checked
-                        )
-                      }
-                      disabled={attendanceNotConducted}
-                    />
-                    {" "}Select All
-                  </label>
+                  Member{" "}
+                  <span style={{ fontWeight: "normal", marginLeft: "8px" }}>
+                    Present: <b style={{ color: "#1b5e20" }}>{attendedMembers.length}</b>
+                    {" "}| Absent: <b style={{ color: "#b00020" }}>{attendanceMembers.length - attendedMembers.length}</b>
+                  </span>
+                </div>
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => handleAttendanceSelectAll(true)}
+                    disabled={attendanceNotConducted}
+                    style={{ marginRight: "6px" }}
+                  >
+                    Mark all Present
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAttendanceSelectAll(false)}
+                    disabled={attendanceNotConducted}
+                  >
+                    Mark all Absent
+                  </button>
                 </div>
               </div>
-
               <div className="attendance-member-list">
                 {attendanceMembers.length === 0 ? (
                   <div
@@ -49186,9 +49192,20 @@ window.open(reportUrl.toString(), "_blank");
                     >
                       <div>{member}</div>
                       <div>
+                        <span
+                          style={{
+                            marginRight: "10px",
+                            fontWeight: "bold",
+                            color: attendedMembers.includes(member) ? "#1b5e20" : "#b00020",
+                          }}
+                        >
+                          {attendanceNotConducted ? "-" : attendedMembers.includes(member) ? "Present" : "Absent"}
+                        </span>
                         <input
                           type="checkbox"
                           checked={attendedMembers.includes(member)}
+
+                      
                           onChange={(e) =>
                             handleAttendanceMember(
                               member,
