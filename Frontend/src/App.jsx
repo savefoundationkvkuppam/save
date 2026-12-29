@@ -4306,6 +4306,63 @@ const CashBookPanel = () => {
   );
 };
 
+const DashboardPanel = () => {
+  const [src, setSrc] = useState(null);
+  const [attendances, setAttendances] = useState([]);
+
+  useEffect(() => {
+    Promise.all(Object.entries(CR_SOURCES).map(([k, p]) => apiRequest(p).then((d) => [k, Array.isArray(d) ? d : []]).catch(() => [k, []])))
+      .then((pairs) => setSrc(Object.fromEntries(pairs)));
+    apiRequest("/attendances").then((d) => setAttendances(Array.isArray(d) ? d : [])).catch(() => setAttendances([]));
+  }, []);
+
+  if (!src) return <div style={{ padding: "12px" }}>Loading dashboard...</div>;
+
+  const money = (v) => Number(v || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const tx = crTransactions(src);
+  const signed = (t) => (t.kind === "R" ? t.amount : -t.amount);
+  const sum = (list) => list.reduce((s, t) => s + signed(t), 0);
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const thisMonth = tx.filter((t) => t.date >= monthStart);
+  const loanCodes = ["2211", "2212", "2213"];
+
+  const members = src.members.filter((m) => !m.locked);
+  const meetingsThisMonth = attendances.filter((a) => {
+    const d = ledgerDate(a.meetingDate);
+    return d && d >= monthStart && !a.notConducted;
+  });
+  const lastMeeting = attendances
+    .filter((a) => !a.notConducted && ledgerDate(a.meetingDate))
+    .sort((a, b) => ledgerDate(b.meetingDate) - ledgerDate(a.meetingDate))[0];
+
+  const tiles = [
+    { label: "Vazhvathrams (Groups)", value: src.main.length, plain: true },
+    { label: "Active Members", value: members.length, plain: true },
+    { label: "Total Regular Savings", value: sum(tx.filter((t) => t.code === "1131")) },
+    { label: "Loan Outstanding", value: -sum(tx.filter((t) => loanCodes.includes(t.code))) },
+    { label: "Cash Balance", value: sum(tx.filter((t) => t.mode === "cash")) },
+    { label: "Bank Balance", value: sum(tx.filter((t) => t.mode === "bank")) },
+    { label: "This Month Receipts", value: thisMonth.filter((t) => t.kind === "R").reduce((s, t) => s + t.amount, 0) },
+    { label: "This Month Payments", value: thisMonth.filter((t) => t.kind === "P").reduce((s, t) => s + t.amount, 0) },
+    { label: "Meetings This Month", value: meetingsThisMonth.length, plain: true },
+    { label: "Last Meeting", value: lastMeeting ? lastMeeting.meetingDate : "-", plain: true },
+  ];
+
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: "12px", padding: "8px" }}>
+      {tiles.map((t) => (
+        <div key={t.label} style={{ background: "#dcebd7", border: "1px solid #2f6b46", borderRadius: "8px", padding: "14px" }}>
+          <div style={{ fontSize: "13px", color: "#2f6b46", fontWeight: "bold" }}>{t.label}</div>
+          <div style={{ fontSize: "22px", fontWeight: "bold", marginTop: "6px" }}>
+            {t.plain ? t.value : money(t.value)}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+};
+
 const LoanOverduePanel = () => {
   const [asOn, setAsOn] = useState(new Date().toISOString().slice(0, 10));
   const [overdueOnly, setOverdueOnly] = useState(true);
@@ -24890,6 +24947,8 @@ setFinancialReportResults([]);
       body = <div className="legacy-report-card"><div className="legacy-report-title">Bank Reconciliation</div><BankReconciliationPanel /></div>;
     } else if (item === "Cash / Bank Book") {
       body = <div className="legacy-report-card"><div className="legacy-report-title">Cash Book / Bank Book</div><CashBookPanel /></div>;
+    } else if (item === "Dashboard") {
+      body = <div className="legacy-report-card"><div className="legacy-report-title">Dashboard</div><DashboardPanel /></div>;
     } else if (item === "Member Passbook") {
       body = <div className="legacy-report-card"><div className="legacy-report-title">Member Passbook</div><MemberPassbookPanel /></div>;
     } else if (item === "Reset Requests") {
@@ -30594,6 +30653,7 @@ try {
     "Reset Requests",
     "Member Passbook",
     "Cash / Bank Book",
+    "Dashboard",
   ];
 
   // =========================================================
