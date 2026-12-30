@@ -3976,11 +3976,11 @@ const MeetingReportsPanel = () => {
     <>
       <div className="legacy-report-row">
         <strong>Month (YYYY-MM)</strong>
-        <input value={month} onChange={(e) => setMonth(e.target.value)} placeholder="2026-11" />
+        <DbDateSelect part="month" value={month} onChange={setMonth} />
       </div>
       <div className="legacy-report-row">
         <strong>Year (YYYY)</strong>
-        <input value={year} onChange={(e) => setYear(e.target.value)} placeholder="2026" />
+        <DbDateSelect part="year" value={year} onChange={setYear} />
       </div>
         <ClusterGroupPicker cluster={pick.cluster} group={pick.group} onChange={(p) => { setPick(p); setPreviewRows(null); }} />
       <div className="legacy-report-actions">
@@ -4020,6 +4020,51 @@ const MeetingReportsPanel = () => {
       {busy && <div style={{ marginTop: "10px" }}>Creating {busy}... the server may take a few seconds to wake up.</div>}
       {message && <div style={{ marginTop: "10px", fontWeight: "bold" }}>{message}</div>}
     </>
+  );
+};
+
+let dbDatesCache = null;
+let dbDatesAt = 0;
+const loadDbDates = () => {
+  if (!dbDatesCache || Date.now() - dbDatesAt > 60000) {
+    dbDatesAt = Date.now();
+    const sources = [
+      ["/member-receipts", "receiptDate"], ["/member-payments", "voucherDate"],
+      ["/other-receipts", "receiptDate"], ["/other-payments", "voucherDate"],
+      ["/member-journals", "date"], ["/attendances", "meetingDate"],
+    ];
+    dbDatesCache = Promise.all(
+      sources.map(([path, key]) =>
+        apiRequest(path).then((d) => (Array.isArray(d) ? d : []).map((r) => r[key])).catch(() => []))
+    ).then((lists) => {
+      const set = new Set();
+      lists.flat().forEach((v) => {
+        const d = ledgerDate(v);
+        if (d) set.add(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`);
+      });
+      return [...set].sort().reverse();
+    });
+  }
+  return dbDatesCache;
+};
+
+// part: "day" (default, value yyyy-MM-dd), "month" (value yyyy-MM) or "year" (value yyyy)
+const DbDateSelect = ({ value, onChange, part = "day", blankLabel }) => {
+  const [dates, setDates] = useState([]);
+  useEffect(() => {
+    let on = true;
+    loadDbDates().then((d) => { if (on) setDates(d); });
+    return () => { on = false; };
+  }, []);
+  const cut = part === "year" ? 4 : part === "month" ? 7 : 10;
+  const unique = [...new Set(dates.map((d) => d.slice(0, cut)))];
+  const list = value && !unique.includes(value) ? [value, ...unique] : unique;
+  const label = (v) => (part === "year" ? v : part === "month" ? `${v.slice(5, 7)}-${v.slice(0, 4)}` : `${v.slice(8, 10)}-${v.slice(5, 7)}-${v.slice(0, 4)}`);
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="">{blankLabel || (part === "year" ? "Select year" : part === "month" ? "Select month" : "Select date")}</option>
+      {list.map((v) => <option key={v} value={v}>{label(v)}</option>)}
+    </select>
   );
 };
 
@@ -4144,9 +4189,9 @@ const MemberPassbookPanel = () => {
       <ClusterGroupPicker cluster={pick.cluster} group={pick.group} member={pick.member} showMember onChange={(p) => { setPick(p); setData(null); }} />
       <div className="legacy-report-row">
         <strong>From</strong>
-        <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
+        <DbDateSelect value={fromDate} onChange={setFromDate} blankLabel="From the beginning" />
         <strong style={{ marginLeft: "12px" }}>To</strong>
-        <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
+        <DbDateSelect value={toDate} onChange={setToDate} />
       </div>
       <div className="legacy-report-actions">
         <button disabled={busy} onClick={show}>{busy ? "Loading..." : "Show Passbook"}</button>{" "}
@@ -4479,7 +4524,7 @@ const LoanOverduePanel = () => {
     <>
       <div className="legacy-report-row">
         <strong>As on date</strong>
-        <input type="date" value={asOn} onChange={(e) => setAsOn(e.target.value)} />
+        <DbDateSelect value={asOn} onChange={setAsOn} />
         <label className="inline-check">
           <input type="checkbox" checked={overdueOnly} onChange={(e) => setOverdueOnly(e.target.checked)} /> Overdue loans only
         </label>
@@ -4888,7 +4933,7 @@ const BankReconciliationPanel = () => {
       <div className="legacy-report-row"><strong>Bank / Account No.</strong>
         <input value={bankAccount} onChange={(e) => setBankAccount(e.target.value)} /></div>
       <div className="legacy-report-row"><strong>As on date</strong>
-        <input type="date" value={asOnDate} onChange={(e) => setAsOnDate(e.target.value)} /></div>
+        <DbDateSelect value={asOnDate} onChange={setAsOnDate} /></div>
       <div className="legacy-report-row"><strong>Balance as per Bank Book (from the report)</strong>
         <input value={bookBalance} onChange={(e) => setBookBalance(e.target.value)} /></div>
       <div className="legacy-report-row"><strong>Balance as per bank passbook / statement</strong>
